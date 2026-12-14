@@ -2,11 +2,16 @@
   "name": "treely",
   "version": "1.2.0",
   "description": "A living atlas of tree architecture",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "sideEffects": false,
   "files": [
     "lib",
-    "DATA.md"
+    "DATA.md",
+    "LICENSE",
+    "EXPORT_LICENSE.md",
+    "THIRD_PARTY_NOTICES.md",
+    "public/licenses"
   ],
   "exports": {
     ".": {

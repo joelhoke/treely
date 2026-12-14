@@ -11,7 +11,7 @@ const master=base+'.mp4',share=base+'-Share.mp4'
 const natureMaster=base+'-Nature.mp4',natureShare=base+'-Nature-Share.mp4'
 const soundtrack='reel/Treely-Nature.wav'
 const credits='Forest recorded by dbspin in Grunewald (CC0). Common blackbird recorded by Oona Räisänen in Finland (public domain).'
-const sources='Illustrative models. Filtered counts and fitted proportions derived from Tallo v1.0.0, Jucker et al., 2022. https://doi.org/10.5281/zenodo.6637599 · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ Bark textures from Poly Haven (CC0).'
+const sources='Illustrative models. Filtered counts and fitted proportions derived from Tallo v1.0.0, Jucker et al., 2022. https://doi.org/10.5281/zenodo.6637599 · Paper https://doi.org/10.1111/gcb.16302 · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ Bark textures from Poly Haven (CC0).'
 const args=['-nostdin','-hide_banner','-loglevel','error','-y']
 function ffmpeg(...options){
   execFileSync('ffmpeg',[...args,...options],{stdio:'inherit'})

@@ -1,5 +1,7 @@
 # Treely overview
 
+The explanatory text is © 2026 Joel Hoke, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [Treely license](../../LICENSE) covers the original score, promotional media and production code. The field recordings have [separate terms](#woodland).
+
 The links below point to local renders. The repository includes the production scripts and source audio. Follow the rendering instructions to generate the current cuts in `reel/`. Earlier cuts are local archives.
 
 The [nature mix](../../reel/Treely-Overview-Nature.mp4) and [smaller sharing copy](../../reel/Treely-Overview-Nature-Share.mp4) are 30-second, 1920 × 1080, 30 fps H.264 MP4s with stereo AAC audio. The [cover image](../../reel/Treely-Overview.jpg) shows the opening terrarium. The [instrumental master](../../reel/Treely-Overview.mp4) and [instrumental sharing copy](../../reel/Treely-Overview-Share.mp4) use the same picture. The [cut before the terrarium update](../../reel/before-terrarium/Treely-Overview-Nature-Share.mp4) and the [first cut](../../reel/previous-cut/Treely-Overview-Nature-Share.mp4) are preserved for comparison.
@@ -57,7 +59,7 @@ The film uses the Treely renderer with seed 42, the atlas thumbnails and the gin
 
 The growth sequence follows Treely’s flowering schedule until bloom, then holds spring through maturity so the camera can reach one flower. The close-up advances the season independently. Its ruler represents 1 cm at the focal plane. Growth, the approach to release and the breakdown of the fruit are compressed. The flight uses the renderer’s own timing.
 
-The 3,159 stone pine records come from [Tallo v1.0.0, Jucker et al. (2022)](https://doi.org/10.5281/zenodo.6637599), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Treely filters those records and blends fitted dimensions with reference values. The dimensions on screen belong to the generated tree. See [model notes](../../DATA.md) for the method and species coverage.
+The 3,159 stone pine records come from [Tallo v1.0.0, Jucker et al. (2022)](https://doi.org/10.5281/zenodo.6637599), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the [associated paper](https://doi.org/10.1111/gcb.16302). Treely filters those records and blends fitted dimensions with reference values. The dimensions on screen belong to the generated tree. See [model notes](../../DATA.md) for the method and species coverage.
 
 ## Rebuild
 

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Joel Hoke
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Check a saved pine scene in a new Blender process with script execution off."""
 from pathlib import Path
 import json

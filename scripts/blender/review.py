@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Joel Hoke
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Render a Treely studio job in Blender with identical instance transforms and textures."""
 import json
 import math

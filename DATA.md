@@ -1,10 +1,12 @@
 # Model notes and provenance
 
+The original explanatory text is © 2026 Joel Hoke, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [third-party notices](THIRD_PARTY_NOTICES.md) for the underlying data and assets.
+
 Treely’s 1.1.0 growth model builds an illustrative, open-grown individual for each seed. **Use the results for visualization, education and exploratory morphology.** They are synthetic data. They have no calibration for age, climate, carbon, mortality, productivity, stand interactions or ecological forecasting. No independent field validation has been performed.
 
 ## From observations to proportions
 
-The source is [Tallo v1.0.0, Jucker and collaborators](https://zenodo.org/records/6637599), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the [associated paper](https://doi.org/10.1111/gcb.16302). Treely distributes derived counts, regression coefficients, residual statistics and observed height limits. Attribution and the following transformations apply to those derivatives.
+The source is [Tallo v1.0.0, Jucker et al. (2022)](https://doi.org/10.5281/zenodo.6637599), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the [associated paper](https://doi.org/10.1111/gcb.16302). Treely distributes derived counts, regression coefficients, residual statistics and observed height limits. Attribution and the following transformations apply to those derivatives.
 
 1. Match the full scientific binomial exactly. Synonyms are not pooled. Retain records with positive height, stem diameter and crown radius. Exclude observations flagged Y for height or crown radius.
 2. Convert stem diameter from centimetres to metres and double crown radius to estimate horizontal span. Use the same retained records for both responses.

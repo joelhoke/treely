@@ -1,5 +1,5 @@
 import './style.css'
-import { catalog, generateTree, releaseStage, fruitDevelopment, bloomTransition, replayTiming, type ReplayTiming, reproductiveState, fullLeaf, shedsLeaves, seasonTransition, seasonStops, seasonIndex, seasonName, measure, toJSON, toCSV, type Model, type Specimen, type Species } from './engine/index.js'
+import { catalog, generateTree, releaseStage, fruitDevelopment, bloomTransition, replayTiming, type ReplayTiming, reproductiveState, fullLeaf, shedsLeaves, seasonTransition, seasonStops, seasonIndex, seasonName, measure, specimenAttribution, toJSON, toCSV, type Model, type Specimen, type Species } from './engine/index.js'
 import { createTreeRenderer, lights, type DrawOptions, type Lighting, type Setting, type TreeRenderer } from './render/index.js'
 import { surfaces } from './render/bark.js'
 import { shootStudy } from './render/shoot.js'
@@ -439,6 +439,7 @@ function factCallout(p:Species,full=false){
 }
 function sources(){
   const p=model.species
+  const {tallo}=specimenAttribution(p)
   const donor=surfaces[p.form][0]
   const scaleNote=!p.display?'Foliage is sampled and enlarged for display.':
     p.display.bloom==='cone'?'Foliage is enlarged for visibility. Cone sizes follow the species profile.':
@@ -450,10 +451,14 @@ function sources(){
     <span class="label">Botanical references</span>
     ${p.refs.map(([title,url],i)=>`${i===p.refs.length-4?'<span class="label">Data & methods</span>':''}<a href="${url}" target="_blank" rel="noopener noreferrer">${title} ${icon('external',16)}</a>`).join('')}
     <div class="line"><h3>${number(p.survey.n)} paired Tallo ${p.survey.n===1?'record':'records'}</h3>
-    <p>${p.survey.crown?'Adult dimensions combine 30% log-linear fit and 70% open-grown reference.':'Fewer than 25 paired records. Dimensions use an estimated open-grown reference.'} Source counts exclude flagged outliers.</p></div>
+    <p>${tallo.changes}</p>
+    <a href="${tallo.licenseUrl}" target="_blank" rel="noopener noreferrer">Tallo license · ${tallo.license} ${icon('external',16)}</a></div>
     <div class="line"><h3>Bark reference</h3><a href="https://polyhaven.com/a/${donor}" target="_blank" rel="noopener noreferrer">Poly Haven · ${donor.replaceAll('_',' ')} ${icon('external',16)}</a><p class="note">CC0 surface scan, tinted and scaled for this study. The source tree may be a different species.</p></div>
     <details><summary>Model parameters</summary>${Object.entries(p.params).map(([key,d])=>`<div class="param"><b>${d.value} ${d.unit}</b>${key}<small>${d.evidence} · ${d.source}</small></div>`).join('')}</details>
-    <p class="note line">Treely ${model.version} · Illustrative development. Stages carry no age estimate. Reported dimensions describe the generated skeleton. ${scaleNote}</p>`)
+    <p class="note line">Treely ${model.version} · Illustrative development. Stages carry no age estimate. Reported dimensions describe the generated skeleton. ${scaleNote}</p>
+    <span class="label">Licenses</span>
+    <a href="/LICENSE" download="Treely-license.txt">Software and artwork ${icon('export',16)}</a>
+    <a href="/THIRD_PARTY_NOTICES.md" download>Third-party notices ${icon('export',16)}</a>`)
 }
 function leaveStudy(restore=false){
   if(!study)return
@@ -645,7 +650,9 @@ function outputs(){
   const choices=[['image','PNG','4K specimen image'],['studio','GLB','Static 3D tree · PBR materials'],['code','JSON','Model, geometry & citations'],['table','CSV','Branch measurements']]
   menu('export','Export specimen',`<p>${model.species.name} · Seed ${seed} · ${Math.round(maturity*100)}%${s.seasonName!=='Evergreen'&&maturity>=.152?' · '+s.seasonName:''}</p><div class="line">
     ${choices.map(([symbol,id,label])=>`<button class="row" data-file="${id.toLowerCase()}">${icon(symbol,21)}<span>${id}<small>${label}</small></span>${icon('export',16)}</button>`).join('')}</div>
-    <p class="note line">Image and 3D exports use the visible layers. Data files include every active axis at this stage.</p>`)
+    <p class="note line">Image and 3D exports use the visible layers. Data files include every active axis at this stage.</p>
+    <p class="note line">Personal and commercial use is free. Keep the source credits with shared JSON profiles.</p>
+    <a href="/EXPORT_LICENSE.md" download>Export license ${icon('export',16)}</a>`)
   setPlay(false)
   panel.querySelectorAll<HTMLButtonElement>('[data-file]').forEach(b=>b.onclick=()=>download(b.dataset.file!))
 }

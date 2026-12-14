@@ -4,6 +4,14 @@ A living atlas of 40 tree species. The [local atlas](http://127.0.0.1:5173/) ope
 
 Treely is a visualization and exploratory morphology tool. The species, numeric seed and stage reproduce a branching graph within a model version. The season controls the foliage separately. Stages have no assigned age. See [data, sources and limitations](DATA.md) before using the outputs in research.
 
+## Licensing
+
+**You can use exported trees in commercial projects for free.** The [export license](EXPORT_LICENSE.md) covers PNGs, GLB models, simulated measurements and replay settings. Keep the source credits with shared JSON profiles.
+
+Treely's engine, renderer, interface, branding and original artwork are proprietary. The [software license](LICENSE) permits local builds, evaluation and generating exports. Contact [Joel Hoke](https://github.com/joelhoke) for a separate license to embed, host or redistribute Treely.
+
+The original explanatory prose in this README, DATA.md and the Blender and reel guides is © 2026 Joel Hoke, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit Joel Hoke, link to the [source](https://github.com/joelhoke/treely) and license, and note any changes. The three [Blender Python scripts](https://github.com/joelhoke/treely/tree/main/scripts/blender) use GPL-3.0-or-later. See [third-party notices](THIRD_PARTY_NOTICES.md) for the data, software, fonts, textures and recordings.
+
 ## Run the atlas
 
 Use Node 22.12 or newer, npm and a WebGL 2 browser. Fonts, foliage textures and the shoot mesh are local. Blender and the raw Tallo file are optional development inputs.
@@ -99,6 +107,8 @@ requestAnimationFrame(frame)
 | `renderer.focus(id)`, `renderer.focusBark()`, `renderer.focusDisplay("fruit")`, `renderer.focusDisplay("bloom")`, `reset()` | Center an active branch, examine the trunk, frame visible fruit or flowers, or restore automatic framing |
 
 ### Export and replay
+
+The Export panel offers a copy of the [export license](EXPORT_LICENSE.md). Sources links to the Tallo license, software terms and third-party notices. JSON and GLB files carry the same `attribution` object at the top level of the JSON and in the GLB tree node's `extras`. It identifies Treely's export terms and the Tallo dataset, paper, license and transformations for that species. PNGs stay watermark-free and CSVs retain their measurement columns.
 
 - **PNG** produces a clean image of the current camera and visible layers with a 3,840 pixel long edge.
 - **GLB** contains the visible static tree with PBR base color, bark normal maps, seasonal foliage colors and visible reproductive structures. Detached litter is excluded. Standard core glTF meshes are the default. `renderer.glb({instanced:true})` produces a smaller file for viewers that support `EXT_mesh_gpu_instancing`. Neither variant includes animated wind, growth controls or scenery.

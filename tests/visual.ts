@@ -79,6 +79,7 @@ task('exports',async()=>{
     check(asset.scene.children[0]?.children.length>=1,'Expected geometry')
     let foliage=0,meshes=0
     check(asset.scene.children[0].userData.season===season,'GLB season')
+    check(j.attribution?.tallo?.licenseUrl && JSON.stringify(asset.scene.children[0].userData.attribution)===JSON.stringify(j.attribution),'GLB and JSON credits')
     check(j.season===season,'JSON season')
     check(j.profile.funFact.text===p.funFact.text&&j.profile.funFact.sourceTitle===p.funFact.sourceTitle&&j.profile.funFact.sourceUrl===p.funFact.sourceUrl,'JSON fact and citation')
     asset.scene.traverse((obj:any)=>{
@@ -108,6 +109,7 @@ task('exports',async()=>{
     if(t>=.27)check(season===.947?foliage===0:foliage>0,'Canopy season '+p.name)
     if(p===catalog[0]&&t===1){
       const compact=await loader.parseAsync(await (await r.glb({instanced:true})).arrayBuffer(),'')
+      check(compact.scene.children[0].userData.attribution.treely.licenseUrl===j.attribution.treely.licenseUrl,'Instanced GLB license')
       let instances=0
       compact.scene.traverse((obj:any)=>{
         if(obj.isInstancedMesh){

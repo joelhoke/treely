@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { bakeWood,bladeAt,palette,pigmentAt,type Plant } from './plants.js'
-import type { Specimen } from '../engine/index.js'
+import { specimenAttribution, type Specimen } from '../engine/index.js'
 import type { DrawOptions } from './index.js'
 
 // Static core glTF keeps leaf colors and transforms in tools that ignore
@@ -45,7 +45,8 @@ export async function glb(source:Plant,s:Specimen,settings:DrawOptions,instanced
   const group=new T.Group()
   const colors=palette(s.model.species.form)
   group.name=s.model.species.scientific
-  group.userData={seed:s.model.seed,season:s.season,version:s.model.version,maturity:s.maturity,units:'m'}
+  group.userData={seed:s.model.seed,season:s.season,version:s.model.version,maturity:s.maturity,units:'m',
+    attribution:specimenAttribution(s.model.species)}
   const release:Array<{dispose:()=>void}>=[]
   // The exported trunk and leaves are baked without wind. Capture the
   // reproductive meshes in that same pose and restore live sway immediately.

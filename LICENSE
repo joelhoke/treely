@@ -1,0 +1,53 @@
+Treely software and artwork
+Copyright (c) 2026 Joel Hoke. All rights reserved except as stated below.
+
+Scope
+
+These terms cover Treely's original growth engine, renderer, atlas interface,
+species catalog, scripts, original artwork, models and media. They cover
+source and compiled copies. The separate terms below take precedence for
+the materials they identify.
+
+Using Treely
+
+Joel Hoke grants you a nonexclusive, royalty-free license to use an authorized
+hosted copy of the atlas and to download, install, build, test and run Treely
+locally for study, evaluation and creating the exports described in
+EXPORT_LICENSE.md. You may run the library examples for those purposes.
+Keep copyright and license notices with your copies.
+
+Embedding Treely in another product, offering it as a hosted service,
+distributing the software or modified versions, and distributing original
+assets separately require a separate written license. For commercial
+integration or other permissions, contact Joel Hoke via
+https://github.com/joelhoke.
+
+No permission is granted to use the Treely name, logo or other branding to
+identify your own product or imply endorsement. You may identify Treely
+as the source of your work.
+
+Separate terms
+
+* Exports made with Treely are covered by EXPORT_LICENSE.md.
+* Joel Hoke's original explanatory prose in README.md, DATA.md,
+  reviews/README.md and scripts/reel/README.md is licensed under Creative
+  Commons Attribution 4.0 International (CC BY 4.0).
+  https://creativecommons.org/licenses/by/4.0/
+  This grant excludes code, images, media, branding and third-party works.
+* The Python scripts review.py, shoots.py and verify.py in scripts/blender/
+  are free software under the GNU General Public License, version 3 or
+  (at your option) any later version. See scripts/blender/LICENSE.
+* Third-party software, data and assets retain their own terms. See
+  THIRD_PARTY_NOTICES.md.
+
+These terms do not limit rights granted by other applicable licenses,
+GitHub's terms for content on its service, or applicable law. They impose
+no restrictions on facts or public domain material.
+
+Warranty and liability
+
+To the extent permitted by law, Joel Hoke provides Treely and its exports
+as is, without express or implied warranties, including merchantability,
+fitness for a particular purpose and noninfringement. Joel Hoke is not
+liable for damages arising from use of Treely or its exports to the extent
+permitted by law. The trees and measurements are illustrative simulations.

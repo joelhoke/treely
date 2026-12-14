@@ -1,5 +1,7 @@
 # Blender review workflow
 
+The explanatory text is © 2026 Joel Hoke, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Python scripts in `scripts/blender/` use [GPL-3.0-or-later](../scripts/blender/LICENSE). The review images and packed scene are covered by the [Treely license](../LICENSE).
+
 Open [the silhouette study](index.html) locally. It includes three Cycles views of each favorite, a first-build comparison for the stone pine, and a link to the [editable, packed Blender scene](pinus-pinea/pinus-pinea.blend). The scene is static, in metres and Z-up. The animated source of truth is the TypeScript model.
 
 This adapts [Semichenko’s Blender workflow](https://x.com/semichenkko/status/2125607927939551327) to seeded trees. The build uses Blender’s [bpy Python package](https://pypi.org/project/bpy/4.5.4/) offline after installation. No live bridge, uploaded geometry, external model service or viewer add-on is needed.

@@ -1,6 +1,28 @@
 import type { Branch, Point, Specimen } from './tree.js'
+import type { Species } from './catalog.js'
 import {dispersalSite} from './dispersal.js'
 import {fruitDevelopment} from './phenophase.js'
+
+// Keep the source dataset's license distinct from the permissions for the specimen.
+export function specimenAttribution({survey}:Species) {
+  const dimensions=survey.crown
+    ? 'Adult dimensions combine 30% log-linear fit and 70% open-grown reference.'
+    : 'No fit was used. Adult dimensions come from an estimated open-grown reference.'
+  return {
+    treely:{
+      license:'Treely export license',
+      licenseUrl:'https://github.com/joelhoke/treely/blob/main/EXPORT_LICENSE.md'
+    },
+    tallo:{
+      title:'Tallo v1.0.0', creators:'Jucker et al. (2022)',
+      sourceUrl:'https://doi.org/10.5281/zenodo.6637599',
+      paperUrl:'https://doi.org/10.1111/gcb.16302',
+      license:'CC BY 4.0', licenseUrl:'https://creativecommons.org/licenses/by/4.0/',
+      changes:'Treely counts records with matching names and positive measurements, excluding flagged heights and crown radii. '+dimensions
+    }
+  }
+}
+
 export function pointAt(s:Specimen,b:Branch,j:number):Point {
   const k=4*(b.offset+j)
   return [s.centers[k],s.centers[k+1],s.centers[k+2]]
@@ -31,6 +53,7 @@ export function toCSV(s:Specimen) {
 export function toJSON(s:Specimen) {
   const {model,maturity,height,spread,dbh}=s
   return JSON.stringify({version:model.version,species:model.species.id,seed:model.seed,maturity,profile:model.species,
+    attribution:specimenAttribution(model.species),
     units:'meters, Y up. Stage is normalized development. Coordinates describe woody axes and frond midribs.',
     height,spread,dbh,phase:s.phase,season:s.season,seasonName:s.seasonName,seedling:s.seedling,reproduction:s.reproduction,
     reproductiveSite:maturity===1?dispersalSite(s):null,
