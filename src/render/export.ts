@@ -1,0 +1,135 @@
+import * as T from 'three'
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+import { bakeWood,bladeAt,palette,pigmentAt,type Plant } from './plants.js'
+import type { Specimen } from '../engine/index.js'
+import type { DrawOptions } from './index.js'
+
+// Static core glTF keeps leaf colors and transforms in tools that ignore
+// EXT_mesh_gpu_instancing or create a separate object for every leaf.
+function expandInstances(mesh:T.InstancedMesh<T.BufferGeometry,T.MeshStandardMaterial>){
+  const g=mesh.geometry,index=g.index,src=g.getAttribute('position'),ns=g.getAttribute('normal'),uv=g.getAttribute('uv')
+  const shade=g.getAttribute('color')
+  const size=src.count*mesh.count
+  const positions=new T.BufferAttribute(new Float32Array(size*3),3)
+  const normals=new T.BufferAttribute(new Float32Array(size*3),3)
+  const coord=new T.BufferAttribute(new Float32Array(size*2),2)
+  const tint=new T.BufferAttribute(new Uint8Array(size*4),4,true)
+  const faceCount=index?.count??src.count
+  const faces=new Uint32Array(faceCount*mesh.count)
+  const transform=new T.Matrix4(),normal=new T.Matrix3(),p=new T.Vector3(),color=new T.Color()
+  for(let i=0;i<mesh.count;i++){
+    mesh.getMatrixAt(i,transform)
+    if(mesh.instanceColor)mesh.getColorAt(i,color)
+    normal.getNormalMatrix(transform)
+    const first=i*src.count
+    for(let k=0;k<src.count;k++){
+      const at=first+k
+      p.fromBufferAttribute(src,k).applyMatrix4(transform)
+      positions.setXYZ(at,p.x,p.y,p.z)
+      p.fromBufferAttribute(ns,k).applyNormalMatrix(normal)
+      normals.setXYZ(at,p.x,p.y,p.z)
+      coord.setXY(at,uv.getX(k),uv.getY(k))
+      tint.setXYZW(at,Math.min(1,color.r*(shade?.getX(k)??1)),Math.min(1,color.g*(shade?.getY(k)??1)),Math.min(1,color.b*(shade?.getZ(k)??1)),1)
+    }
+    for(let k=0;k<faceCount;k++)faces[i*faceCount+k]=first+(index?.getX(k)??k)
+  }
+  const merged=new T.BufferGeometry()
+  merged.setAttribute('position',positions);merged.setAttribute('normal',normals)
+  merged.setAttribute('uv',coord);merged.setAttribute('color',tint);merged.setIndex(new T.BufferAttribute(faces,1))
+  const out=new T.Mesh(merged,mesh.material)
+  out.material.vertexColors=true
+  out.name=mesh.name
+  return out
+}
+export async function glb(source:Plant,s:Specimen,settings:DrawOptions,instanced=false) {
+  const group=new T.Group()
+  const colors=palette(s.model.species.form)
+  group.name=s.model.species.scientific
+  group.userData={seed:s.model.seed,season:s.season,version:s.model.version,maturity:s.maturity,units:'m'}
+  const release:Array<{dispose:()=>void}>=[]
+  // The exported trunk and leaves are baked without wind. Capture the
+  // reproductive meshes in that same pose and restore live sway immediately.
+  function pose(wind:number){
+    const time=settings.time??0,leaves=settings.foliage??true,order=settings.order??-1
+    const show=settings.reproductive??leaves
+    source.display?.update(s,show,time,wind,order)
+    source.organ.update(s,show,time,wind,order,leaves)
+  }
+  try{
+    pose(0)
+    if(source.organ.group.visible){
+      const organ=source.organ.group.clone()
+      group.add(organ)
+      // Small cone scales are also portable in readers without instancing.
+      const scales:T.InstancedMesh<T.BufferGeometry,T.MeshStandardMaterial>[]=[]
+      organ.traverse(obj=>{if(obj instanceof T.InstancedMesh)scales.push(obj)})
+      for(const scale of scales){
+        scale.material=scale.material.clone()
+        const expanded=expandInstances(scale)
+        scale.parent!.add(expanded)
+        scale.removeFromParent()
+        release.push(scale,scale.material,expanded.geometry)
+      }
+    }
+    if(source.sprout.group.visible)group.add(source.sprout.group.clone())
+    if(source.display?.group.visible)for(const item of source.display.batches){
+      if(!item.count)continue
+      // The live buffers stay with the renderer, even during asynchronous export.
+      const portable=item.clone()
+      portable.material=item.material.clone()
+      release.push(portable,portable.material)
+      if(instanced){
+        portable.instanceColor=new T.InstancedBufferAttribute(item.instanceColor!.array.slice(0,3*item.count),3)
+        group.add(portable)
+      }else{
+        const expanded=expandInstances(portable)
+        group.add(expanded);release.push(expanded.geometry)
+      }
+    }
+  }finally{pose(settings.wind??1)}
+  for(const [j,piece] of source.pieces.entries()){
+    if(!piece.visible)continue
+    const geo=piece.geometry
+    const mat=new T.MeshStandardMaterial({map:piece.material.map,roughness:.84,alphaTest:piece.material.alphaTest,side:T.DoubleSide})
+    release.push(mat)
+    if(j===0){
+      mat.normalMap=piece.material.normalMap
+      mat.normalScale.copy(piece.material.normalScale)
+      const g=bakeWood(geo,s,settings.order)
+      g.deleteAttribute('info');release.push(g)
+      const mesh=new T.Mesh(g,mat);mesh.name='Timber'
+      if(g.index?.count)group.add(mesh)
+    }else {
+      const g=new T.BufferGeometry()
+      for(const k of ['position','normal','uv'])g.setAttribute(k,geo.getAttribute(k).clone())
+      g.setIndex(geo.getIndex()!.clone());g.normalizeNormals()
+      const mesh=new T.InstancedMesh(g,mat,geo.getAttribute('site').count)
+      mesh.name=j===1?'Foliage':'Juvenile foliage'
+      release.push(mesh,g)
+      const basis=new T.Matrix4(),tint=new T.Color()
+      let count=0
+      for(let i=0;i<geo.getAttribute('site').count;i++){
+        if(settings.order!=null&&settings.order>=0&&geo.getAttribute('instanceInfo').getY(i)!==settings.order)continue
+        if(!bladeAt(geo,s,i,basis))continue
+        mesh.setMatrixAt(count,basis)
+        const occlusion=.59+.69*T.MathUtils.clamp(basis.elements[13]/s.height,0,1)
+        mesh.setColorAt(count,pigmentAt(geo,s,i,tint,colors).multiplyScalar(occlusion))
+        count++
+      }
+      mesh.count=count
+      if(mesh.instanceColor)mesh.instanceColor=new T.InstancedBufferAttribute(mesh.instanceColor.array.slice(0,3*count),3)
+      if(count){
+        if(instanced)group.add(mesh)
+        else {
+          const expanded=expandInstances(mesh)
+          group.add(expanded);release.push(expanded.geometry)
+        }
+      }
+    }
+  }
+  try {
+    if(!group.children.length)throw Error('No visible axes at this growth stage')
+    const data=await new GLTFExporter().parseAsync(group,{binary:true,onlyVisible:true})
+    return new Blob([data as ArrayBuffer],{type:'model/gltf-binary'})
+  } finally {release.forEach(r=>r.dispose())}
+}

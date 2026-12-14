@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Treely · Silhouette studies</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eeefe8;color:#213630;font:15px/1.55 -apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:1420px;margin:auto;padding:32px 4vw 64px}
+header,nav,.meta{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #c0c6bb;padding-bottom:18px}
+.brand{font-size:24px;letter-spacing:-1px;font-weight:650}
+small,figcaption,dt{font:12px/1.5 ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase}
+h1{font:normal clamp(36px,5vw,67px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:35px 0 22px}
+p{max-width:74ch}a{color:#285345;text-underline-offset:3px}
+.controls{display:flex;align-items:flex-start;gap:20px;flex-wrap:wrap;justify-content:space-between}
+nav{gap:6px}
+button{background:none;border:1px solid #b4bdb4;border-radius:32px;font:inherit;color:inherit;cursor:pointer;padding:8px 16px}
+button[aria-pressed=true],button:hover{color:#f4f6e4;background:#233e33}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0 15px}
+figure{margin:0;display:flex;flex-direction:column;gap:11px}
+img{display:block;width:100%;background:radial-gradient(ellipse at 45% 38%,#fdfbf0,#d9ded3);border-radius:15px}
+figcaption{display:flex;justify-content:space-between;margin:0 4px}
+dl{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-top:1px solid #c0c6bb;border-bottom:1px solid #c0c6bb;padding:22px 0}
+dd{margin:6px 0 0;font-size:24px;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.meta{justify-content:space-between;font-size:14px}
+label{display:flex;gap:8px;align-items:center;padding:9px 0;cursor:pointer}
+input{accent-color:#214f38;width:16px;height:16px}
+h2{font:normal 30px Georgia,serif;margin:30px 0 10px}
+[hidden]{display:none}
+@media(max-width:720px){.grid{grid-template-columns:1fr}.meta{align-items:flex-start;flex-direction:column}dl{display:grid;grid-template-columns:1fr 1fr}main{padding-top:16px}button{font-size:14px;padding:6px 12px}.controls{gap:7px}}
+</style>
+</head>
+<body><main>
+<header><div class="brand">Treely</div><small>Blender Cycles &nbsp; / &nbsp; Orthographic studies</small></header>
+<h1>Silhouette studies</h1>
+<div class="controls"><nav aria-label="Species"></nav><label><input type="checkbox"> Show first pine build</label></div>
+<section aria-live="polite"><div class="grid"></div><dl></dl></section>
+<div class="meta"><span id="meta"></span><a id="data">Open measurement file</a></div>
+<section id="pine">
+<h2>Tracking the umbrella crown</h2>
+<p>The open-grown pine at <a href="https://www.conifers.org/pi/Pinus_pinea.php">La Gavotte, photographed by Franck Miguel</a>, has a projected width about 1.17 times its height. The revised front view measures 1.18. Its large forks carry an uneven roof of paired needle shoots. Switch to the first build to compare branch taper, gaps and bark.</p>
+<a href="./pinus-pinea/pinus-pinea.blend" download>Download the editable pine scene</a> &nbsp; · &nbsp; <a href="./pinus-pinea/shoot.png">Inspect the needle bake</a>
+</section>
+<h2>How to read the views</h2>
+<p>Each specimen uses seed 42 at maturity. All three views share an orthographic scale within each specimen. The ratio beneath each image is silhouette width divided by height. The numbered dimensions come from the underlying axes. The maximum gap tests branch centerline attachments at the parent nodes. A match to one projected photograph is a visual check, with no population-level interpretation.</p>
+</main>
+<script>
+const specimens=[{"name":"Stone pine","scientific":"Pinus pinea","path":"pinus-pinea","height":15.66506403505248,"spread":19.272814442461154,"dbh":0.9486003859203115,"activeAxes":2261,"triangles":434420,"maxAttachmentGap_m":0,"views":{"front":{"aspect":1.181,"occupancy":0.301,"topThirdFill":0.658,"crownDepthAboveQuarterWidth":0.435,"widthBandsTopFirst":[0.401,0.706,0.876,0.509,0.21,0.105,0.041,0.043,0.049,0.069]},"side":{"aspect":1.284,"occupancy":0.273,"topThirdFill":0.561,"crownDepthAboveQuarterWidth":0.411,"widthBandsTopFirst":[0.323,0.677,0.68,0.555,0.192,0.098,0.05,0.041,0.046,0.064]},"oblique":{"aspect":1.18,"occupancy":0.296,"topThirdFill":0.654,"crownDepthAboveQuarterWidth":0.412,"widthBandsTopFirst":[0.369,0.746,0.87,0.478,0.195,0.093,0.043,0.044,0.049,0.067]}},"seed":42},{"name":"Ginkgo","scientific":"Ginkgo biloba","path":"ginkgo-biloba","height":16.26443162768013,"spread":11.480945700422243,"dbh":0.6279349206435639,"activeAxes":4149,"triangles":895240,"maxAttachmentGap_m":0,"views":{"front":{"aspect":0.729,"occupancy":0.374,"topThirdFill":0.416,"crownDepthAboveQuarterWidth":0.636,"widthBandsTopFirst":[0.18,0.385,0.613,0.635,0.773,0.729,0.223,0.069,0.051,0.071]},"side":{"aspect":0.686,"occupancy":0.376,"topThirdFill":0.433,"crownDepthAboveQuarterWidth":0.628,"widthBandsTopFirst":[0.195,0.42,0.604,0.65,0.788,0.682,0.208,0.069,0.053,0.075]},"oblique":{"aspect":0.759,"occupancy":0.354,"topThirdFill":0.404,"crownDepthAboveQuarterWidth":0.625,"widthBandsTopFirst":[0.188,0.362,0.576,0.602,0.735,0.721,0.179,0.058,0.049,0.065]}},"seed":42},{"name":"Sugar maple","scientific":"Acer saccharum","path":"acer-saccharum","height":19.119650584575194,"spread":13.609431862852212,"dbh":0.5599086447773061,"activeAxes":9209,"triangles":754620,"maxAttachmentGap_m":0,"views":{"front":{"aspect":0.724,"occupancy":0.39,"topThirdFill":0.454,"crownDepthAboveQuarterWidth":0.662,"widthBandsTopFirst":[0.142,0.565,0.624,0.6,0.656,0.761,0.379,0.062,0.037,0.052]},"side":{"aspect":0.713,"occupancy":0.39,"topThirdFill":0.456,"crownDepthAboveQuarterWidth":0.667,"widthBandsTopFirst":[0.139,0.583,0.571,0.758,0.534,0.715,0.422,0.07,0.039,0.053]},"oblique":{"aspect":0.71,"occupancy":0.392,"topThirdFill":0.473,"crownDepthAboveQuarterWidth":0.661,"widthBandsTopFirst":[0.181,0.61,0.589,0.704,0.655,0.699,0.327,0.05,0.039,0.052]}},"seed":42},{"name":"Giant sequoia","scientific":"Sequoiadendron giganteum","path":"sequoiadendron-giganteum","height":71.34770056963688,"spread":22.39787383042069,"dbh":6.070037884789988,"activeAxes":6701,"triangles":800058,"maxAttachmentGap_m":0,"views":{"front":{"aspect":0.339,"occupancy":0.464,"topThirdFill":0.374,"crownDepthAboveQuarterWidth":0.998,"widthBandsTopFirst":[0.189,0.378,0.493,0.546,0.69,0.683,0.83,0.354,0.174,0.291]},"side":{"aspect":0.326,"occupancy":0.503,"topThirdFill":0.399,"crownDepthAboveQuarterWidth":0.998,"widthBandsTopFirst":[0.203,0.385,0.54,0.626,0.789,0.795,0.834,0.361,0.182,0.308]},"oblique":{"aspect":0.33,"occupancy":0.483,"topThirdFill":0.372,"crownDepthAboveQuarterWidth":0.996,"widthBandsTopFirst":[0.192,0.362,0.484,0.641,0.728,0.728,0.861,0.337,0.181,0.305]}},"seed":42},{"name":"Coconut palm","scientific":"Cocos nucifera","path":"cocos-nucifera","height":15.976499897820375,"spread":11.979115821967387,"dbh":0.4081577214382569,"activeAxes":29,"triangles":81760,"maxAttachmentGap_m":0,"views":{"front":{"aspect":0.726,"occupancy":0.227,"topThirdFill":0.403,"crownDepthAboveQuarterWidth":0.492,"widthBandsTopFirst":[0.159,0.418,0.575,0.533,0.324,0.108,0.032,0.033,0.035,0.04]},"side":{"aspect":0.784,"occupancy":0.214,"topThirdFill":0.381,"crownDepthAboveQuarterWidth":0.482,"widthBandsTopFirst":[0.164,0.395,0.531,0.483,0.312,0.117,0.031,0.031,0.033,0.036]},"oblique":{"aspect":0.749,"occupancy":0.225,"topThirdFill":0.395,"crownDepthAboveQuarterWidth":0.493,"widthBandsTopFirst":[0.182,0.412,0.543,0.525,0.345,0.102,0.032,0.033,0.034,0.037]}},"seed":42},{"name":"Stone pine","scientific":"Pinus pinea","path":"pinus-pinea/before","height":16.438497021422634,"spread":18.796145175035278,"dbh":0.8094081369963314,"activeAxes":2510,"triangles":438186,"maxAttachmentGap_m":0,"views":{"front":{"aspect":1.206,"occupancy":0.302,"topThirdFill":0.666,"crownDepthAboveQuarterWidth":0.431,"widthBandsTopFirst":[0.389,0.738,0.826,0.659,0.188,0.065,0.028,0.033,0.038,0.054]},"side":{"aspect":1.116,"occupancy":0.316,"topThirdFill":0.683,"crownDepthAboveQuarterWidth":0.426,"widthBandsTopFirst":[0.325,0.75,0.934,0.718,0.187,0.079,0.032,0.036,0.042,0.058]},"oblique":{"aspect":1.123,"occupancy":0.306,"topThirdFill":0.693,"crownDepthAboveQuarterWidth":0.421,"widthBandsTopFirst":[0.399,0.773,0.911,0.552,0.188,0.059,0.031,0.037,0.042,0.058]}},"seed":42}]
+const get=s=>document.querySelector(s)
+const selector=get('input')
+let current=0
+for(const [i,p] of specimens.slice(0,-1).entries()){
+  const button=document.createElement('button')
+  button.textContent=p.name
+  button.onclick=()=>{current=i;selector.checked=false;show()}
+  get('nav').append(button)
+}
+function show(){
+  const p=specimens[selector.checked?specimens.length-1:current]
+  document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===current))
+  get('label').hidden=get('#pine').hidden=!!current
+  get('.grid').innerHTML=Object.entries(p.views).map(([key,v])=>{
+    const url='./'+p.path+'/'+key+'.png'
+    return '<figure><a href="'+url+'"><img alt="'+p.name+', '+key+'" width="640" style="height:auto" src="'+url+'"></a><figcaption>'+key+'<span>'+v.aspect.toFixed(2)+'×</span></figcaption></figure>'
+  }).join('')
+  const fields=[['Height',p.height.toFixed(2)+' m'],['Crown spread',p.spread.toFixed(2)+' m'],['DBH',(p.dbh*100).toFixed(1)+' cm'],['Active axes',p.activeAxes.toLocaleString('en-US')],['Triangles',p.triangles.toLocaleString('en-US')],['Max. gap',p.maxAttachmentGap_m*1000+' mm']]
+  get('dl').innerHTML=fields.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')
+  get('#meta').textContent=p.scientific+' · Seed '+p.seed+' · Mature'+(selector.checked?' · First build':'')
+  get('#data').href='./'+p.path+'/metrics.json'
+}
+selector.onchange=show
+show()
+</script></body></html>

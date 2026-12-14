@@ -1,0 +1,122 @@
+{
+  "version": "1.1.0",
+  "species": "acer-saccharum",
+  "normalStrength": 0.84,
+  "season": 0.39,
+  "seed": 42,
+  "maturity": 1,
+  "height": 19.119650584575194,
+  "spread": 13.609431862852212,
+  "dbh": 0.5599086447773061,
+  "parts": [
+    {
+      "name": "Bark",
+      "copies": 1,
+      "triangles": 299536
+    },
+    {
+      "name": "Foliage",
+      "copies": 113771,
+      "triangles": 455084
+    }
+  ],
+  "maxAttachmentGap_m": 0,
+  "activeAxes": 9209,
+  "targets": {
+    "height": 18,
+    "spread": 11.5335,
+    "dbh": 0.535
+  },
+  "sources": [
+    [
+      "University of Florida \u00b7 Sugar maple",
+      "https://ask.ifas.ufl.edu/publication/ST051"
+    ],
+    [
+      "US Forest Service \u00b7 Sugar maple silvics",
+      "https://research.fs.usda.gov/silvics/sugar-maple"
+    ],
+    [
+      "Archetti \u00b7 Autumn colors",
+      "https://www.fs.usda.gov/nrs/pubs/jrnl/2009/nrs_2009_archetti_001.pdf"
+    ],
+    [
+      "Jucker et al. \u00b7 Tallo v1.0.0 \u00b7 CC BY 4.0",
+      "https://zenodo.org/records/6637599"
+    ],
+    [
+      "Jucker et al. \u00b7 Global tree allometry (2022)",
+      "https://doi.org/10.1111/gcb.16302"
+    ],
+    [
+      "Barth\u00e9l\u00e9my & Caraglio \u00b7 Plant architecture (2007)",
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC2802949/"
+    ],
+    [
+      "Pa\u0142ubicki et al. \u00b7 Self-organizing tree models (2009)",
+      "https://wp.faculty.wmi.amu.edu.pl/Self.html"
+    ]
+  ],
+  "meshExtent_m": [
+    13.921833038330078,
+    13.820533752441406,
+    19.207351684570312
+  ],
+  "triangles": 754620,
+  "views": {
+    "front": {
+      "aspect": 0.724,
+      "occupancy": 0.39,
+      "topThirdFill": 0.454,
+      "crownDepthAboveQuarterWidth": 0.662,
+      "widthBandsTopFirst": [
+        0.142,
+        0.565,
+        0.624,
+        0.6,
+        0.656,
+        0.761,
+        0.379,
+        0.062,
+        0.037,
+        0.052
+      ]
+    },
+    "side": {
+      "aspect": 0.713,
+      "occupancy": 0.39,
+      "topThirdFill": 0.456,
+      "crownDepthAboveQuarterWidth": 0.667,
+      "widthBandsTopFirst": [
+        0.139,
+        0.583,
+        0.571,
+        0.758,
+        0.534,
+        0.715,
+        0.422,
+        0.07,
+        0.039,
+        0.053
+      ]
+    },
+    "oblique": {
+      "aspect": 0.71,
+      "occupancy": 0.392,
+      "topThirdFill": 0.473,
+      "crownDepthAboveQuarterWidth": 0.661,
+      "widthBandsTopFirst": [
+        0.181,
+        0.61,
+        0.589,
+        0.704,
+        0.655,
+        0.699,
+        0.327,
+        0.05,
+        0.039,
+        0.052
+      ]
+    }
+  }
+}

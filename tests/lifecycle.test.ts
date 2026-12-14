@@ -1,0 +1,219 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {catalog,generateTree,development,dispersalSite,releaseMotion,releaseStage,releaseAt,contactAt,pointAt,seasonStops,replayTiming,
+  reproductiveState,toJSON,shedsLeaves,leafSeason} from '../src/engine/index.js'
+import {fallingBody,gravity} from '../src/engine/dispersal.js'
+import {floweringStage} from '../src/lifecycle.js'
+import {growthNote} from '../src/narrative.js'
+
+test('each species has a distinct caption for every growth and flowering stage',()=>{
+  for(const p of catalog){
+    const captions=new Map<string,string>()
+    for(let i=0;i<=1000;i++){
+      const m=i/1000
+      // Manually selected seasons keep the growth stages during flowering.
+      const age=development(p,m).seedling.stage
+      const bloom=floweringStage(p,m)?.label
+      for(const label of bloom?[age,bloom]:[age]){
+        if(captions.has(label))continue
+        const note=growthNote(p,label)
+        assert.ok(note.trim(),p.name+' · '+label)
+        captions.set(label,note)
+      }
+    }
+    assert.equal(new Set(captions.values()).size,captions.size,p.name)
+    assert.ok(captions.has('Seedling')&&captions.has('Mature'),p.name)
+  }
+})
+
+test('flowering lifecycles open blossoms before fruit set and seek to the same season in either direction',()=>{
+  for(const p of catalog){
+    if(!p.display||p.display.bloom==='cone'){
+      assert.equal(floweringStage(p,.77),undefined,p.name)
+      continue
+    }
+    const at=(m:number)=>{
+      const {season}=floweringStage(p,m)!
+      assert.ok(season>=0&&season<1)
+      return {season,...reproductiveState(p.display,m,season)!}
+    }
+    const bloom=at(.78)
+    assert.ok(bloom.bloom>.85&&bloom.fruit===0,p.name)
+    assert.equal(bloom.season,seasonStops[0])
+    const fall=at(.845)
+    assert.ok(fall.bloom>0&&fall.bloom<bloom.bloom&&fall.fruit>0,p.name)
+    const mature=at(1)
+    assert.ok(mature.fruit===1&&mature.ripe===1&&mature.bloom===0,p.name)
+    assert.deepEqual(at(.78),bloom)
+    const labels=new Set<string>()
+    for(let i=0;i<=1000;i++){
+      const stage=floweringStage(p,i/1000)!
+      if(stage.label)labels.add(stage.label)
+      if(i<=800)assert.equal(reproductiveState(p.display,i/1000,stage.season)!.fruit,0,p.name)
+    }
+    assert.deepEqual([...labels],['Budding','Bloom','Petal fall','Fruit set','Ripening','Ripe fruit'],p.name)
+  }
+})
+
+test('falling bodies accelerate from rest up to contact, with a finite terminal speed',()=>{
+  for(const [height,limit] of [[4.8,43],[61,.7],[1.2,5],[21,1.48]]){
+    const fall=fallingBody(height,limit)
+    assert.ok(fall.seconds>=Math.sqrt(2*height/gravity))
+    assert.deepEqual(fall.at(0),{distance:0,speed:0})
+    assert.equal(fall.at(fall.seconds).distance,height)
+    assert.ok(Math.abs(fall.at(.0001).speed/.0001-gravity)<.00001)
+    let previous=fall.at(0)
+    for(let i=1;i<=200;i++){
+      const t=fall.seconds*(i/200),state=fall.at(t)
+      assert.ok(state.speed>=previous.speed&&state.speed<=limit)
+      assert.ok(state.distance>previous.distance&&state.distance<=height)
+      // Compare travel over the last millisecond with the speed at its midpoint.
+      const velocity=(state.distance-fall.at(t-.001).distance)*1000
+      assert.ok(Math.abs(velocity-fall.at(t-.0005).speed)<.00001)
+      previous=state
+    }
+  }
+  assert.throws(()=>fallingBody(-1,2),RangeError)
+  assert.throws(()=>fallingBody(7,0),RangeError)
+})
+
+test('every replay releases a visible unit from a live parent attachment',()=>{
+  const durations:Record<string,number>={}
+  for(const p of catalog){
+    const model=generateTree({species:p.id,seed:42})
+    const tree=model.sample({maturity:1})
+    const site=dispersalSite(tree),axis=model.axes[site.branch]
+    assert.equal(axis.kind,['palm','cacao'].includes(p.form)?'stem':'branch',p.name)
+    assert.ok(site.point[1]>0&&site.radius>0)
+    assert.deepEqual(site.point,pointAt(tree,axis,site.site))
+    assert.deepEqual(site,dispersalSite(model.sample({maturity:1,season:.947})))
+    const clock=replayTiming(tree)
+    durations[p.id]=clock.fall.seconds
+    assert.equal(clock.progress(clock.approachSeconds),releaseAt)
+    assert.equal(clock.progress(clock.contactSeconds),contactAt)
+    assert.equal(clock.progress(clock.duration),1)
+    assert.equal(releaseMotion(releaseAt,clock).parentOpacity,1)
+    const impact=releaseMotion(contactAt,clock)
+    assert.equal(impact.remaining,0)
+    assert.ok(impact.parentOpacity>0&&impact.parentOpacity<1)
+    let alpha=1
+    for(let i=0;i<=500;i++){
+      const seconds=i/500*clock.duration,t=clock.progress(seconds)
+      assert.ok(Math.abs(clock.secondsAt(t)-seconds)<1e-9)
+      const state=releaseMotion(t,clock)
+      assert.ok(releaseStage(tree,t,clock).note.trim(),p.name+' · '+t)
+      assert.ok(state.parentOpacity<=alpha&&alpha-state.parentOpacity<.1,p.id)
+      alpha=state.parentOpacity
+    }
+    assert.equal(alpha,0)
+  }
+  assert.ok(durations['malus-domestica']>.8&&durations['malus-domestica']<1.2)
+  assert.ok(durations['acer-saccharum']>durations['malus-domestica']*4)
+  assert.equal(releaseMotion(0).approach,0)
+  assert.equal(releaseMotion(releaseAt).remaining,1)
+  assert.equal(releaseMotion(contactAt).remaining,0)
+  assert.equal(releaseMotion(1).settle,1)
+  let prev=1
+  for(let i=0;i<=1000;i++){
+    const {remaining}=releaseMotion(i/1000)
+    assert.ok(remaining<=prev&&remaining>=0&&prev-remaining<.01)
+    prev=remaining
+  }
+})
+
+test('cinematic time compresses only the middle of long falls and seeks in both directions',()=>{
+  const near=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-9,`${a} ≠ ${b}`)
+  for(const p of catalog)for(const seed of [42,0,4294967295]){
+    const parent=generateTree({species:p.id,seed}).sample({maturity:1,season:seed===0?.155:.39})
+    const real=replayTiming(parent),shot=replayTiming(parent,'cinematic')
+    assert.equal(real.dispersalPacing,'physical')
+    assert.equal(real.airborneSeconds,real.fall.seconds)
+    const seconds=shot.airborneSeconds
+    near(seconds,Math.min(3,real.fall.seconds))
+    near(shot.contactSeconds-shot.approachSeconds,seconds)
+    assert.equal(shot.approachSeconds,real.approachSeconds)
+    assert.equal(shot.settleSeconds,real.settleSeconds)
+    if(p.form==='kapok'&&seed===42)near(shot.duration+20,26.8)
+    for(const t of [0,.35,seconds-.65,seconds]){
+      if(seconds>1)near(shot.physicalElapsed(t),t<=.35?t:t+real.fall.seconds-seconds)
+    }
+    let previous=0,alpha=1
+    for(let i=0;i<=100;i++){
+      const elapsed=seconds*i/100
+      const time=shot.approachSeconds+elapsed
+      const position=shot.progress(time)
+      near(shot.secondsAt(position),time)
+      near(shot.progress(shot.secondsAt(1-i/100)),1-i/100)
+      const physical=shot.physicalElapsed(elapsed)
+      assert.ok(physical>=previous&&physical<=real.fall.seconds+1e-9,p.id)
+      previous=physical
+      assert.deepEqual(real.fall.at(physical),shot.fall.at(physical))
+      const motion=releaseMotion(position,shot)
+      near(motion.elapsed,elapsed)
+      near(motion.remaining,1-real.fall.at(physical).distance/real.fall.height)
+      if(real.fall.seconds<=3)assert.deepEqual(motion,releaseMotion(position,real))
+      else if(elapsed<=.35)near(physical,elapsed)
+      else if(elapsed>=seconds-.65)near(physical,real.fall.seconds-(seconds-elapsed))
+      assert.ok(motion.parentOpacity<=alpha,p.id)
+      alpha=motion.parentOpacity
+    }
+    for(const delta of [0,.15,.36,shot.settleSeconds]){
+      const state=(clock:typeof real)=>releaseMotion(clock.progress(clock.contactSeconds+delta),clock)
+      near(state(shot).exposure,state(real).exposure)
+      near(state(shot).sinceContact,state(real).sinceContact)
+    }
+  }
+})
+
+test('a red mangrove floats, takes root, and grows branching stilts into water',()=>{
+  const tree=generateTree({species:'rhizophora-mangle'})
+  const at=(maturity:number)=>tree.sample({maturity})
+  const start=at(0).seedling
+  assert.ok(start.water>0&&start.pitch<.1&&start.drift>0)
+  assert.ok(Math.abs(start.extension-start.length*.5*Math.sin(start.pitch)-start.water)<.005)
+  const settled=at(.102).seedling
+  assert.ok(settled.pitch===Math.PI/2&&settled.drift===0&&settled.root>0)
+  assert.ok(settled.extension-settled.length<0&&settled.extension>settled.water)
+  assert.ok(at(.149).seedling.open===1)
+  const adult=at(1)
+  const roots=tree.axes.filter(b=>b.kind==='root')
+  for(const parent of ['stem','branch','root']){
+    assert.ok(roots.some(b=>tree.axes[b.parent].kind===parent&&pointAt(adult,b,0)[1]>adult.seedling.water&&
+      pointAt(adult,b,b.path.length-1)[1]<adult.seedling.water),parent)
+  }
+  assert.ok(catalog.filter(p=>p.form!=='mangrove').every(p=>generateTree({species:p.id}).sample({maturity:0}).seedling.water===0))
+})
+
+test('flower and fruit phases are repeatable and separate from leaf loss and growth',()=>{
+  const added=catalog.slice(20)
+  assert.equal(added.filter(p=>p.display?.bloom==='cone').length,2)
+  assert.equal(added.filter(p=>p.survey.bounds).length,6)
+  for(const p of added){
+    assert.ok(p.display&&p.origin&&p.refs.length>0)
+    const d=p.display
+    const tree=generateTree({species:p.id})
+    const [spring,summer,ripe,rest]=seasonStops.map(season=>tree.sample({maturity:1,season}))
+    for(const season of seasonStops){
+      const young=reproductiveState(d,.5,season)!
+      assert.equal(young.fruit+young.bloom,0)
+    }
+    if(d.bloom==='cone'){
+      assert.ok(!spring.reproduction!.bloom&&summer.reproduction!.fruit>0)
+      continue
+    }
+    assert.equal(spring.reproduction!.bloom,1)
+    assert.equal(spring.reproduction!.fruit,0)
+    assert.equal(summer.reproduction!.bloom,0)
+    assert.ok(summer.reproduction!.fruit>0&&summer.reproduction!.ripe<.1)
+    assert.equal(ripe.reproduction!.ripe,1)
+    assert.equal(rest.reproduction!.fruit,0)
+    const recipe=JSON.parse(toJSON(ripe))
+    assert.deepEqual(recipe.reproduction,ripe.reproduction)
+    assert.deepEqual(recipe.profile.display,d)
+    assert.deepEqual(generateTree(recipe).sample(recipe).reproduction,ripe.reproduction)
+    assert.deepEqual(ripe.centers,spring.centers)
+    if(p.form==='cherry')assert.ok(leafSeason(p,.155)<.07)
+    if(p.form==='cacao')assert.equal(d.site,'stem')
+    if(['coffee','orange','cacao'].includes(p.form))assert.equal(shedsLeaves(p.form),false)
+  }
+})

@@ -1,0 +1,470 @@
+import {organTextures} from './fruit.js'
+import {makeOrgan} from './organ.js'
+import {makeDisplay} from './bloom.js'
+import * as T from 'three'
+import {germination} from './germination.js'
+import { leafSeason, shedsLeaves, randomSource, clamp, smooth, mix, type BloomRenewal, type Model, type Specimen } from '../engine/index.js'
+import { surfaces,trunkSurface } from './bark.js'
+import {bakedShoot,preloadShoots} from './bakes.js'
+import { leafTexture } from './textures.js'
+const {PI,cos,sin}=Math
+const TAU=2*PI
+const V=T.Vector3
+const attr=(a:number[],n:number)=>new T.Float32BufferAttribute(a,n)
+const inst=(a:number[],n:number)=>new T.InstancedBufferAttribute(new Float32Array(a),n)
+export function skeleton(m:Model) {
+  const pos:number[]=[],normal:number[]=[],uv:number[]=[],meta:number[]=[],indices:number[]=[]
+  const rng=randomSource(m.seed+9823)
+  const tangent=new V(),u=new V(),v=new V(),radial=new V(),unitNormal=new V()
+  for(const b of m.axes) {
+    const N=b.order===0?64:b.order===1?16:b.order===2?9:b.order===3?5:4
+    const k=b.path.length-1
+    let len=rng()
+    const collar=b.order&&b.kind==='branch'&&b.shed>1&&b.order<3
+    const surface=surfaces[m.species.form]
+    const scaleUV=b.kind==='frond'?.42:b.order===0?surface[1]:Math.min(surface[1],.23+b.radius[0]*7)
+    const tiles=Math.max(1,Math.round(b.radius[0]*Math.PI*2/scaleUV*(surface[0]==='jolcham_oak_bark_01'?2:1)))
+    const furrow=m.species.form==='sequoia'?.049:m.species.form==='pine'||m.species.form==='oak'?.024:.011
+    for(let j=0;j<=k;j++){
+      const prev=b.path[Math.max(0,j-1)],next=b.path[Math.min(k,j+1)]
+      tangent.set(next[0]-prev[0],next[1]-prev[1],next[2]-prev[2]).normalize()
+      if(!j)u.set(Math.abs(tangent.x)<.9?1:0,0,Math.abs(tangent.x)<.9?0:1)
+      v.crossVectors(tangent,u).normalize()
+      u.crossVectors(v,tangent).normalize()
+      if(j)len+=new V(...b.path[j]).distanceTo(new V(...prev))
+      for(let i=0;i<=N;i++){
+        const a=TAU*i/N
+        radial.copy(u).multiplyScalar(cos(a)).addScaledVector(v,sin(a))
+        const scale=1+(.046*sin(5*a+j*.38)+.027*cos(11*a+j*.51)+.021*sin(21*a+j*.84))*(b.order<2?1:.3)
+          +(b.order===0?.23*Math.exp(-.82*j)*cos(a*7):0)
+          +(collar?.38*Math.exp(-.79*j)*(1+.21*cos(3*a)):0)
+          +(b.order===0&&m.species.form==='palm'?.029*sin(j*3.8):0)
+          -(b.order===0?furrow*Math.pow(.5+.5*sin(16*a+j*.18+sin(7*a-j*.33)),3):0)
+        const z=pos.length/3
+        pos.push(radial.x*scale,radial.y*scale,radial.z*scale)
+        unitNormal.copy(radial).addScaledVector(tangent,.07).normalize()
+        normal.push(unitNormal.x,unitNormal.y,unitNormal.z)
+        uv.push(i/N*tiles+b.id*.391,len/scaleUV)
+        meta.push(b.offset+j,b.id,b.order,b.kind==='root'?1:0)
+        if(j && i)indices.push(z-N-2,z-N-1,z,z-N-2,z,z-1)
+      }
+    }
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',attr(pos,3));g.setAttribute('normal',attr(normal,3));g.setAttribute('uv',attr(uv,2))
+  g.setAttribute('info',attr(meta,4));g.setIndex(indices)
+  return g
+}
+
+// Approximate sky occlusion once in crown space, before animating. Sample
+// nearby terminal shoots and a widening cone of cells toward the zenith.
+function canopyLight(m:Model) {
+  const grid=new Map<number,number>(),cell=m.species.width/19
+  const key=(x:number,y:number,z:number)=>x+128*z+16384*y
+  const locations=m.axes.map(b=>{
+    const v=b.path[b.path.length-1]
+    const i=key(Math.round(v[0]/cell),Math.round(v[1]/cell),Math.round(v[2]/cell))
+    if(b.order===m.species.orders&&b.shed>1)grid.set(i,1+(grid.get(i)??0))
+    return i
+  })
+  return locations.map(i=>{
+    let exposure=0
+    for(let y=1;y<5;y++)for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++){
+      const n=grid.get(i+key(x,y,z))??0
+      exposure+=n/(.53+y*y+x*x+z*z)
+    }
+    return Math.max(.46,Math.exp(-.038*exposure))
+  })
+}
+function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=false,sky:number[]=[]) {
+  const p=m.species,f=p.form, rng=randomSource(m.seed+(flush?869:young?200:493))
+  const positions:number[]=[],normals:number[]=[],uv:number[]=[],indices:number[]=[]
+  const data:number[]=[],dx:number[]=[],dy:number[]=[],colors:number[]=[],meta:number[]=[]
+  const shade=new T.Color(young?'#507362':p.colors[1]),sun=new T.Color(young?'#b8cf8d':p.colors[2]), color=new T.Color()
+  const needles=['pine','spruce','sequoia','larch','cypress','redwood'].includes(f)
+  const palm=f==='palm',dragon=f==='dragon',scale=f==='araucaria'
+  // A lamina bends along its length. The petiole is its local origin.
+  const rows=palm||dragon?6:f==='ginkgo'&&!compact?4:2
+  for(let j=0;j<=rows;j++)for(let i=0;i<2;i++){
+    const v=j/rows
+    const curve=(palm?.24:needles?.068:.122)
+    positions.push(i-.5,v,-curve*v*v);normals.push(0,2*v*curve,1);uv.push(i,v)
+    const k=2*j+i
+    if(i&&j)indices.push(k-3,k-2,k,k-3,k,k-1)
+  }
+  const x=new V(),y=new V(),tangent=new V()
+  const rand=(a:number,b:number)=>a+(b-a)*rng()
+  const nterm=m.axes.filter(b=>b.order===p.orders).length
+  const copies=clamp(Math.round(72500/Math.max(nterm,1)),10,45)
+  for(const b of m.axes){
+    if(b.kind==='root'||(palm && b.kind!=='frond'))continue
+    const n=b.path.length-1, juvenile=b.shed<2&&!palm
+    const inner=b.order<p.orders && !juvenile
+    if(flush&&(juvenile||!inner||b.order===0||b.order>2||b.buds[0]>.68))continue
+    if(young&&!juvenile&&b.order>1) continue
+    const transition=juvenile&&f==='pine'&&b.buds[0]>.315&&b.order>=2
+    if(transition&&young)continue
+    if(!young&&juvenile&&!transition&&(f==='pine'||f==='gum'))continue
+    if(!young&&f==='pine' && b.order===0)continue
+    const whorl=dragon?64:f==='ginkgo'?4:['maple','mangrove','dogwood','horse','olive','pomegranate','coffee','spathodea'].includes(f)?2:1
+    const stem=b.order===0
+    const count=flush?(b.order===1?224:78):juvenileNeedle?(stem?n*93:juvenile?160:98):transition?33:stem?n*10:palm?158:scale?(b.order===1?180:84):dragon?64:
+      juvenile?56:inner?b.order===1?68:20:copies
+    const facing=rand(0,TAU)
+    const baseLight=clamp(.17+.37*b.light+rand(-.18,.28))
+    for(let i=0;i<count;i++){
+      const group=Math.floor(i/whorl)
+      const t=palm?.1+i/count*.9:stem?(i+1)/count:scale?(i+1)/count:dragon?1:inner?.12+.88*(i+1)/count:
+        (group+.77)/Math.ceil(count/whorl)
+      const along=f==='ginkgo'&&!stem?(group+.81)/Math.ceil(count/whorl):t
+      const j=clamp(Math.ceil(along*n),1,n), at=clamp(along*n-j+1)
+      const loc=b.path[j],pre=b.path[j-1]
+      tangent.set(loc[0]-pre[0],loc[1]-pre[1],loc[2]-pre[2]).normalize()
+      const angle=facing+group*(whorl===2?PI/2:2.39996)+i%whorl*TAU/whorl
+      let len=p.leafLength, width=p.leafWidth
+      const birth=b.buds[j]+b.duration*(.14+.58*at)
+      let death=b.shed
+      if(young)death=Math.min(death,.637+birth*.39)
+      if(inner&&!scale&&!dragon && (j<n||stem))death=Math.min(death,birth+(stem?.235:b.order===1?.31:.47))
+      if(stem&&needles&&j>n-3&&f!=='pine')death=2
+      if(inner&&dragon)death=Math.min(death,birth+.174,.98)
+      if(palm) {
+        const side=i%2?-1:1
+        x.copy(tangent)
+        y.set(-tangent.z*side,-.18-rng()*.42,tangent.x*side).normalize().addScaledVector(tangent,.2+.48*t).normalize()
+        x.addScaledVector(y,-x.dot(y)).normalize()
+        len*=.36+.72*sin(t*PI)**.6; width*=1.37
+      }else if(scale) {
+        y.set(cos(angle),sin(angle),.53*sin(angle*3)).addScaledVector(tangent,.37).normalize()
+        x.crossVectors(tangent,y).normalize()
+        len*=3.1;width*=2.1
+      } else {
+        const hang=f==='willow'||f==='gum'&&!young
+        let elev=dragon?rand(-.06,1.48):needles?rand(-.27,1.19):hang?rand(-1.41,-.3):rand(-.76,.66)
+        if(f==='ginkgo')elev=rand(.18,1.12)
+        y.set(cos(angle)*cos(elev),sin(elev),sin(angle)*cos(elev))
+        if(needles)y.addScaledVector(tangent,juvenileNeedle?.98:f==='pine'?1.05:.59).normalize()
+        if(f==='pine'&&!young){y.y+=.3;y.normalize()}
+        x.set(-sin(angle),0,cos(angle))
+        x.addScaledVector(y,-x.dot(y)).normalize()
+        x.applyAxisAngle(y,rand(-1,1)*(needles?2.65:.96))
+        if(needles) {
+          len=(young?.245:f==='pine'?.518:f==='sequoia'?1.18:.38)*(inner?.87:1)
+          width=len*(f==='pine'?.99:.87)
+          if(juvenileNeedle){len=.08;width=.0056}
+          else if(young&&f==='pine'){
+            const size=(stem?.57:1)*(.63+.37*smooth((birth-.045)/.103))
+            len*=size;width*=size
+          }
+          if((f==='spruce'||f==='larch')&&!juvenile){len*=1.58;width*=1.24}
+          if(f==='cypress'||f==='redwood'){len=f==='redwood'?1.13:.59;width=len*.73}
+          if(inner&&!young && f!=='pine'){len*=1.18;width*=1.14}
+        }else if(young&&f==='gum'){len=.106;width=.091}
+        else if(dragon) {len*=1.32;width*=2.36}
+        else {
+          const factor=clamp((p.width/55)/Math.sqrt(width*len)*Math.sqrt(2350/Math.max(nterm,2200)),1,5.7)
+          const span=factor*(f==='kapok'?1.7:f==='willow'?.76:f==='maple'?1.25:f==='ginkgo'?1.25:f==='baobab'?.84:1)
+          len*=span; width*=span
+        }
+      }
+      // Stagger turnover. Old interior cohorts thin as distal buds break.
+      const cohort=.5+.5*sin(i*257.18+b.id*94.43)
+      if(juvenile&&!transition){
+        const age=.094+.173*cohort
+        death=Math.min(death-.032-.064*cohort,birth+age)
+      }
+      if(flush)death=Math.min(.898,birth+.16+.121*cohort)
+      const size=rand(.69,1.24)*(juvenile&&!transition?.76:flush?.94:1)
+      x.multiplyScalar(width*size);y.multiplyScalar(len*size)
+      const bright=clamp(baseLight+rand(-.29,.28)+.16*t-.078)
+      color.copy(shade).lerp(sun,bright).multiplyScalar(rand(.73,1.18)*(sky[b.id]??1))
+      const early=stem?1-smooth((birth-.03)/.095):0
+      const open=(young?birth-.007:flush?birth-.006:birth)+.009*rng()+(young&&!juvenileNeedle&&f==='pine'?(stem?.04:.012):0)
+        -early*(juvenileNeedle?.021:.014)
+      data.push(b.offset+j,stem&&j===1&&!scale?(.76+.24*at):at,open,death)
+      dx.push(x.x,x.y,x.z);dy.push(y.x,y.y,y.z)
+      colors.push(color.r,color.g,color.b)
+      meta.push(b.id,b.order,palm?2:young?1:0,rand(0,TAU))
+    }
+  }
+  const g=new T.InstancedBufferGeometry()
+  g.setAttribute('position',attr(positions,3));g.setAttribute('normal',attr(normals,3));g.setAttribute('uv',attr(uv,2));g.setIndex(indices)
+  g.setAttribute('site',inst(data,4));g.setAttribute('bladeX',inst(dx,3));g.setAttribute('bladeY',inst(dy,3))
+  g.setAttribute('tint',inst(colors,3));g.setAttribute('instanceInfo',inst(meta,4))
+  g.instanceCount=data.length/4
+  return g
+}
+const common=`
+uniform highp sampler2D centers;
+uniform float phase, uTime, heightTree, selected, isolate, breeze, season, litter, retained;
+uniform vec3 fallA,fallB;
+vec4 readNode(float k) {
+  return texelFetch(centers,ivec2(int(k)%256,int(k)/256),0);
+}
+vec3 sway(vec3 x){
+ float h=clamp(x.y/heightTree,0.,1.);
+ return x+vec3(1.,.08,.36)*(heightTree*.0029*breeze*h*h*(sin(1.38*uTime+h*3.3)+.64*sin(uTime*2.05+x.z*.65+x.x*.29)));
+}
+varying vec3 vPigment;
+varying float vHighlight;
+`
+const woody=`
+attribute vec4 info;
+vec3 grow(){
+  vec4 node=readNode(info.x);
+  vHighlight=abs(info.y-selected)<.1?1.:0.;
+  vPigment=vec3(mix(.72,1.,smoothstep(0.,.07,node.y/heightTree)));
+  vPigment*=mix(vec3(1.09,2.9,.67),vec3(1.),smoothstep(.025,.10,phase));
+  if(isolate>-.5&&abs(info.z-isolate)>.1)return vec3(0.);
+  return sway(node.xyz)+position*node.w;
+}`
+const leafy=`
+attribute vec4 site,instanceInfo;
+attribute vec3 bladeX,bladeY,tint;
+vec3 grow(){
+  vHighlight=abs(instanceInfo.x-selected)<.1?1.:0.;
+  vPigment=tint;
+  bool frond=instanceInfo.z>1.5;
+  if(phase<=site.z||site.w<=site.z||phase>=site.w+(frond?.165:.11)||(isolate>-.5&&abs(instanceInfo.y-isolate)>.1))return vec3(0.);
+  vec4 node=readNode(site.x);
+  if(node.w<=0.)return vec3(0.);
+  vec3 base=mix(readNode(site.x-1.).xyz,node.xyz,site.y);
+  // Reject whole leaves behind the eye before seasonal growth and lighting.
+  // Include the blade bend, flutter and maximum possible wind displacement.
+  float radius=length(bladeX)*.5+length(bladeY)*(1.25+.031*abs(breeze))+.0052*heightTree*abs(breeze);
+  if(litter<.5&&(modelViewMatrix*vec4(base,1.)).z>radius)return vec3(0.);
+  float seed=instanceInfo.w/6.283185;
+  float shift=fract(seed*13.372);
+  float g=smoothstep(0.,mix(.014,.033,smoothstep(.02,.23,site.z)),phase-site.z)*(.29+.71*sqrt(phase));
+  // Site turnover changes which leaf positions are populated. Only the
+  // independent seasonal clock initiates a deciduous abscission event.
+  float age=phase-site.w;
+  if(season>=0.){
+    if(age>=0.)return vec3(0.);
+    age=-1.;
+  }
+  if(season>=0.&&fract(seed*317.65)>=retained){
+    float release=.659+.183*seed;
+    float flush=smoothstep(.022+.087*shift,.147+.075*shift,season);
+    g*=flush;
+    if(g<=0.)return vec3(0.);
+    float red=smoothstep(release-.212,release-.062,season);
+    vec3 spring=mix(vec3(.33,.63,.078)*(.49+.47*seed),vPigment,smoothstep(.085,.29,season));
+    float shade=clamp(dot(vPigment,vec3(.35,1.,.21))*2.07+.28,.33,1.);
+    vPigment=mix(spring,shade*mix(fallA,fallB,shift),red);
+    age=max(age,(season-release)*.42);
+  }
+  if(frond) {
+    vPigment=mix(vPigment,vec3(.27,.155,.038),smoothstep(-.038,.009,age));
+    g*=1.-smoothstep(.037,.052,age);
+    age=-1.;
+  }
+  vPigment*=mix(.59,1.28,clamp(base.y/heightTree,0.,1.));
+  if(season<0.&&phase>site.w-.037)vPigment=mix(vPigment,vec3(.33,.177,.038),smoothstep(-.037,0.,phase-site.w));
+  if(age>0.){
+    if(phase>=1.&&season<0.)return vec3(0.);
+    // At atlas scale only a fraction of a cohort is large enough to follow.
+    // Thin a dispersed sample, never an entire area of the crown at once.
+    float sampleId=fract(seed*738.721);
+    float density=mix(.76,.045,smoothstep(.11,.58,phase));
+    if(litter<.5||age>.106||sampleId>density||age>.042&&sampleId>density*.53)return vec3(0.);
+    float u=clamp(age/(.024+.017*shift),0.,1.);
+    float theta=instanceInfo.w*81.+u*9.;
+    float floorY=.0018*heightTree;
+    base.y=max(floorY,base.y*(1.-u*u));
+    base.xz+=heightTree*u*(vec2(.123*shift,0.)+vec2(sin(theta),cos(theta))*.039);
+    vec3 wing=bladeX*position.x+bladeY*position.y;
+    float ca=cos(theta),sa=sin(theta);
+    wing.xy=mat2(ca,sa,-sa,ca)*wing.xy;
+    wing.y*=1.-u;
+    return base+g*wing;
+  }
+  vec3 normalAxis=normalize(cross(bladeX,bladeY));
+  float flutter=.031*breeze*sin(uTime*3.7+instanceInfo.w+base.x)*position.y;
+  return sway(base)+g*(bladeX*position.x*(.18+.82*g)+bladeY*position.y+normalAxis*(position.z+flutter)*length(bladeY));
+}`
+type Uniforms=Record<string,T.IUniform>
+function flexible(mat:T.MeshLambertMaterial|T.MeshDepthMaterial,uniforms:Uniforms,leaf:boolean) {
+  mat.onBeforeCompile=(shader)=>{
+    Object.assign(shader.uniforms,uniforms)
+    shader.vertexShader=common+(leaf?leafy:woody)+'\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','vec3 transformed = grow();')
+    if(leaf)shader.vertexShader=shader.vertexShader.replace('#include <beginnormal_vertex>',
+      'vec3 objectNormal=normalize(cross(bladeX,bladeY)+bladeY*normal.y*length(bladeX));')
+    if(mat instanceof T.MeshLambertMaterial){
+      if(leaf)shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        vec3 tangentU=normalize(dFdx(vViewPosition)*dFdy(vMapUv.y)-dFdy(vViewPosition)*dFdx(vMapUv.y));
+        normal=normalize(normal+.21*tangentU*(vMapUv.x-.5)*2.);
+      `)
+      shader.fragmentShader='uniform float heightTree; varying vec3 vPigment; varying float vHighlight;\n'+shader.fragmentShader
+        .replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=vPigment;')
+        .replace('#include <opaque_fragment>',`
+          ${leaf?`float rear = max(0.0, dot(normalize(vViewPosition),-directionalLights[0].direction));
+          vec3 sun=directionalLights[0].direction;
+          float spec=pow(max(0.,dot(normal,normalize(sun+normalize(vViewPosition)))),24.);
+          outgoingLight+=diffuseColor.rgb*(vec3(.076,.095,.072)+vec3(.154,.123,.062)*pow(rear,3.));
+          outgoingLight+=.12*spec*sqrt(max(vec3(0.),outgoingLight))*vec3(.83,.93,.75);
+          `:`
+          // Close-range response of scanned bark. The sampled pigment and
+          // deviation from the trunk normal distinguish cracks from ridges.
+          float detail=1.-smoothstep(.26,1.25,length(vViewPosition)/heightTree);
+          if(detail>0.){
+            float value=dot(sampledDiffuseColor.rgb,vec3(.26,.63,.11));
+            float ridge=smoothstep(.012,.21,value);
+            float rough=mix(.96,.61,ridge);
+            float slope=1.-clamp(dot(normal,nonPerturbedNormal),0.,1.);
+            float cavity=(1.-ridge)*(.15+.32*slope);
+            vec3 eye=normalize(vViewPosition);
+            float edge=1.-saturate(dot(eye,normal));
+            float shine=saturate(dot(normal,normalize(eye+directionalLights[0].direction)));
+            float sheen=pow(shine,6.+19.*(1.-rough))*(1.-rough)+.25*edge*edge;
+            outgoingLight*=1.-detail*cavity;
+            outgoingLight+=detail*ridge*sheen*.28*sqrt(max(outgoingLight,vec3(0.)));
+          }
+          `}
+          outgoingLight=mix(outgoingLight,vec3(1.,.42,.056),vHighlight*.84);
+          #include <opaque_fragment>`)
+    }
+  }
+  mat.customProgramCacheKey=()=>leaf?'treely-leaf':'treely-wood'
+}
+export function palette(f:string){
+  const [a,b]=f==='dogwood'||f==='pear'?['#df5126','#971431']:f==='cypress'?['#c97321','#a03913']:f==='maple'?['#fa9518','#b6230d']:f==='oak'?['#b14d1a','#dd9d2a']:
+    f==='ginkgo'?['#ffd52d','#e4a218']:f==='birch'||f==='larch'?['#f3bd2c','#d98519']:['#c8ac42','#bc6b23']
+  return [new T.Color(a),new T.Color(b)]
+}
+export function plant(m:Model,compact=false){
+  let disposed=false
+  const group=new T.Group()
+  const surface=trunkSurface(m.species)
+  const sprout=germination(m.species,m.seed)
+  group.add(sprout.group)
+  const data=new Float32Array(Math.ceil(m.points/256)*256*4)
+  const texture=new T.DataTexture(data,256,data.length/1024,T.RGBAFormat,T.FloatType)
+  const [a,b]=palette(m.species.form)
+  const u={retained:{value:m.species.form==='brazil'?.43:0},season:{value:-1},fallA:{value:a},fallB:{value:b},litter:{value:1},centers:{value:texture},phase:{value:1},uTime:{value:0},heightTree:{value:1},breeze:{value:1},selected:{value:-1},isolate:{value:-1}}
+  const pieces:T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>[]=[]
+  function add(g:T.BufferGeometry,map:T.Texture,leaves:boolean){
+    const threshold=leaves?m.species.form==='pine'&&pieces.length>1?.154:.34:0
+    const mat=new T.MeshLambertMaterial({map,side:leaves?T.DoubleSide:T.FrontSide,alphaTest:threshold})
+    if(!leaves) {mat.normalMap=surface.normal;mat.normalScale.setScalar(surface.strength)}
+    flexible(mat,u,leaves)
+    const depth=new T.MeshDepthMaterial({map:leaves?map:null,depthPacking:T.RGBADepthPacking,side:T.DoubleSide,alphaTest:threshold})
+    flexible(depth,u,leaves)
+    const mesh=new T.Mesh(g,mat)
+    mesh.customDepthMaterial=depth
+    mesh.frustumCulled=false
+    mesh.castShadow=mesh.receiveShadow=true
+    group.add(mesh); pieces.push(mesh)
+  }
+  add(skeleton(m),surface.map,false)
+  const leaf=leafTexture(m.species)
+  const form=m.species.form
+  // Update the existing sheet in place. Its alpha is shared with the shadow
+  // material, the flush cohort and the leaves on the tracked spur.
+  const foliageReady=bakedShoot(form)?Promise.resolve():preloadShoots(form).then(()=>{
+    const tile=bakedShoot(form)
+    if(disposed||!tile)return
+    const c=leaf.image.getContext('2d')!
+    c.resetTransform();c.clearRect(0,0,512,512);c.drawImage(tile,0,0,512,512)
+    leaf.needsUpdate=true
+  })
+  const sky=canopyLight(m)
+  add(foliage(m,false,false,false,compact,sky),leaf,true)
+  if(['pine','gum'].includes(m.species.form))add(foliage(m,true),leafTexture(m.species,true),true)
+  if(m.species.form==='pine')add(foliage(m,true,true),leafTexture(m.species,true,true),true)
+  const extra=pieces.length
+  if(!['palm','dragon','araucaria'].includes(m.species.form))
+    add(foliage(m,false,false,true,compact,sky),leaf,true)
+  const assets=organTextures(m.species.form)
+  const organ=makeOrgan(sprout,leaf,m.sample({maturity:1}),surface.map,assets)
+  const display=makeDisplay(m,organ.site.index,surface.map,assets)
+  group.add(organ.group)
+  if(display)group.add(display.group)
+  let previous:Specimen|undefined
+  function update(s:Specimen,time:number,leaves:boolean,wind:number,order:number,selected:number,lod=1,litter=true,reproductive=leaves,renewal?:BloomRenewal){
+    sprout.update(s,leaves)
+    display?.update(s,reproductive,time,wind,order)
+    organ.update(s,reproductive,time,wind,order,leaves,renewal)
+    // Seasonal scrubbing changes pigments and organs. The centerlines and
+    // debris on this model depend only on its developmental phase.
+    if(previous?.phase!==s.phase||u.litter.value!==Number(litter)){
+      data.set(s.centers)
+      if(litter)for(const b of s.debris)data.set(b.points,4*m.axes[b.id].offset)
+      texture.needsUpdate=true
+      previous=s
+    }
+    pieces[0].visible=s.active>0
+    u.phase.value=s.phase
+    u.season.value=!shedsLeaves(m.species.form)||s.maturity<.152?-1:leafSeason(m.species,s.season)
+    u.litter.value=Number(litter)
+    u.heightTree.value=Math.max(.01,s.height)
+    u.uTime.value=time;u.breeze.value=wind;u.isolate.value=order;u.selected.value=selected
+    for(let j=1;j<pieces.length;j++){
+      const piece=pieces[j],g=piece.geometry as T.InstancedBufferGeometry
+      piece.visible=leaves&&s.active>0&&(j===1||s.maturity<.93)&&(j!==extra||s.phase<.91)
+      // Keep the same attachment locations when reducing geometry. Drop
+      // the additional needle ribbons only when subpixel on low-power views.
+      if(j===3&&m.species.form==='pine'&&lod<.9&&s.maturity>.45)piece.visible=false
+      const site=g.getAttribute('site')
+      g.instanceCount=site.count
+    }
+  }
+  function dispose(){
+    disposed=true;display?.dispose();organ.dispose();sprout.dispose();surface.dispose()
+    assets.dispose();texture.dispose()
+    for(const map of new Set(pieces.map(m=>m.material.map)))map?.dispose()
+    for(const mesh of pieces){
+      mesh.geometry.dispose();mesh.material.dispose();mesh.customDepthMaterial?.dispose()
+    }
+  }
+  return {group,pieces,update,dispose,display,organ,sprout,ready:Promise.all([surface.ready,foliageReady]).then(()=>{})}
+}
+export type Plant=ReturnType<typeof plant>
+// Reproduce the shader's undeformed geometry for picking and portable asset export.
+export function bakeWood(g:T.BufferGeometry,s:Specimen,order=-1) {
+  const out=g.clone(),info=g.getAttribute('info'),attr=out.getAttribute('position')
+  const c=s.centers
+  for(let i=0;i<attr.count;i++){
+    const j=info.getX(i)*4
+    const r=c[j+3]
+    attr.setXYZ(i,c[j]+attr.getX(i)*r,c[j+1]+attr.getY(i)*r,c[j+2]+attr.getZ(i)*r)
+  }
+  const old=g.getIndex()!,idx:number[]=[]
+  for(let i=0;i<old.count;i+=3){
+    const a=old.getX(i),b=old.getX(i+1),z=old.getX(i+2)
+    if(order!==-1 && info.getZ(a)!==order)continue
+    if(c[info.getX(a)*4+3]>0||c[info.getX(z)*4+3]>0)idx.push(a,b,z)
+  }
+  out.setIndex(idx);out.computeBoundingSphere()
+  return out
+}
+export function bladeAt(g:T.BufferGeometry,s:Specimen,i:number,matrix:T.Matrix4) {
+  const site=g.getAttribute('site'),k=site.getX(i)*4,t=site.getY(i),phase=s.phase,c=s.centers
+  const info=g.getAttribute('instanceInfo'),seed=info.getW(i)/(2*PI),shift=(seed*13.372)%1
+  const cycle=shedsLeaves(s.model.species.form)&&s.maturity>=.152&&
+    (s.model.species.form!=='brazil'||(seed*317.65)%1>=.43)
+  if(phase>=site.getW(i)||cycle&&s.season>=.659+.183*seed)return false
+  const leafOut=cycle?smooth((leafSeason(s.model.species,s.season)-.022-.087*shift)/(.125-.012*shift)):1
+  const scale=smooth((phase-site.getZ(i))/mix(.014,.033,smooth((site.getZ(i)-.02)/.21)))*(.29+.71*Math.sqrt(phase))*leafOut
+  if(!scale||!c[k+3])return false
+  const x=new V().fromBufferAttribute(g.getAttribute('bladeX'),i)
+  const y=new V().fromBufferAttribute(g.getAttribute('bladeY'),i)
+  const z=new V().crossVectors(x,y).normalize().multiplyScalar(y.length()*scale)
+  matrix.makeBasis(x.multiplyScalar(scale*(.18+.82*scale)),y.multiplyScalar(scale),z)
+  matrix.setPosition(mix(c[k-4],c[k],t),mix(c[k-3],c[k+1],t),mix(c[k-2],c[k+2],t))
+  return true
+}
+export function pigmentAt(g:T.BufferGeometry,s:Specimen,i:number,color:T.Color,colors:T.Color[]){
+  color.fromBufferAttribute(g.getAttribute('tint'),i)
+  const seed=g.getAttribute('instanceInfo').getW(i)/(2*PI),shift=(seed*13.372)%1
+  if(shedsLeaves(s.model.species.form)&&s.maturity>=.152&&(s.model.species.form!=='brazil'||(seed*317.65)%1>=.43)){
+    const red=smooth((s.season-(.659+.183*seed)+.212)/.15)
+    const k=clamp((color.r*.35+color.g+.21*color.b)*2.07+.28,.33,1)
+    color.lerp(new T.Color(.33,.63,.078).multiplyScalar(.49+.47*seed),1-smooth((leafSeason(s.model.species,s.season)-.085)/.205))
+    color.lerp(colors[0].clone().lerp(colors[1],shift).multiplyScalar(k),red)
+  }
+  if(!shedsLeaves(s.model.species.form))color.lerp(new T.Color(.33,.177,.038),smooth((s.phase-g.getAttribute('site').getW(i)+.037)/.037))
+  return color
+}

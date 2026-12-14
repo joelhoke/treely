@@ -1,0 +1,76 @@
+# Blender review workflow
+
+Open [the silhouette study](index.html) locally. It includes three Cycles views of each favorite, a first-build comparison for the stone pine, and a link to the [editable, packed Blender scene](pinus-pinea/pinus-pinea.blend). The scene is static, in metres and Z-up. The animated source of truth is the TypeScript model.
+
+This adapts [Semichenko’s Blender workflow](https://x.com/semichenkko/status/2125607927939551327) to seeded trees. The build uses Blender’s [bpy Python package](https://pypi.org/project/bpy/4.5.4/) offline after installation. No live bridge, uploaded geometry, external model service or viewer add-on is needed.
+
+## Reproduce the studies
+
+Run from the project root after `npm ci`. The optional environment uses Python 3.11 and the Blender 4.5.4 module. The current project already has this environment under `.cache/blender`.
+
+```sh
+python3.11 -m venv .cache/blender
+.cache/blender/bin/python -m pip install bpy==4.5.4 'numpy<2'
+.cache/blender/bin/python scripts/blender/shoots.py
+sh scripts/blender/favorites.sh
+```
+
+The final command rebuilds the five sets of views and updates the embedded measurements. It replaces the current generated pine scene. Keep original edits to that scene in a separate file. The historical `before` folder is a frozen snapshot from the first build. Its graph predates the final changes and cannot be regenerated using the current version alone.
+
+For an arbitrary species, seed and normalized maturity after germination, run the two stages separately. A fourth argument to the studio command sets a job directory label and the fifth sets season, as in `npm run studio -- ginkgo-biloba 57 0.75 autumn 0.656`. The Blender study includes the woody graph, branch foliage and bark normals. Use the browser GLB for seeds, cotyledons or young shoots during germination. The last argument to the Python script is the Cycles sample count. Add `--save` after it for a packed Blender file.
+
+```sh
+npm run studio -- ginkgo-biloba 57 0.75
+.cache/blender/bin/python scripts/blender/review.py .cache/studio/current/ginkgo-biloba-57-0.75 .cache/ginkgo-review 8 --save
+```
+
+## Compare and revise
+
+1. Record the species, stage, seed, projection and reference. Start with the measured height, spread and DBH from the engine. Verify which values came from surveys and which use artistic estimates.
+2. Check trunk taper, attachment sites and silhouette first. Revise scaffold directions and terminal shoots separately. `scripts/studio.mjs` serializes the live renderer’s triangle buffers, texture sheets, per-instance transforms and colors. It checks every active parent connection before rendering.
+3. `review.py` batches the instances into Blender meshes and renders front, side and oblique views with a fixed scale per specimen. It records triangle count, projected aspect, occupied area and ten horizontal silhouette bands. The crown-depth proxy starts at the lowest row filled over one quarter of the width. Root flares can confound this proxy, especially on sequoias. Inspect the images alongside the numbers.
+4. Revisit the same tree in WebGL at sapling, juvenile, transition and adult stages. The Blender camera, denoising and studio illumination differ from the browser. The review renders use resting geometry and thin cutout foliage. The maximum gap checks centerlines, not surface welding or mesh intersections.
+5. Run `npm test` and check the browser regression page before replacing accepted baselines. Inspect changed views before recording new references.
+
+The mature pine check uses [Franck Miguel’s July 2017 photo near Marseille](https://www.conifers.org/pi/pi/p/pinea02.jpg) from [The Gymnosperm Database](https://www.conifers.org/pi/Pinus_pinea.php). In the on-screen projection the approximate canopy width was 734 px, tree height 630 px and lower stem width 40 px. These visual estimates give a projected width ratio near 1.17 and stem fraction near 0.063. The seed-42 Blender front ratio changed from 1.206 to 1.181. The modeled DBH fraction changed from 0.049 to 0.061. This single perspective image is a guide to appearance. It does not define true DBH, a population distribution or an independent validation set.
+
+Rebuilding the four shoot sheets requires `cwebp` on the executable path. The Blender script keeps intermediate PNGs in `.cache/shoots` and writes lossless WebPs to `src/render/bakes`. The needle study uses curved individual needles emerging in pairs from sheaths. The conifer sheets show stone pine, giant sequoia, Norway spruce and European larch. The browser uses the rendered sheets as instanced sprays and loads the indexed Blender pine geometry in the adult shoot viewer. The broadleaf and palm studies use procedural geometry and their own masks.
+
+## Refresh browser references
+
+Run `node scripts/snapshots.mjs` and open the displayed loopback URL. Choose **Record** and wait for all 205 views. This writes only to `.cache`. After reviewing the changes, copy the thumbnails and early-stage frames into the project.
+
+```sh
+cp .cache/atlas/*.webp .cache/baseline/*-bloom.webp public/atlas/
+cp .cache/baseline/*.webp tests/baseline/
+cp .cache/atlas/*.webp src/render/bakes/habitat/
+cp .cache/baseline/*-winter.webp src/render/bakes/habitat/
+```
+
+Stop the recording server and use **Compare frames** on the regular [verification page](http://127.0.0.1:5173/tests/visual.html). The gallery covers all 40 species at 25%, 65% and 100%, seven dispersal units, two extra seasonal states for 30 species and 18 bloom views. The test checks bounding coverage and mean absolute pixel-channel difference at 96 × 86. The tolerance is 4 on a scale of 0 to 255. Baseline checks detect code regressions. A passing result says nothing about botanical accuracy.
+
+## Release 1.1.0 checks
+
+On 14 December 2026 the local browser matched all 205 reference views. The export run reopened 40 static GLBs and one instanced GLB, including a 3,840 × 3,405 PNG dimension check and JSON and CSV consistency checks. The GLB fixtures cover the five favorites, red mangrove, apple and cacao. The flowering examples check meshes in bloom and fruit at maturity. The replay test compares the final dispersal transform with the seedling at stage zero across all 40 species.
+
+The compact WebGL benchmark measured 60 FPS rounded to the nearest frame for the same eight seed-42 trees in both 1280 × 720 and 390 × 844 canvases. Each result uses 45 growth frames from 80% to 100% and 45 mature frames at the default season. This is a local browser measurement. It excludes initialization, close-up shots, peak bloom, export, user-interface costs and physical phone testing.
+
+## Inspect review
+
+For a manual run use [Benchmark Inspect](http://127.0.0.1:5173/tests/inspect.html) with the tab in front. The portrait canvas is 390 × 844 and the landscape canvas is 1440 × 900. Both use a fixed pixel ratio of 1. A run includes 60 frames each of travel, scrubbing and rotation, 36 each of bloom and bark, then eight switches between species. Frame p95 measures the interval between animation frames. The GPU columns use disjoint timer queries and stay empty on unsupported browsers. A phone-sized desktop canvas and a physical phone are separate measurements.
+
+The optional automated review requires Chrome and the `playwright` module. To install it outside the app dependencies and run the review, use the following commands.
+
+```sh
+npm install --prefix .cache/review-tools playwright
+export NODE_PATH="$PWD/.cache/review-tools/node_modules"
+node scripts/inspect.mjs current all
+node scripts/inspect-frames.mjs current
+node scripts/inspect.mjs current checks
+```
+
+The first command after setup captures 16 full-size PNGs and times both canvas sizes. Use `views` or `bench` in place of `all` for a single stage. An optional third argument points at a comparison checkout containing the same benchmark page. The `checks` mode verifies deferred sheet loading on a pear-to-pine switch, renders all 40 shoot studies, and runs the original gallery and export suite. Use `assets` or `shoots` to isolate the first two checks. Each run writes to `.cache/inspect-review/<label>`.
+
+The automation defaults to Habitat to keep the original Inspect references comparable. Use `TREELY_SETTING=terrarium node scripts/inspect.mjs case all` for a separate set of captures and timings. The `checks` run also switches the atlas between environments, checks which images load, and exercises terrarium replay, season previews, transparency and exports. Run just those checks with `node scripts/inspect.mjs case terrarium`.
+
+The Inspect comparison measures mean absolute RGB error within a native-resolution region around the subject or shoot in each 1440 × 900 capture. The tolerance is 4 out of 255. Check all pear and cherry views under daylight and golden hour before intentionally accepting a change with `node scripts/inspect-frames.mjs current record`. These test fixtures are excluded from the atlas and library builds.

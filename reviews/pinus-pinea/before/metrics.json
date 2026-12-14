@@ -1,0 +1,116 @@
+{
+  "version": "1.0.0",
+  "species": "pinus-pinea",
+  "seed": 42,
+  "maturity": 1,
+  "height": 16.438497021422634,
+  "spread": 18.796145175035278,
+  "dbh": 0.8094081369963314,
+  "parts": [
+    {
+      "name": "Bark",
+      "copies": 1,
+      "triangles": 101622
+    },
+    {
+      "name": "Foliage",
+      "copies": 84141,
+      "triangles": 336564
+    }
+  ],
+  "maxAttachmentGap_m": 0,
+  "activeAxes": 2510,
+  "targets": {
+    "height": 16,
+    "spread": 16.3827,
+    "dbh": 0.7734
+  },
+  "sources": [
+    [
+      "The Gymnosperm Database \u00b7 Pinus pinea",
+      "https://www.conifers.org/pi/Pinus_pinea.php"
+    ],
+    [
+      "EUFORGEN \u00b7 Italian stone pine",
+      "https://www.euforgen.org/fileadmin/templates/euforgen.org/upload/Publications/Technical_guidelines/Technical_guidelines_Pinus_pinea.pdf"
+    ],
+    [
+      "Jucker et al. \u00b7 Tallo v1.0.0 \u00b7 CC BY 4.0",
+      "https://zenodo.org/records/6637599"
+    ],
+    [
+      "Jucker et al. \u00b7 Global tree allometry (2022)",
+      "https://doi.org/10.1111/gcb.16302"
+    ],
+    [
+      "Barth\u00e9l\u00e9my & Caraglio \u00b7 Plant architecture (2007)",
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC2802949/"
+    ],
+    [
+      "Pa\u0142ubicki et al. \u00b7 Self-organizing tree models (2009)",
+      "https://wp.faculty.wmi.amu.edu.pl/Self.html"
+    ]
+  ],
+  "meshExtent_m": [
+    20.69493865966797,
+    19.335289001464844,
+    17.08962059020996
+  ],
+  "triangles": 438186,
+  "views": {
+    "front": {
+      "aspect": 1.206,
+      "occupancy": 0.302,
+      "topThirdFill": 0.666,
+      "crownDepthAboveQuarterWidth": 0.431,
+      "widthBandsTopFirst": [
+        0.389,
+        0.738,
+        0.826,
+        0.659,
+        0.188,
+        0.065,
+        0.028,
+        0.033,
+        0.038,
+        0.054
+      ]
+    },
+    "side": {
+      "aspect": 1.116,
+      "occupancy": 0.316,
+      "topThirdFill": 0.683,
+      "crownDepthAboveQuarterWidth": 0.426,
+      "widthBandsTopFirst": [
+        0.325,
+        0.75,
+        0.934,
+        0.718,
+        0.187,
+        0.079,
+        0.032,
+        0.036,
+        0.042,
+        0.058
+      ]
+    },
+    "oblique": {
+      "aspect": 1.123,
+      "occupancy": 0.306,
+      "topThirdFill": 0.693,
+      "crownDepthAboveQuarterWidth": 0.421,
+      "widthBandsTopFirst": [
+        0.399,
+        0.773,
+        0.911,
+        0.552,
+        0.188,
+        0.059,
+        0.031,
+        0.037,
+        0.042,
+        0.058
+      ]
+    }
+  }
+}

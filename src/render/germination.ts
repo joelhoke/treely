@@ -1,0 +1,209 @@
+import {restingShell} from '../engine/dispersal.js'
+import * as T from 'three'
+import {randomSource,clamp,smooth,type Specimen,type Species} from '../engine/index.js'
+const {cos,sin,PI}=Math
+const V=T.Vector3
+const attr=(a:number[],n:number)=>new T.Float32BufferAttribute(a,n)
+function grainTexture(seed:number,fibers:boolean) {
+  const c=document.createElement('canvas')
+  c.width=512;c.height=256
+  const ctx=c.getContext('2d')!,rand=randomSource(seed)
+  ctx.fillStyle='#e8d7bc';ctx.fillRect(0,0,512,256)
+  for(let i=0;i<24000;i++){
+    const x=rand()*512,y=rand()*256
+    ctx.beginPath();ctx.moveTo(x,y)
+    ctx.strokeStyle=rand()<.48?'#44291645':'#fff6e330'
+    ctx.lineWidth=rand()*1.8+.12
+    ctx.quadraticCurveTo(x+rand()*4,y+rand()*4,x+rand()*3,y+(fibers?46:11)*rand());ctx.stroke()
+  }
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
+}
+function blade(slender:boolean) {
+  const pos:number[]=[],idx:number[]=[],colors:number[]=[]
+  for(let j=0;j<=14;j++)for(let i=0;i<=4;i++){
+    const v=j/14,u=i*.25-.5
+    const w=(slender?.046:.37)*Math.pow(sin(PI*v),.64)*(.65+.7*v)
+    const x=u*w,k=pos.length/3
+    pos.push(x,v,.16*v*v+Math.abs(x)*.31)
+    const l=.63+.56*v+(i===2?.27:0)
+    colors.push(.34*l,.65*l,.087*l)
+    if(j&&i)idx.push(k-6,k-5,k,k-6,k,k-1)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',attr(pos,3));g.setAttribute('color',attr(colors,3))
+  g.setIndex(idx);g.computeVertexNormals();return g
+}
+// Dimensions in this group are fractions of dispersal-unit length. The
+// magnification for a 2 mm birch seed is set by the camera, never the mesh.
+export function germination(p:Species,seed:number){
+  const group=new T.Group(),shell=new T.Group()
+  const o=p.origin,acorn=o.kind==='acorn',palm=o.route==='palm',prop=o.route==='propagule'
+  const rest=restingShell(p)
+  const pit=['peach','cherry','olive','mango','dogwood','avocado','oak'].includes(p.form)
+  const lift=o.route==='lift'&&!pit,L=o.mm/1000
+  group.scale.setScalar(L)
+  group.add(shell)
+  const map=grainTexture(seed,palm)
+  const seedColor=prop?'#526629':palm?'#905224':acorn?'#8c4a1f':p.form==='ginkgo'?'#cdb888':p.form==='pine'?'#62402c':'#785338'
+  const skin=new T.MeshStandardMaterial({color:seedColor,map,bumpMap:map,bumpScale:.09,roughness:acorn?.46:.74})
+  const scar=new T.MeshStandardMaterial({color:'#b68b5b',map,roughness:.92})
+  const membrane=new T.MeshStandardMaterial({color:'#cfb276',side:T.DoubleSide,map,roughness:.85})
+  function mesh(parent:T.Group,g:T.BufferGeometry,m:T.Material){
+    const v=new T.Mesh(g,m);v.castShadow=v.receiveShadow=true;parent.add(v);return v
+  }
+  const profile:T.Vector2[]=[]
+  for(let i=0;i<=34;i++){
+    const v=i/34
+    const r=o.width*.5*(acorn?Math.pow(sin(PI*v),.32)*(1.21-.42*v):prop?Math.pow(sin(PI*v),.24):
+      Math.pow(sin(PI*v),palm?.49:.54)*(1.14-.28*v))
+    profile.push(new T.Vector2(r,v-1))
+  }
+  const slices=p.form==='peach'?96:42
+  const coat=new T.LatheGeometry(profile,slices)
+  const a=coat.getAttribute('position')
+  for(let i=0;i<a.count;i++){
+    const x=a.getX(i),y=a.getY(i),z=a.getZ(i),ph=Math.atan2(z,x)
+    const furrow=p.form==='peach'?.054*sin(ph*17+4*sin(11*y+2*ph))+.04*cos(27*ph+22*y)-.15*Math.exp(-Math.abs(x)*115):0
+    const riffle=1+furrow+(palm?.063* cos(ph*3):p.form==='ginkgo'?.057*cos(ph*2):.012*cos(7*ph))+.009*sin(13*ph+7*y)
+    a.setXYZ(i,x*riffle,y,z*riffle*(o.kind==='double'?.64:.99))
+  }
+  coat.computeVertexNormals()
+  const body=mesh(shell,coat,skin)
+  let upper:T.Mesh|undefined
+  if(pit){
+    // Split the lathed surface on the suture. Hinge the upper half at
+    // the far end while a radicle and shoot emerge at the near end.
+    const rim=coat.clone(),index=coat.index!.array
+    const half=index.length/2
+    rim.setIndex(new T.BufferAttribute(index.slice(half),1))
+    coat.setIndex(new T.BufferAttribute(index.slice(0,half),1))
+    skin.side=T.DoubleSide
+    upper=mesh(shell,rim,skin)
+    upper.rotation.z=-PI/2
+    const inside=mesh(shell,new T.SphereGeometry(1,28,16),new T.MeshStandardMaterial({color:p.form==='avocado'?'#e7d295':'#b28a53'}))
+    inside.scale.set(.435,o.width*.31,o.width*.31)
+    inside.position.x=-.49
+  }
+  shell.name='Dispersal unit'
+  if(prop){
+    const tip=new T.MeshStandardMaterial({color:0x904628})
+    const ring=new T.MeshStandardMaterial({color:0xc8bd53})
+    const point=mesh(shell,new T.SphereGeometry(1,20,12),tip)
+    point.scale.set(.092,.024,.024);point.position.x=-.92
+    const collar=mesh(shell,new T.CylinderGeometry(.023,.028,.047,20),ring)
+    collar.rotation.z=Math.PI/2;collar.position.x=-.058
+    const bud=mesh(shell,new T.SphereGeometry(1,16,12),new T.MeshStandardMaterial({color:0x87ac36}))
+    bud.position.x=.014;bud.scale.set(.048,.017,.019)
+  }
+  body.rotation.z=-PI/2
+  if(acorn||palm||o.kind==='nut'){
+    const cap=mesh(shell,new T.SphereGeometry(1,24,12),scar)
+    cap.position.x=-.974;cap.scale.set(.035,o.width*(acorn?.369:.18),o.width*(acorn?.369:.18))
+  }
+  if(o.kind==='samara'||o.kind==='wing'||o.kind==='double'){
+    const bilateral=o.kind==='double'
+    for(const side of bilateral?[-1,1]:[1]){
+      const g=blade(false)
+      const wing=mesh(shell,g,membrane)
+      wing.rotation.order='ZYX';wing.rotation.y=1.23;wing.rotation.z=1.43+side*(bilateral?1.12:.19)
+      wing.position.set(-.48,0,0);wing.scale.setScalar(bilateral?(side>0?.92:1.08):o.kind==='samara'?3.21:2.16)
+    }
+  }
+  const rnd=randomSource(seed+728)
+  if(o.kind==='cotton'){
+    const fluff=new T.MeshStandardMaterial({color:0xf3ebda})
+    for(let i=0;i<22;i++){
+      const hair=mesh(shell,new T.SphereGeometry(1,5,5),fluff)
+      hair.position.set(-1.12,.24*rnd(),rnd()-.5)
+      hair.rotation.z=1.02+.86*rnd();hair.scale.set(.012,.61+rnd()*.7,.012)
+    }
+  }
+  const green=new T.MeshStandardMaterial({color:0x95ad4c,roughness:.82})
+  const ivory=new T.MeshStandardMaterial({color:0xf5d8a2})
+  const bladeMat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.83})
+  const n=o.cotyledons||(palm?3:2)
+  const thin=n>3||p.form==='maple'||o.route==='spear'
+  const sheet=blade(thin)
+  const leaves=Array.from({length:n},()=>mesh(group,sheet,bladeMat))
+  const normal=new V(),side=new V(),tangent=new V()
+  function tube(material:T.Material){
+    const res=20,N=9
+    const g=new T.BufferGeometry()
+    const idx:number[]=[]
+    for(let i=1;i<=res;i++)for(let j=0;j<N;j++){
+      const k=i*N+j,r=i*N+(j+1)%N
+      idx.push(k-N,r-N,r,k-N,r,k)
+    }
+    const pos=new T.BufferAttribute(new Float32Array((res+1)*N*3),3)
+    g.setAttribute('position',pos);g.setIndex(idx)
+    const stem=mesh(group,g,material)
+    stem.frustumCulled=false
+    return (curve:T.CubicBezierCurve3,radius:number,visible:boolean)=>{
+      stem.visible=visible
+      if(!visible)return
+      const pt=new V()
+      for(let i=0;i<=res;i++){
+        const t=i/res
+        curve.getPoint(t,pt);curve.getTangent(t,tangent)
+        normal.crossVectors(tangent,new V(0,0,1)).normalize()
+        side.crossVectors(tangent,normal).normalize()
+        const rr=radius*(1-.32*t)
+        for(let j=0;j<N;j++){
+          const f=j*PI*2/N
+          pos.setXYZ(i*N+j,pt.x+rr*(cos(f)*normal.x+sin(f)*side.x),pt.y+rr*(cos(f)*normal.y+sin(f)*side.y),pt.z+rr*(cos(f)*normal.z+sin(f)*side.z))
+        }
+      }
+      pos.needsUpdate=true;g.computeVertexNormals()
+    }
+  }
+  const stem=tube(green),root=tube(ivory)
+  const roots=Array.from({length:prop?7:0},()=>tube(ivory))
+  function update(s:Specimen,foliage:boolean){
+    const m=s.maturity,v=s.seedling
+    group.visible=v.visible
+    if(!group.visible)return
+    const e=v.extension/L,base=prop?0:rest.base
+    const hook=lift?sin(PI*v.rise):0
+    const tip=new V(.18*hook,Math.max(base,e),0)
+    const drop=pit?0:v.release
+    if(upper){
+      const split=smooth((m-.012)/.059)*(p.form==='avocado'?.54:.36)
+      upper.rotation.z=-PI/2+split
+      upper.position.set(cos(split)-1,sin(split),0)
+    }
+    shell.visible=m<.307
+    shell.position.set(prop?v.drift/L:tip.x+drop*.68,prop?Math.max(e,.82*v.rise):base+(lift?(tip.y-base)*(1-drop*drop)+.24*sin(PI*drop):0),.37*drop)
+    shell.rotation.z=prop?v.pitch:rest.angle+(lift?-1.36*v.rise+drop*1.59:0)
+    if(prop){
+      tip.copy(shell.position)
+      for(const [i,grow] of roots.entries()){
+        const angle=i*2.39996,reach=v.root*(.18+.046*(i%4))
+        const q=new V().set(-.89,0,0).applyQuaternion(shell.quaternion).add(tip)
+        const b=q.clone().add(new V(cos(angle)*reach,-reach*.38,sin(angle)*reach))
+        grow(new T.CubicBezierCurve3(q,q.clone().lerp(b,.4),b,b.clone().add(new V(0,-.23*v.root,0))),.007*v.root,v.root>0)
+      }
+    }
+    const r=clamp(.0013/L,.028,.126)
+    const h=tip.y
+    stem(new T.CubicBezierCurve3(new V(),new V(-.18*hook,h*.53,0),new V(-.49*hook,h*.78+.76*hook,0),tip),palm?.059:r,!prop&&m>.035&&m<.257)
+    root(new T.CubicBezierCurve3(new V(0,base,0),new V(.34*v.root,base,0),new V(.24*v.root,base-.43*v.root,.12*v.root),new V(.26*v.root,base-.89*v.root,.17*v.root)),r*.68,!prop&&!palm&&m>.009&&m<.26)
+    const len=palm?.87:prop?.26:clamp(.043/L,.54,5.6)
+    for(let i=0;i<n;i++){
+      const leaf=leaves[i]
+      leaf.visible=foliage&&v.open>0&&m<.268+.019*(i%3)
+      if(!leaf.visible)continue
+      const spread=(palm?.45:prop?.92:n>3?1.32:1.04)*v.open
+      leaf.rotation.order='YXZ'
+      leaf.rotation.set(spread*(1+.08*sin(i*51.3))+.22*smooth((m-.16)*12),i*2*PI/n+1.29,.05*sin(i))
+      leaf.position.copy(tip)
+      leaf.scale.setScalar(len*(.86+.14*sin(i*8.6))*v.open)
+    }
+  }
+  function dispose(){
+    group.traverse(v=>{if(v instanceof T.Mesh)v.geometry.dispose()})
+    const materials=new Set<T.Material>([skin,scar,green,ivory,membrane,bladeMat])
+    group.traverse(v=>{if(v instanceof T.Mesh)materials.add(v.material)})
+    materials.forEach(m=>m.dispose());map.dispose()
+  }
+  return {group,shell,update,dispose}
+}

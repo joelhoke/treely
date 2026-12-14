@@ -1,0 +1,122 @@
+{
+  "version": "1.1.0",
+  "species": "cocos-nucifera",
+  "normalStrength": 0.74,
+  "season": 0.39,
+  "seed": 42,
+  "maturity": 1,
+  "height": 15.976499897820375,
+  "spread": 11.979115821967387,
+  "dbh": 0.4081577214382569,
+  "parts": [
+    {
+      "name": "Bark",
+      "copies": 1,
+      "triangles": 28672
+    },
+    {
+      "name": "Foliage",
+      "copies": 4424,
+      "triangles": 53088
+    }
+  ],
+  "maxAttachmentGap_m": 0,
+  "activeAxes": 29,
+  "targets": {
+    "height": 15,
+    "spread": 12,
+    "dbh": 0.39
+  },
+  "sources": [
+    [
+      "Kew \u00b7 Cocos nucifera",
+      "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A666160-1/general-information"
+    ],
+    [
+      "Dauzat & Eroy \u00b7 Coconut architecture",
+      "https://amapstudio.cirad.fr/_media/dauzat_eroy_1997_light_coconut_eja.pdf"
+    ],
+    [
+      "Fruit biology of coconut",
+      "https://doi.org/10.3390/plants11233293"
+    ],
+    [
+      "Jucker et al. \u00b7 Tallo v1.0.0 \u00b7 CC BY 4.0",
+      "https://zenodo.org/records/6637599"
+    ],
+    [
+      "Jucker et al. \u00b7 Global tree allometry (2022)",
+      "https://doi.org/10.1111/gcb.16302"
+    ],
+    [
+      "Barth\u00e9l\u00e9my & Caraglio \u00b7 Plant architecture (2007)",
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC2802949/"
+    ],
+    [
+      "Pa\u0142ubicki et al. \u00b7 Self-organizing tree models (2009)",
+      "https://wp.faculty.wmi.amu.edu.pl/Self.html"
+    ]
+  ],
+  "meshExtent_m": [
+    11.889272689819336,
+    12.760232925415039,
+    16.116374969482422
+  ],
+  "triangles": 81760,
+  "views": {
+    "front": {
+      "aspect": 0.726,
+      "occupancy": 0.227,
+      "topThirdFill": 0.403,
+      "crownDepthAboveQuarterWidth": 0.492,
+      "widthBandsTopFirst": [
+        0.159,
+        0.418,
+        0.575,
+        0.533,
+        0.324,
+        0.108,
+        0.032,
+        0.033,
+        0.035,
+        0.04
+      ]
+    },
+    "side": {
+      "aspect": 0.784,
+      "occupancy": 0.214,
+      "topThirdFill": 0.381,
+      "crownDepthAboveQuarterWidth": 0.482,
+      "widthBandsTopFirst": [
+        0.164,
+        0.395,
+        0.531,
+        0.483,
+        0.312,
+        0.117,
+        0.031,
+        0.031,
+        0.033,
+        0.036
+      ]
+    },
+    "oblique": {
+      "aspect": 0.749,
+      "occupancy": 0.225,
+      "topThirdFill": 0.395,
+      "crownDepthAboveQuarterWidth": 0.493,
+      "widthBandsTopFirst": [
+        0.182,
+        0.412,
+        0.543,
+        0.525,
+        0.345,
+        0.102,
+        0.032,
+        0.033,
+        0.034,
+        0.037
+      ]
+    }
+  }
+}

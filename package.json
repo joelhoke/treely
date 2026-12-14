@@ -1,0 +1,45 @@
+{
+  "name": "treely",
+  "version": "1.2.0",
+  "description": "A living atlas of tree architecture",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "lib",
+    "DATA.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./lib/engine/index.d.ts",
+      "import": "./lib/engine/index.js"
+    },
+    "./render": {
+      "types": "./lib/render/index.d.ts",
+      "import": "./lib/render/index.js"
+    }
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && npm run library && vite build",
+    "library": "tsc -p tsconfig.lib.json && node -e \"require('fs').cpSync('src/render/bakes', 'lib/render/bakes', {recursive:true})\"",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "preview": "vite preview",
+    "data": "node scripts/tallo.mjs",
+    "studio": "node --import tsx scripts/studio.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/instrument-serif": "5.3.1",
+    "@types/three": "0.180.0",
+    "@webgpu/types": "0.1.74",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@types/node": "22.20.5",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

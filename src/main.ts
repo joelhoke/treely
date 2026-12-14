@@ -1,0 +1,877 @@
+import './style.css'
+import { catalog, generateTree, releaseStage, fruitDevelopment, bloomTransition, replayTiming, type ReplayTiming, reproductiveState, fullLeaf, shedsLeaves, seasonTransition, seasonStops, seasonIndex, seasonName, measure, toJSON, toCSV, type Model, type Specimen, type Species } from './engine/index.js'
+import { createTreeRenderer, lights, type DrawOptions, type Lighting, type Setting, type TreeRenderer } from './render/index.js'
+import { surfaces } from './render/bark.js'
+import { shootStudy } from './render/shoot.js'
+import { icon } from './icons.js'
+import { floweringStage } from './lifecycle.js'
+import { growthNote } from './narrative.js'
+
+const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
+const app=$('app'),panel=$('panel'),canvas=$<HTMLCanvasElement>('tree'),range=$<HTMLInputElement>('growth')
+const timeline=$('timeline')
+const mobile=()=>matchMedia('(max-width: 760px), (max-height: 560px)').matches
+const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+const dispersalPacing='cinematic'
+const args=new URLSearchParams(location.search)
+const two=(x:number)=>String(x).padStart(2,'0')
+const fmt=(n:number|null,precision=1)=>n==null?'—':n.toFixed(precision)
+const number=(n:number)=>n.toLocaleString('en-US')
+const bind=(id:string,fn:()=>void)=>$(id).onclick=fn
+const initialSeason=Number(args.get('season'))
+let season:number|undefined=args.has('season')&&initialSeason>=0&&initialSeason<1?initialSeason:undefined
+let flight:number|undefined
+let replay:ReplayTiming|undefined,elapsedReplay=0
+type Study='bloom'|'fruit'|'bark'
+let study:Study|undefined,tracking=false
+type Pose=ReturnType<typeof cameraPose>
+let focusTravel:(NonNullable<DrawOptions['focusTravel']>&{duration:number})|undefined
+let pinned:{shift:number,lift:number}|undefined, beforeStudy:Pose|undefined
+let heldRenewal:DrawOptions['renewal']
+let turn:DrawOptions['speciesTurn']
+let cycling=false
+let followBloom=false
+let transition:(ReturnType<typeof seasonTransition>&{renewal?:(ms:number)=>DrawOptions['renewal']})|undefined,transitionTime=0
+function stopTransition(finish=false){
+  if(transition&&finish)season=transition.to
+  transition=undefined
+}
+const speeds=[1,2,4,.5]
+let speed=0, windTime=0,playing=false
+let index=Math.max(0,catalog.findIndex(p=>p.id===args.get('species')))
+let seed=args.has('seed')?Number(args.get('seed'))>>>0:42
+let maturity=args.has('t')?Math.max(0,Math.min(1,Number(args.get('t'))||0)):1
+let setting:Setting=args.get('setting')==='habitat'?'habitat':'terrarium'
+const presets:Record<Setting,Lighting>={terrarium:'studio',habitat:'golden-hour'}
+let explicitLight=Object.hasOwn(lights,args.get('light')||'')
+let lighting:Lighting=explicitLight?args.get('light') as Lighting:presets[setting]
+let azimuth=lights[lighting].angle,selected=-1,reproductive=true,open=''
+let r:TreeRenderer,model:Model,s:Specimen
+let disposeDetail:(()=>void)|undefined,detailPhase:boolean|undefined
+let last=0, anim=0, exportBusy=false, toast=0, lastAction=0,dirty=true
+let panelShift=0,panelLift=0,frameBudget=0,frames=0,quality=1, lastStats=-1
+const show=(id:string,content:string)=>{if($(id).innerHTML!==content)$(id).innerHTML=content}
+const notice=(msg:string,ms=3200)=>{
+  $('notice').hidden=false;$('notice').textContent=msg
+  clearTimeout(toast);if(ms)toast=window.setTimeout(()=>$('notice').hidden=true,ms)
+}
+// Inspect and Seasons can pause growth or preview a stage without starting a lifecycle.
+function showTimeline(visible:boolean){
+  timeline.hidden=!visible
+  $('lifecycle').hidden=visible
+}
+function setPlay(v:boolean) {
+  if(v){turn=undefined;cycling=false;stopTransition(true);last=0}
+  playing=v
+  const label=v||cycling?'Pause':maturity>=1&&flight===undefined?'Replay':'Play'
+  $('play').title=label+(cycling?' seasons':' growth')+' (Space)'
+  $('play').setAttribute('aria-label',label+(cycling?' seasons':' growth'))
+  $('play').innerHTML=icon(label.toLowerCase(),21)
+  dirty=true
+}
+function choose(i:number,{phase,keepStage=false,direction=0}:{phase?:number;keepStage?:boolean;direction?:-1|0|1}={}){
+  turn=model&&!reduce.matches&&flight===undefined?{direction,progress:0}:undefined
+  focusTravel=undefined
+  if(tracking)pinned=undefined
+  endFlight()
+  stopTransition(true)
+  if(phase!==undefined)season=phase
+  else if(model&&i!==index)season=undefined
+  cycling=false
+  if(!keepStage){
+    maturity=1
+    followBloom=false
+    showTimeline(false)
+  }
+  index=(i+catalog.length)%catalog.length
+  const p=catalog[index]
+  model=generateTree({species:p.id,seed})
+  s=model.sample({maturity,season})
+  selected=-1;reproductive=true
+  windTime=0;lastStats=-1;last=0
+  document.querySelector('h1')!.textContent=p.name
+  $('latin').textContent=p.scientific
+  show('index',two(index+1)+' <span>/ '+catalog.length+'</span>')
+  show('region',icon('pin',14)+p.region)
+  $('seedValue').textContent=String(seed)
+  if(open==='inspect'){
+    // Replace just the specimen study. Keep the pane mounted, its reserved
+    // camera space, the scale and keyboard focus on the navigation button.
+    clearInspection()
+    inspector()
+    return
+  }
+  close()
+  setPlay(keepStage&&playing)
+  updateTimeline(true)
+}
+function stepSpecies(direction:-1|1){
+  choose(index+direction,{direction})
+}
+function endFlight(){
+  if(flight===undefined)return
+  flight=undefined;replay=undefined;dirty=true;lastStats=-1
+  app.classList.remove('flying')
+  for(const id of ['inspect','export','plus','minus','seed'])$<HTMLButtonElement>(id).disabled=false
+  updateTimeline(true)
+}
+function beginFlight(){
+  const first=timeline.hidden
+  close(true)
+  cycling=false
+  showTimeline(true)
+  followBloom=true
+  if(first)pinned=undefined
+  focusTravel=undefined
+  reproductive=true;selected=-1
+  if(reduce.matches){maturity=0;if(!pinned)r.reset();return}
+  // A seasonal preview may have left the parent tree at an earlier stage.
+  maturity=1
+  stopTransition(true)
+  s=model.sample({maturity,season})
+  replay=replayTiming(s,dispersalPacing)
+  elapsedReplay=0;flight=0
+  app.classList.add('flying')
+  for(const id of ['inspect','export','plus','minus','seed'])$<HTMLButtonElement>(id).disabled=true
+  updateTimeline(true)
+}
+function playLifecycle(){
+  beginFlight()
+  setPlay(true)
+}
+function togglePlay(){
+  if(cycling){cycling=false;setPlay(false);updateTimeline();return}
+  if(timeline.hidden||maturity>=1&&flight===undefined)return playLifecycle()
+  if(open==='season')close()
+  setPlay(!playing)
+}
+function updateTimeline(force=false){
+  const release=flight===undefined?null:releaseStage(s,flight,replay!)
+  const fraction=release?elapsedReplay/replay!.duration:maturity
+  range.value=String(Math.round(fraction*1000))
+  range.setAttribute('aria-label',release?'Dispersal stage':'Growth stage')
+  const bloom=followBloom&&!release?floweringStage(model.species,maturity):undefined
+  const label=release?.label??bloom?.label??s.seedling.stage
+  const pct=release?'':Math.round(maturity*100)+'%'
+  const note=$('stageNote')
+  const detail=timeline.hidden?'':release?.note??growthNote(model.species,label)
+  if(note.textContent!==detail){
+    note.textContent=detail
+    note.hidden=!detail
+  }
+  range.style.setProperty('--value',String(fraction*100)+'%')
+  if(study)updateStudy()
+  range.setAttribute('aria-valuetext',label+' '+pct)
+  $('stage').textContent=label
+  $('percentage').textContent=pct
+  if(open==='season'&&maturity<.152)close()
+  const auto=s.seasonName==='Evergreen'
+  $('season').hidden=flight!==undefined||auto||maturity<.152
+  $('season').dataset.step=String(seasonIndex(s.season))
+  $('season').dataset.cycling=String(cycling)
+  const stageLabel=s.reproduction?.label==='Juvenile'&&['Fruit set','Ripe fruit','Bloom','Rest'].includes(s.seasonName)?'Seasons':s.seasonName
+  $('season').setAttribute('aria-label',stageLabel==='Seasons'?stageLabel:'Seasons · '+stageLabel)
+  $('seasonName').textContent=stageLabel
+  if(open==='season')refreshSeasons()
+  if(lastStats===Math.floor(maturity*1000)&&!force)return
+  lastStats=Math.floor(maturity*1000)
+  const size=(v:number):string[]=>v<.01?[fmt(1000*v,1),'mm']:v<1?[fmt(100*v,1),'cm']:[fmt(v),'m']
+  // During dispersal the specimen is still the parent. Measure the
+  // seed, fruit or propagule in the foreground and its release point.
+  const {form,origin}=model.species
+  const lengthLabel=origin.route==='propagule'?'Propagule length':
+    origin.kind==='acorn'?'Acorn length':origin.kind==='husk'||(replay?.carrier&&form!=='ginkgo')?'Fruit length':'Seed length'
+  const fields=release&&replay?
+    [[lengthLabel,...size(replay.carrier?.fruitLength??s.seedling.length)],['Release height',...size(replay.releaseHeight)]]:
+    [maturity<.038||s.height===0?[lengthLabel,...size(s.seedling.length)]:['Height',...size(s.height)]]
+  if(!release&&s.spread>=.012)fields.push(['Crown',...size(s.spread)],['DBH',s.dbh?fmt(s.dbh*100,1):'—',s.dbh?'cm':''])
+  $('mobileSize').textContent=fields[0].slice(1).join(' ')
+  $('stats').innerHTML=fields.map(([key,value,unit])=>`<div><small>${key}</small><strong>${value} <span>${unit}</span></strong></div>`).join('')
+  if(open==='inspect'){updateInspector();refreshDetail()}
+}
+function cameraPose(){
+  return {eye:r.camera.position.clone(),target:r.orbit!.target.clone()}
+}
+function travel(duration:number,to?:Pose,from=cameraPose()){
+  focusTravel={...from,to,duration,progress:reduce.matches?1:0}
+  dirty=true
+}
+function pinView(){
+  turn=undefined;tracking=false;focusTravel=undefined;beforeStudy=undefined
+  // The projection offset is part of the chosen composition too.
+  pinned={shift:panelShift,lift:panelLift}
+  dirty=true;lastAction=performance.now()
+}
+function reset(){
+  const from=cameraPose()
+  turn=undefined;leaveStudy();pinned=undefined
+  if(flight!==undefined){endFlight();maturity=0;setPlay(false)}
+  r.reset()
+  travel(1250,undefined,from)
+}
+function refreshSetting(){
+  app.dataset.setting=setting
+  for(const id of ['terrarium','habitat'])$(id).setAttribute('aria-pressed',String(id===setting))
+}
+function changeSetting(value:Setting){
+  if(value===setting)return
+  turn=undefined
+  // A saved orbit belongs to the previous environment. Keep the active
+  // study, then return to the new overview when the study closes.
+  beforeStudy=undefined
+  if(flight===undefined){pinned=undefined;focusTravel=undefined}
+  setting=value
+  if(!explicitLight){
+    lighting=presets[setting];azimuth=lights[lighting].angle
+    refreshLight()
+  }
+  refreshSetting()
+  const url=new URL(location.href)
+  url.searchParams.set('setting',setting)
+  history.replaceState(history.state,'',url)
+  dirty=true;lastAction=performance.now()
+}
+function refreshLight(){
+  $('lighting').innerHTML=icon(lighting,19)+'<span>'+lights[lighting].name+'</span>'+icon('down',14)
+  $('lighting').title=lights[lighting].name
+  dirty=true
+}
+function clearInspection(restore=false){
+  leaveStudy(restore)
+  selected=-1
+  disposeDetail?.()
+  disposeDetail=undefined
+  detailPhase=undefined
+}
+function close(keepLayers=false){
+  if(!keepLayers&&(open==='inspect'||open==='export')){reproductive=true;dirty=true}
+  if(open==='inspect'){
+    if(tracking&&keepLayers)pinView()
+    clearInspection(!keepLayers)
+    $('metric').hidden=true;dirty=true
+  }
+  if(open==='season'){window.clearTimeout(studyTimer);dirty=true}
+  if(open)$(open).setAttribute('aria-expanded','false')
+  open=''
+  panel.hidden=true;panel.innerHTML=''
+}
+function menu(id:string,title:string,html:string,heading='<h2>'+title+'</h2>'){
+  open=id
+  panel.dataset.kind=id
+  panel.setAttribute('aria-label',title)
+  $(id).setAttribute('aria-expanded','true')
+  panel.innerHTML='<div class="panel-head">'+heading+'<button id="close" aria-label="Close" class="circle">'+icon('close')+'</button></div>'+html
+  bind('close',()=>{close();$(id).focus()})
+  panel.hidden=false;panel.scrollTop=0
+}
+function atlas(bloom=false){
+  const filters=[
+    {label:'All species',symbol:'grid',match:()=>true},
+    {label:'Flowers & fruit',symbol:'flower',match:(p:Species)=>p.display&&p.display.bloom!=='cone'},
+    {label:'Seasonal foliage',symbol:'leaf',match:(p:Species)=>shedsLeaves(p.form)},
+    {label:'Evergreens',symbol:'evergreen',match:(p:Species)=>!shedsLeaves(p.form)},
+    {label:'Conifers',symbol:'conifer',match:(p:Species)=>['Pinaceae','Cupressaceae','Araucariaceae'].includes(p.family)}
+  ]
+  const controls=`<label class="search">${icon('search')}<input type="search" autocomplete="off" id="search" aria-label="Search species" placeholder="Search by name, family or region"></label>
+    <div class="atlas-filters" role="toolbar" aria-label="Filter species">
+      ${filters.map(f=>`<button aria-controls="cards">${icon(f.symbol,16)}${f.label}</button>`).join('')}
+      <span id="resultCount" class="mono" role="status"></span>
+    </div>`
+  menu('atlas','Species atlas',`<div id="cards">${catalog.map((p,i)=>`<button class="card" aria-current="${i===index}" title="${p.scientific}">
+      <span class="thumb"><img alt="" src="/atlas/${p.id}.webp"></span><span>${p.name}</span></button>`).join('')}
+      <p hidden id="empty" role="status">No trees match this search.</p></div>`,controls)
+  const q=$<HTMLInputElement>('search')
+  const buttons=[...panel.querySelectorAll<HTMLButtonElement>('.atlas-filters button')]
+  let filter=bloom?1:0
+  const cards=[...panel.querySelectorAll<HTMLButtonElement>('.card')]
+  cards.forEach((card,i)=>card.onclick=()=>choose(i,{phase:filter===1?seasonStops[0]:fullLeaf}))
+  function search(){
+    const query=q.value.trim().toLowerCase()
+    const collection=filters[filter]
+    let matches=0
+    cards.forEach((card,i)=>{
+      const p=catalog[i]
+      card.hidden=!collection.match(p)||![p.scientific,p.region,p.family,p.name,p.description].join(' ').toLowerCase().includes(query)
+      if(!card.hidden)matches++
+    })
+    $('empty').hidden=matches!==0
+    $('resultCount').textContent=matches+' species'
+    panel.scrollTop=0
+  }
+  function applyFilter(next:number){
+    filter=next
+    buttons.forEach((button,i)=>{
+      button.setAttribute('aria-pressed',String(i===filter))
+      button.tabIndex=i===filter?0:-1
+    })
+    cards.forEach((card,i)=>{
+      const p=catalog[i]
+      if(p.display&&p.display.bloom!=='cone')card.querySelector('img')!.src='/atlas/'+p.id+(filter===1?'-bloom':'')+'.webp'
+    })
+    search()
+  }
+  buttons.forEach((button,i)=>{
+    button.onclick=()=>applyFilter(i)
+    button.onkeydown=e=>{
+      const n=buttons.length
+      const next=e.key==='ArrowRight'?(i+1)%n:e.key==='ArrowLeft'?(i+n-1)%n:e.key==='Home'?0:e.key==='End'?n-1:-1
+      if(next<0)return
+      e.preventDefault();e.stopPropagation()
+      applyFilter(next);buttons[next].focus()
+    }
+  })
+  q.oninput=search
+  applyFilter(filter)
+  q.onkeydown=e=>{if(e.key==='Enter')cards.find(v=>!v.hidden)?.click()}
+  if(!mobile())q.focus()
+}
+function lightMenu(){
+  menu('lighting','Lighting',Object.entries(lights).map(([id,l])=>`<button class="row ${id===lighting?'active':''}" data-light="${id}">
+    ${icon(id,20)}${l.name}${lighting===id?icon('check'):''}</button>`).join('')+
+    `<div class="line"><label class="setting" for="angle">Sun direction <span class="mono" id="degrees">${azimuth}°</span></label>
+    <input aria-label="Sun direction" type="range" min="-180" max="180" value="${azimuth}" id="angle" style="--value:${(azimuth+180)/3.6}%;margin:9px 0 14px"></div>`)
+  panel.querySelectorAll<HTMLButtonElement>('[data-light]').forEach(b=>b.onclick=()=>{
+    explicitLight=true;lighting=b.dataset.light as Lighting;azimuth=lights[lighting].angle;refreshLight();lightMenu()
+  })
+  const slider=$<HTMLInputElement>('angle')
+  slider.oninput=()=>{
+    explicitLight=true;azimuth=+slider.value;slider.style.setProperty('--value',(azimuth+180)/3.6+'%')
+    $('degrees').textContent=azimuth+'°';dirty=true
+  }
+}
+const checkpoints=[.29,.434,.58,.8,1]
+let lastStudy=-1,studyTimer=0
+function positionSeasons(){
+  if(open!=='season')return
+  const top=document.querySelector('header')!.getBoundingClientRect().bottom+14
+  const bottom=$('season').getBoundingClientRect().top-12
+  const space=Math.floor(bottom-top)
+  const layout=space<312?'row':space<425?'compact':space<550?'grid':'full'
+  panel.dataset.layout=layout
+  panel.style.setProperty('--season-bottom',(app.clientHeight-bottom)+'px')
+  panel.style.setProperty('--space',space+'px')
+}
+function refreshSeasons(){
+  if(open!=='season')return
+  $('studyStage').textContent=s.seedling.stage+' · '+Math.round(maturity*100)+'%'
+  const i=seasonIndex(transition?.to??s.season)
+  panel.querySelectorAll<HTMLButtonElement>('[data-season]').forEach((b,j)=>{
+    b.setAttribute('aria-pressed',String(i===j))
+    const display=model.species.display
+    const sub=b.querySelector('small')
+    if(sub&&display)sub.textContent=maturity>.55?reproductiveState(display,maturity,seasonStops[j])!.label:'Vegetative'
+  })
+  if($('displayNote'))$('displayNote').textContent=maturity<=.55?'Choose a later growth stage to see flowers and fruit.':'Compare bloom, fruit set and ripening. Timing and sizes are illustrative.'
+  const label=cycling?'Pause seasons':'Cycle seasons'
+  if($('cycle').textContent!==label)$('cycle').innerHTML=icon(cycling?'pause':'play',16)+label
+  $<HTMLButtonElement>('older').disabled=maturity>=1
+  $<HTMLButtonElement>('younger').disabled=maturity<=checkpoints[0]
+  if(lastStudy===maturity)return
+  window.clearTimeout(studyTimer)
+  lastStudy=maturity
+  // Scrubbing updates the full scene immediately. Rebuild the plates once
+  // the cursor settles so comparing seasons doesn't stall the growth slider.
+  studyTimer=window.setTimeout(()=>{
+    if(open==='season'&&s.maturity===lastStudy)r.compareSeasons(seasonStops,[...panel.querySelectorAll('canvas')])
+  },90)
+}
+function seasonMenu(){
+  const p=model.species
+  setPlay(false)
+  lastStudy=-1
+  menu('season','Seasons',`
+    <div class="study-nav"><button id="younger" aria-label="Earlier growth stage">${icon('left',16)}</button>
+    <span id="studyStage"></span><button id="older" aria-label="Later growth stage">${icon('right',16)}</button></div>
+    <div class="season-grid">${seasonStops.map((v,i)=>`<button data-season="${i}" aria-pressed="false"><canvas aria-hidden="true" width="320" height="234"></canvas><span>${seasonName(p,v)}</span>${p.display&&p.display.bloom!=='cone'&&seasonName(p,v)!==reproductiveState(p.display,1,v)?.label?'<small></small>':''}</button>`).join('')}</div>
+    <button id="cycle" class="primary pill"></button>
+    ${p.display&&p.display.bloom!=='cone'?'<p class="note" id="displayNote"></p>':`<p class="note">${p.form==='brazil'?'Brazil nut trees can replace leaves while retaining part of the canopy.':'Cycle seasons at this size or use the arrows to compare growth stages.'}</p>`}`)
+  const hold=(m:number,v:number)=>{
+    stopTransition()
+    followBloom=false
+    cycling=false
+    if(m!==maturity&&!pinned)travel(640)
+    maturity=m;season=v
+    s=model.sample({maturity,season})
+    setPlay(false)
+    updateTimeline(true)
+  }
+  const step=(d:number)=>{
+    const t=checkpoints.filter(x=>d*(x-maturity)>.001)
+    if(t.length)hold(d>0?t[0]:t[t.length-1],transition?.to??s.season)
+  }
+  bind('younger',()=>step(-1));bind('older',()=>step(1))
+  bind('cycle',()=>{
+    stopTransition()
+    followBloom=false
+    cycling=!cycling
+    setPlay(false)
+    season=s.season
+    refreshSeasons()
+    if(cycling&&mobile())close()
+  })
+  panel.querySelectorAll<HTMLButtonElement>('[data-season]').forEach((b,i)=>b.onclick=()=>{
+    followBloom=false
+    const next=seasonTransition(s.season,seasonStops[i])
+    if(reduce.matches||!next.duration)hold(maturity,next.to)
+    else {
+      transition=next;transitionTime=0;cycling=false
+      setPlay(false)
+      refreshSeasons()
+    }
+    if(mobile())close()
+  })
+  refreshSeasons()
+  positionSeasons()
+}
+function seedMenu(){
+  menu('seed','Specimen seed',`<p>Use the same number to reproduce this tree.</p>
+    <form id="seedForm"><label class="entry"><input aria-label="Seed number" id="number" required type="number" min="0" max="4294967295" step="1" value="${seed}"></label>
+    <button class="primary pill">Apply</button></form>
+    <button id="random" class="row">${icon('shuffle')}Random seed</button>`)
+  function apply(n:number){seed=n;choose(index,{keepStage:true})}
+  $('seedForm').onsubmit=e=>{e.preventDefault();apply(+$<HTMLInputElement>('number').value)}
+  bind('random',()=>apply(crypto.getRandomValues(new Uint32Array(1))[0]))
+}
+function factCallout(p:Species,full=false){
+  const {text,sourceTitle,sourceUrl}=p.funFact
+  const link=`<a href="${sourceUrl}" target="_blank" rel="noopener noreferrer" title="${sourceTitle}" aria-label="${sourceTitle}">${full?sourceTitle:'Source'} ${icon('external',14)}</a>`
+  return `<section class="fact"><div><h3>${icon('leaf',17)}Did you know?</h3>${full?'':link}</div><p>${text}</p>${full?link:''}</section>`
+}
+function sources(){
+  const p=model.species
+  const donor=surfaces[p.form][0]
+  const scaleNote=!p.display?'Foliage is sampled and enlarged for display.':
+    p.display.bloom==='cone'?'Foliage is enlarged for visibility. Cone sizes follow the species profile.':
+    'Foliage and flowers are enlarged for visibility. Fruit sizes follow the species profile.'
+  menu('sources','Sources',`<h3>${p.name} · ${p.family}</h3><p>${p.description}</p>
+    <h3>${p.origin.habitat}</h3><p>${p.origin.description}</p>
+    ${factCallout(p,true)}
+    ${s.seasonName==='Evergreen'?'':'<p class="note">Compare seasons at a fixed growth stage to see changes in foliage. Timing and colors are estimates.</p>'}
+    <span class="label">Botanical references</span>
+    ${p.refs.map(([title,url],i)=>`${i===p.refs.length-4?'<span class="label">Data & methods</span>':''}<a href="${url}" target="_blank" rel="noopener noreferrer">${title} ${icon('external',16)}</a>`).join('')}
+    <div class="line"><h3>${number(p.survey.n)} paired Tallo ${p.survey.n===1?'record':'records'}</h3>
+    <p>${p.survey.crown?'Adult dimensions combine 30% log-linear fit and 70% open-grown reference.':'Fewer than 25 paired records. Dimensions use an estimated open-grown reference.'} Source counts exclude flagged outliers.</p></div>
+    <div class="line"><h3>Bark reference</h3><a href="https://polyhaven.com/a/${donor}" target="_blank" rel="noopener noreferrer">Poly Haven · ${donor.replaceAll('_',' ')} ${icon('external',16)}</a><p class="note">CC0 surface scan, tinted and scaled for this study. The source tree may be a different species.</p></div>
+    <details><summary>Model parameters</summary>${Object.entries(p.params).map(([key,d])=>`<div class="param"><b>${d.value} ${d.unit}</b>${key}<small>${d.evidence} · ${d.source}</small></div>`).join('')}</details>
+    <p class="note line">Treely ${model.version} · Illustrative development. Stages carry no age estimate. Reported dimensions describe the generated skeleton. ${scaleNote}</p>`)
+}
+function leaveStudy(restore=false){
+  if(!study)return
+  stopTransition()
+  if(tracking&&restore)travel(1600,beforeStudy)
+  else if(tracking)focusTravel=undefined
+  study=undefined;tracking=false;beforeStudy=undefined;heldRenewal=undefined
+  if($('fruitStudy'))$('fruitStudy').hidden=true
+  panel.querySelectorAll('[data-focus]').forEach(btn=>btn.setAttribute('aria-pressed','false'))
+}
+function updateStudy(){
+  panel.querySelectorAll<HTMLButtonElement>('[data-focus]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.focus===study)))
+  if(!$('fruitStudy'))return
+  if(!study||study==='bark'){$('fruitStudy').hidden=true;return}
+  $('fruitStudy').hidden=false
+  const phase=fruitDevelopment(model.species,s.season)
+  const renewal=transition?.renewal?.(transitionTime)
+  const input=$<HTMLInputElement>('fruitTime')
+  const fraction=renewal?(renewal.from-.155)/.501*(1-renewal.progress):Math.max(0,Math.min(1,(s.season-.155)/.501))
+  input.value=String(Math.round(fraction*1000))
+  input.style.setProperty('--value',fraction*100+'%')
+  const label=renewal?.phase??phase.phase
+  input.setAttribute('aria-valuetext',label)
+  show('fruitPhase',label)
+  show('fruitNote',renewal?'The fruit falls away. In the next flowering season, a new bud opens on this shoot.':phase.note)
+}
+function inspector(initial?:Study){
+  stopTransition()
+  cycling=false
+  setPlay(false)
+  const p=model.species
+  const heading=`<div><h2>${p.name}</h2><em>${p.scientific}</em></div>`
+  menu('inspect','Inspect '+p.name,`
+    <div class="shoot-study">
+      <div id="shoot"></div>
+      <span>${icon('orbit',16)}3D shoot</span>
+    </div>
+    ${factCallout(p)}
+    <section id="leafDetail"><h3>${p.leaf}</h3><p id="leafNotes"></p></section>
+    <div class="line">
+      <h3>Close-ups</h3>
+      <div class="choices" role="group" aria-label="Close-ups">
+        ${p.display?`${p.display.bloom==='cone'?'':'<button data-focus="bloom" aria-label="Bloom close-up">Bloom</button>'}
+        <button data-focus="fruit" aria-label="${p.display.bloom==='cone'?'Cone':'Fruit'} close-up">${p.display.bloom==='cone'?'Cone':'Fruit'}</button>`:''}
+        <button data-focus="bark" id="barkDetail" aria-label="Bark close-up">Bark</button>
+      </div>
+      ${p.display?`<div id="fruitStudy" hidden>
+        <div class="stage-head"><strong id="fruitPhase"></strong><span>Time-lapse</span></div>
+        <input type="range" min="0" max="1000" id="fruitTime" aria-label="Reproductive stage" ${p.display.bloom==='cone'?'hidden':''}>
+        <p id="fruitNote" class="note"></p>
+      </div>
+      <label class="setting">Show ${p.display.bloom==='cone'?'cones':'flowers & fruit'}<input type="checkbox" id="reproductive" checked></label>`:''}
+    </div>
+    ${p.form==='mangrove'?`<div class="choices" id="tidalSteps" role="group" aria-label="Mangrove establishment">
+      <button data-at="0">Drift</button><button data-at=".102">Anchor</button><button data-at=".149">Leaves</button><button data-at="1">Stilts</button></div>
+      <p class="note" id="waterNote"></p>`:''}
+    <h3 class="line">Measurements</h3>
+    <div id="metrics" class="panel-grid"></div>
+    <p class="note">Crown spread is the mean horizontal span. DBH is stem diameter at 1.3 m.</p>
+    <div id="branch" class="line"></div>
+    <div class="line wide"><button class="pill" id="home">${icon('reset')}Recenter</button><button class="pill" id="read">${icon('sources')}Sources</button></div>`,heading)
+  function clearLayers(){
+    selected=-1;reproductive=true
+    reset()
+    setPlay(false)
+    stopTransition()
+  }
+  panel.querySelectorAll<HTMLButtonElement>('[data-at]').forEach(b=>b.onclick=()=>{
+    clearLayers()
+    maturity=Number(b.dataset.at)
+    s=model.sample({maturity,season});updateTimeline(true)
+  })
+  function focusOn(next:Study,instant=false){
+    const previous=study
+    if(next===previous&&tracking&&(transition||focusTravel))return
+    turn=undefined
+    heldRenewal=next==='bark'?transition?.renewal?.(transitionTime)??heldRenewal:undefined
+    stopTransition();setPlay(false)
+    selected=-1
+    // Switching to or from the trunk moves only the camera. A user orbit
+    // interrupts the travel and becomes the origin of the next move.
+    if(!tracking)beforeStudy=pinned?cameraPose():undefined
+    if(instant||reduce.matches)focusTravel=undefined
+    else if(!tracking||previous==='bark'||next==='bark')travel(2100)
+    study=next
+    tracking=true
+    if(study==='bark'){
+      updateStudy();updateInspector()
+      return
+    }
+    followBloom=false
+    reproductive=true
+    $<HTMLInputElement>('reproductive').checked=true
+    const to=study==='bloom'?seasonStops[0]:seasonStops[2]
+    const from=s.season
+    transitionTime=0
+    if(!reduce.matches&&previous==='fruit'&&study==='bloom'&&from>=.277&&from<=.656){
+      transition=bloomTransition(from)
+    }else if(focusTravel&&maturity===1&&Math.abs(from-to)>.001){
+      // Let the canopy change while it is still wide in the frame.
+      const phase=seasonTransition(from,to)
+      const duration=1100
+      transition={duration,to,at:ms=>phase.at(ms/duration*phase.duration)}
+    }else if(!reduce.matches&&previous&&previous!=='bark'&&from>=.155&&from<=.656&&Math.abs(to-from)>.001){
+      const duration=Math.max(650,6800*Math.abs(to-from)/.501)
+      transition={duration,to,at:ms=>from+(to-from)*Math.min(1,ms/duration)}
+    }else season=to
+    maturity=1
+    s=model.sample({maturity,season})
+    updateTimeline(true)
+    $('fruitStudy').scrollIntoView({block:'nearest'})
+  }
+  panel.querySelectorAll<HTMLButtonElement>('[data-focus]').forEach(b=>{
+    b.onclick=()=>focusOn(b.dataset.focus as Study)
+  })
+  if(p.display)$<HTMLInputElement>('fruitTime').oninput=()=>{
+    followBloom=false
+    stopTransition()
+    if(!tracking){
+      beforeStudy=pinned?cameraPose():undefined
+      travel(1200)
+    }
+    const n=+$<HTMLInputElement>('fruitTime').value/1000
+    season=.155+n*.501
+    study=n===0?'bloom':'fruit';tracking=true;dirty=true
+  }
+  $('metric').hidden=false
+  if(p.display)$('reproductive').onchange=()=>{
+    reproductive=$<HTMLInputElement>('reproductive').checked
+    if(!reproductive&&study&&study!=='bark')leaveStudy(true)
+    dirty=true
+  }
+  bind('home',reset);bind('read',()=>$('sources').click())
+  updateTimeline(true)
+  if(initial&&panel.querySelector(`[data-focus="${initial}"]:enabled`))focusOn(initial,true)
+}
+function refreshDetail(){
+  const p=model.species
+  const juvenile=(p.form==='pine'||p.form==='gum')&&maturity<.5
+  if(detailPhase===juvenile)return
+  disposeDetail?.()
+  detailPhase=juvenile
+  const view=document.createElement('canvas')
+  view.id='leafPreview'
+  view.setAttribute('aria-label',p.name+' 3D shoot. Drag to rotate, scroll or pinch to zoom.')
+  view.title='Drag to rotate · Scroll or pinch to zoom'
+  $('shoot').replaceChildren(view)
+  disposeDetail=shootStudy(view,p,juvenile)
+  const unit=p.leafWidth<.01?'mm':'cm',scale=unit==='mm'?1000:100
+  const dims=[p.leafLength,p.leafWidth].map(n=>Number((n*scale).toFixed(1))).join(' × ')+' '+unit
+  $('leafDetail').querySelector('h3')!.textContent=juvenile?(p.form==='pine'?'Single juvenile needles':'Paired, rounded juvenile leaves'):p.leaf
+  $('leafNotes').textContent=p.form==='pine'?(juvenile?'Short needles grow singly, 1.5–4 cm long.':'Two needles share a sheath. Each is typically 10–18 cm long.'):
+    p.form==='ginkgo'?'Five leaves on a short shoot. Blades are typically 5–8 cm wide, with 5–8 cm stalks.':
+    (p.form==='palm'?'Leaflet':juvenile?'Adult leaf':'Leaf')+' reference · '+dims+' (length × width)'
+}
+const metric=(name:string,v:string)=>`<div><small>${name}</small><strong>${v}</strong></div>`
+function updateInspector(){
+  if(open!=='inspect')return
+  if($('waterNote')){
+    const phase=maturity<.069?0:maturity<.125?1:maturity<.32?2:3
+    const notes=['A living propagule detaches from the parent and floats.','The lower end tips into submerged mud and begins to root.','A pair of leaves unfolds above the waterline.','Prop roots branch from the stem and lower limbs into shallow salt water.']
+    $('waterNote').textContent=notes[phase]+' Water depth '+fmt(s.seedling.water*100,1)+' cm.'
+    panel.querySelectorAll('#tidalSteps button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===phase)))
+  }
+  $<HTMLButtonElement>('barkDetail').disabled=s.height<.4||!s.active
+  $('metrics').innerHTML=metric('Height',fmt(s.height,2)+' m')+metric('Crown spread',fmt(s.spread,2)+' m')+metric('DBH',s.dbh?fmt(s.dbh*100,2)+' cm':'—')+metric('Active axes',number(s.active))
+  if(selected===-1||!s.centers[4*model.axes[selected].offset+3]){
+    selected=-1
+    $('branch').innerHTML=s.active?'<p>Select a branch on the tree to measure it.</p>':'<p>'+model.species.origin.description+'</p>'
+    return
+  }
+  const b=measure(s,model.axes[selected])
+  $('branch').innerHTML=`<h3>${b.kind[0].toUpperCase()+b.kind.slice(1)} #${b.id}</h3>
+    <div class="panel-grid">${metric('Length',fmt(b.length_m,3)+' m')+metric('Base diameter',fmt(b.base_diameter_m*100,2)+' cm')+metric('Branch order',String(b.order))+metric('Insertion',b.parent<0||b.angle_deg==null?'—':fmt(b.angle_deg)+'°')}</div>
+    <div class="wide"><button class="primary pill" id="focus">Focus</button><button class="pill" id="clear">Clear</button></div>`
+  bind('focus',()=>{
+    const from=cameraPose()
+    leaveStudy();pinView()
+    r.focus(selected)
+    travel(1200,cameraPose(),from)
+  })
+  bind('clear',()=>{selected=-1;dirty=true;updateInspector()})
+}
+function outputs(){
+  turn=undefined
+  stopTransition()
+  cycling=false
+  updateTimeline()
+  const choices=[['image','PNG','4K specimen image'],['studio','GLB','Static 3D tree · PBR materials'],['code','JSON','Model, geometry & citations'],['table','CSV','Branch measurements']]
+  menu('export','Export specimen',`<p>${model.species.name} · Seed ${seed} · ${Math.round(maturity*100)}%${s.seasonName!=='Evergreen'&&maturity>=.152?' · '+s.seasonName:''}</p><div class="line">
+    ${choices.map(([symbol,id,label])=>`<button class="row" data-file="${id.toLowerCase()}">${icon(symbol,21)}<span>${id}<small>${label}</small></span>${icon('export',16)}</button>`).join('')}</div>
+    <p class="note line">Image and 3D exports use the visible layers. Data files include every active axis at this stage.</p>`)
+  setPlay(false)
+  panel.querySelectorAll<HTMLButtonElement>('[data-file]').forEach(b=>b.onclick=()=>download(b.dataset.file!))
+}
+async function download(ext:string){
+  if(exportBusy)return
+  exportBusy=true
+  const capture=s, name=[model.species.id,seed,Math.round(maturity*1000),...(s.seasonName==='Evergreen'||maturity<.152?[]:['s'+Math.round(s.season*1000)])].join('-')
+  notice('Preparing '+ext.toUpperCase()+'…',0)
+  try{
+    const blob=ext==='glb'?await r.glb():ext==='png'?await r.png():ext==='csv'?new Blob([toCSV(capture)],{type:'text/csv'}):new Blob([toJSON(capture)],{type:'application/json'})
+    const a=document.createElement('a'),url=URL.createObjectURL(blob)
+    a.href=url;a.download=name+'.'+ext;document.body.append(a);a.click();a.remove()
+    setTimeout(()=>URL.revokeObjectURL(url),30000)
+    notice(ext.toUpperCase()+' ready · '+(blob.size/1e6).toFixed(2)+' MB')
+  }catch(err){console.error(err);notice('Export failed. Try a smaller growth stage.')}
+  finally{exportBusy=false;dirty=true}
+}
+function attach(){
+  document.querySelectorAll<HTMLElement>('[data-icon]').forEach(d=>d.outerHTML=icon(d.dataset.icon!))
+  for(const [id,fn] of Object.entries({atlas,season:seasonMenu,seed:seedMenu,lighting:lightMenu,export:outputs,inspect:inspector,sources})){
+    bind(id,()=>{const already=id===open;close(id==='export'&&open==='inspect');if(!already)fn()})
+  }
+  refreshSetting()
+  bind('terrarium',()=>changeSetting('terrarium'))
+  bind('habitat',()=>changeSetting('habitat'))
+  bind('prev',()=>stepSpecies(-1));bind('next',()=>stepSpecies(1))
+  bind('lifecycle',playLifecycle)
+  bind('play',togglePlay);bind('reset',reset)
+  bind('speed',()=>{speed=(speed+1)%speeds.length;$('speed').textContent=speeds[speed]+'×'})
+  const zoom=(direction:number)=>{
+    if(flight!==undefined)return
+    const to=cameraPose()
+    const base=focusTravel?.to??to
+    const next=base.eye.distanceTo(base.target)*direction
+    to.eye.sub(to.target).setLength(next).add(to.target)
+    pinView()
+    travel(260,to)
+  }
+  bind('plus',()=>zoom(.78));bind('minus',()=>zoom(1/.78))
+  const fs=()=>{
+    const full=!!document.fullscreenElement
+    $('fullscreen').innerHTML=icon(full?'leave':'full')
+    $('fullscreen').title=full?'Exit fullscreen':'Fullscreen (F)'
+  }
+  document.onfullscreenchange=fs
+  bind('fullscreen',async()=>{
+    try{if(document.fullscreenElement)await document.exitFullscreen();else await app.requestFullscreen()}
+    catch{app.classList.add('cinema');notice('Tap to restore controls')}
+  })
+  range.oninput=()=>{
+    turn=undefined
+    const t=+range.value/1000
+    if(replay){
+      elapsedReplay=t*replay.duration;flight=replay.progress(elapsedReplay)
+      setPlay(false);updateTimeline();return
+    }
+    leaveStudy(true);stopTransition(true);cycling=false;maturity=t;setPlay(false);dirty=true
+  }
+  $('track').onpointerdown=e=>{
+    if(e.target===range)return
+    const box=range.getBoundingClientRect()
+    range.value=String(Math.round((e.clientX-box.x)*1000/box.width))
+    range.dispatchEvent(new Event('input'))
+  }
+  document.addEventListener('pointerdown',e=>{
+    const target=e.target as HTMLElement
+    if(open==='season'&&timeline.contains(target))return
+    if(open&&open!=='inspect'&&!panel.contains(target)&&!$(open).contains(target))close()
+  })
+  let down:[number,number]=[0,0]
+  canvas.onpointerdown=e=>{down=[e.clientX,e.clientY]}
+  canvas.onclick=e=>{
+    if(app.classList.contains('cinema')){app.classList.remove('cinema');return}
+    if(open!=='inspect'||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return
+    selected=r.pick(2*e.clientX/canvas.clientWidth-1,1-2*e.clientY/canvas.clientHeight)??-1
+    dirty=true;updateInspector()
+    if(selected!==-1)$('branch').scrollIntoView({block:'nearest'})
+  }
+  canvas.ondblclick=()=>{if(open!=='inspect')reset()}
+  document.onkeydown=e=>{
+    if(e.key==='Escape'){
+      if(open){const id=open;close();$(id).focus()}
+      app.classList.remove('cinema');return
+    }
+    if(e.metaKey||e.ctrlKey||e.altKey||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return
+    const key=e.key.toLowerCase()
+    if(key===' '&&!(e.target instanceof HTMLButtonElement||e.target instanceof HTMLElement&&e.target.tagName==='SUMMARY')){e.preventDefault();togglePlay()}
+    if((key==='arrowright'||key==='arrowleft')&&!(e.repeat&&turn))stepSpecies(key==='arrowright'?1:-1)
+    if(key==='r')reset()
+    if(key==='i')$('inspect').click()
+    if(key==='f')$('fullscreen').click()
+    if(key==='h')app.classList.toggle('cinema')
+    if(key==='+'||key==='=')zoom(.78)
+    if(key==='-')zoom(1/.78)
+  }
+  r.orbit?.addEventListener('start',pinView)
+  r.orbit?.addEventListener('change',()=>{if(pinned&&!tracking){dirty=true;lastAction=performance.now()}})
+  const anchorObserver=new ResizeObserver(positionSeasons)
+  anchorObserver.observe(document.querySelector('header')!)
+  anchorObserver.observe(document.querySelector('footer')!)
+  window.onresize=()=>{positionSeasons();dirty=true}
+  document.onvisibilitychange=()=>{last=0;dirty=true}
+  reduce.onchange=()=>{
+    if(!reduce.matches)return
+    if(flight!==undefined){endFlight();maturity=0}
+    stopTransition(true);cycling=false;setPlay(false)
+    if(focusTravel)focusTravel.progress=1
+    if(turn)turn.progress=1
+  }
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();cancelAnimationFrame(anim);notice('Waiting for graphics to recover…',0)})
+  canvas.addEventListener('webglcontextrestored',()=>{location.reload()})
+}
+function frame(ms:number){
+  anim=requestAnimationFrame(frame)
+  if(exportBusy||document.hidden)return
+  const dt=last?ms-last:0
+  last=ms
+  if(playing){
+    // Use visible wall time even on slow frames. Visibility changes and
+    // play/resume reset the time origin, so pauses never advance the clock.
+    const elapsed=dt*speeds[speed]
+    if(flight!==undefined){
+      elapsedReplay+=elapsed*.001
+      flight=replay!.progress(elapsedReplay)
+      if(flight>=1){
+        const overrun=Math.max(0,elapsedReplay-replay!.duration)
+        endFlight();maturity=Math.min(1,overrun/20)
+      }
+      else updateTimeline()
+    }else maturity=Math.min(1,maturity+elapsed/20000)
+    if(flight===undefined&&maturity===1)setPlay(false)
+    dirty=true
+  }
+  if(followBloom&&flight===undefined)season=floweringStage(model.species,maturity)?.season??season
+  if(!reduce.matches&&open!=='inspect')windTime+=dt*.001
+  if(cycling){season=(s.season+Math.min(dt,120)/12000*speeds[speed])%1;dirty=true}
+  if(transition){
+    transitionTime+=Math.min(dt,80)
+    season=transition.at(transitionTime)
+    if(transition.renewal)updateStudy()
+    if(transitionTime>=transition.duration)stopTransition()
+    dirty=true
+  }
+  if(focusTravel){
+    focusTravel.progress=Math.min(1,focusTravel.progress+Math.min(dt,80)/focusTravel.duration)
+    dirty=true
+  }
+  if(turn){
+    turn.progress=Math.min(1,turn.progress+Math.min(dt,80)/(turn.direction?1150:560))
+    dirty=true
+  }
+  if(playing||cycling||transition||focusTravel||turn)lastAction=ms
+  const width=canvas.clientWidth,height=canvas.clientHeight
+  let shift=0,lift=0
+  if(pinned&&!tracking){
+    shift=pinned.shift;lift=pinned.lift
+  }else if(open==='inspect'){
+    if(panel.offsetWidth>width*.6)lift=(height-panel.offsetTop)/(2*height)
+    else shift=(width-panel.offsetLeft)/(2*width)
+  }else if(open==='season'&&width>=700){
+    shift=-Math.min(.255,(panel.offsetLeft+panel.offsetWidth)/(2*width))
+  }
+  if(shift!==panelShift||lift!==panelLift){
+    const ease=(a:number,b:number)=>reduce.matches||Math.abs(b-a)<.0005?b:a+(b-a)*(1-Math.exp(-Math.min(dt,80)/105))
+    panelShift=ease(panelShift,shift)
+    panelLift=ease(panelLift,lift)
+    dirty=true
+  }
+  if(!dirty&&(reduce.matches||open==='inspect')&&!playing&&ms-lastAction>1250)return
+  if(s.maturity!==maturity||s.season!==(season??fullLeaf)){
+    const v=season??fullLeaf
+    s=s.maturity===maturity?{...s,season:v,reproduction:reproductiveState(model.species.display,maturity,v),seasonName:seasonName(model.species,v)}:model.sample({maturity,season})
+    updateTimeline()
+  }
+  const active=playing||ms-lastAction<380
+  const compact=mobile()
+  if(dt&&dt<180&&active){
+    frameBudget+=dt
+    if(++frames===30) {
+      const average=frameBudget/frames
+      quality=Math.max(.68,Math.min(compact?1.24:1.35,quality+(average>(compact?37:22)?-.13:average<19?.08:0)))
+      frames=frameBudget=0
+    }
+  }
+  dirty=false
+  r.draw(s,{setting,lighting,azimuth,panelShift,panelLift,dispersal:flight,autoFrame:!pinned||tracking,
+    reproductiveFocus:tracking&&study!=='bark',barkFocus:tracking&&study==='bark',focusTravel,
+    renewal:transition?.renewal?.(transitionTime)??heldRenewal,speciesTurn:turn,
+    time:windTime,wind:reduce.matches||open==='inspect'||flight!==undefined?0:1,reproductive,selected,
+    litter:open!=='inspect',quality:active?quality:ms-lastAction<880?Math.max(1.2,quality):Math.min(compact?1.67:1.96,Math.max(1.46,window.devicePixelRatio))})
+  if(focusTravel?.progress===1)focusTravel=undefined
+  if(turn?.progress===1)turn=undefined
+  if(open==='inspect'){
+    const d=r.camera.position.distanceTo(r.orbit!.target)
+    const pixelSize=d*2*Math.tan(r.camera.fov*Math.PI/360)/canvas.clientHeight
+    const maxLength=pixelSize*Math.min(120,canvas.clientWidth*.23)
+    const scale=10**Math.floor(Math.log10(maxLength))
+    const length=scale*(maxLength>=5*scale?5:maxLength>=2*scale?2:1)
+    $('metric').style.width=length/pixelSize+'px'
+    $('metric').textContent=length<.01?+((length*1000).toPrecision(3))+' mm':length<1?+((length*100).toPrecision(3))+' cm':length+' m'
+  }
+}
+
+try {
+  r=createTreeRenderer(canvas,{interactive:true,compact:mobile(),dispersalPacing,preloadSpecies:catalog[index].id})
+  attach();showTimeline(maturity<1);choose(index,{keepStage:true});refreshLight()
+  r.ready.then(()=>{
+    anim=requestAnimationFrame(frame)
+    const view=args.get('view')
+    if(args.has('flight')&&maturity===1&&!reduce.matches){
+      beginFlight()
+      flight=Math.max(0,Math.min(1,Number(args.get('flight'))||0))
+      elapsedReplay=replay!.secondsAt(flight)
+      setPlay(false);updateTimeline()
+    }
+    if(view)requestAnimationFrame(()=>{
+      if(view==='flowers')atlas(true)
+      if(view==='seasons'&&!$('season').hidden)seasonMenu()
+      if(['shoot','bark','propagule','bloom','fruit'].includes(view)){
+        if(view==='propagule'&&model.species.form==='mangrove'&&!args.has('t')){
+          maturity=0;s=model.sample({maturity,season})
+        }
+        inspector(view==='bloom'||view==='fruit'||view==='bark'?view:undefined)
+      }
+    })
+  })
+} catch(err){
+  console.error(err);notice('Treely requires WebGL 2. Enable hardware acceleration or try a different browser.',0)
+}

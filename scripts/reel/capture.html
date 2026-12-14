@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Treely · Reel capture</title>
+<script>/* settings */
+async function report(name,body) {
+  const r=await fetch('/capture/'+name,{method:'POST',headers:{'x-reel':reel.key},body})
+  if(!r.ok)throw Error('Capture failed '+r.status)
+}
+function fail(error){report('error',String(error)+'\n'+error?.stack)}
+addEventListener('error',e=>fail(e.error))
+addEventListener('unhandledrejection',e=>fail(e.reason))
+</script>
+<body>
+<script type="module">
+const {mode,range,portrait}=window.reel
+const {run}=portrait?await import('./portrait.js'):await import('./film.js')
+async function save(canvas,i) {
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.982))
+  await report(String(i).padStart(4,'0')+'.jpg',blob)
+}
+await run(mode,range,save,(m)=>report('log',m))
+await report('end','')
+</script>

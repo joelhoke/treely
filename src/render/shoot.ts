@@ -1,0 +1,168 @@
+import * as T from 'three'
+import {ginkgoSpur} from './ginkgo.js'
+import {pineStudy} from './bakes.js'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { randomSource,type Species } from '../engine/index.js'
+import {thinSurface} from './fruit.js'
+import { leafTexture } from './textures.js'
+
+/** Isolated 3D shoot study at leaf scale. Only allocate it while the inspector is open. */
+export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean) {
+  const rng=randomSource(p.count)
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.003,60)
+  const gpu=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
+  const orbit=new OrbitControls(camera,canvas),group=new T.Group()
+  const f=p.form,pine=f==='pine',flat=f==='redwood'||f==='cypress'
+  const fan=f==='ginkgo',palm=f==='palm',scales=f==='araucaria'||f==='sequoia'
+  const needles=pine||flat||scales||f==='spruce'||f==='larch'
+  const pair=['maple','mangrove','dogwood','horse','olive','pomegranate','coffee','spathodea'].includes(f)||palm||(f==='gum'&&juvenile)
+  const key=new T.DirectionalLight(0xfff6d9,2.3)
+  key.position.set(-3,5,4)
+  scene.add(new T.HemisphereLight(0xf6fffa,0xd1dbaf,2.15),key,group)
+  const twig=new T.MeshStandardMaterial({color:palm?0x95834b:p.colors[0],roughness:.88})
+  const skin=leafTexture(p,juvenile,needles)
+  const blade=new T.MeshStandardMaterial({map:skin,alphaTest:.41,side:T.DoubleSide,roughness:.78,vertexColors:true})
+  if(!fan){
+    blade.bumpMap=skin;blade.bumpScale=needles?.00024:.00077
+    blade.roughness=['pear','cherry','coffee','magnolia'].includes(f)?.53:.7
+    thinSurface(blade,false)
+  }
+  const V=T.Vector3
+  const stemH=needles?1.43:fan?.67:1.15
+  function stick(a:T.Vector3,b:T.Vector3,r:number){
+    const mesh=new T.Mesh(new T.CylinderGeometry(r*.67,r,a.distanceTo(b),12),twig)
+    mesh.position.lerpVectors(a,b,.5)
+    mesh.quaternion.setFromUnitVectors(new V(0,1,0),b.clone().sub(a).normalize())
+    group.add(mesh)
+  }
+  let disposeSpur:(()=>void)|undefined
+  if(!fan)stick(new V(),new V(0,stemH,0),scales?.14:needles?.037:.021)
+  const coords:number[]=[],uv:number[]=[],idx:number[]=[],colors:number[]=[]
+  const shade=new T.Color(juvenile&&pine?'#507264':p.colors[1]),lit=new T.Color(p.colors[2])
+  const width=flat||scales?p.leafWidth/p.leafLength:needles?f==='larch'?.038:pine&&!juvenile?.013:.062:juvenile&&f==='gum'?.91:p.leafWidth/p.leafLength
+  function lamina(origin:T.Vector3,az:number,elevation:number,len:number,roll:number) {
+    const a=new V(Math.cos(az),0,Math.sin(az))
+    const forward=a.clone().multiplyScalar(Math.cos(elevation)).add(new V(0,Math.sin(elevation),0))
+    const side=new V(-a.z,0,a.x).applyAxisAngle(forward,roll)
+    const normal=side.clone().cross(forward)
+    const green=shade.clone().lerp(lit,.16+.78*rng())
+    const curve=rng()*.14-.07
+    const warp=needles||palm?0:.029*len
+    for(let j=0;j<=16;j++){
+      const t=j/16
+      const pivot=origin.clone().addScaledVector(forward,t*len)
+      pivot.y-=(palm?.46:scales?.01:.117)*t*t*len
+      pivot.addScaledVector(normal,Math.sin(Math.PI*t)*curve*len)
+      for(let k=0;k<=4;k++){
+        const u=k*.25-.5, i=coords.length/3
+        const point=pivot.clone().addScaledVector(side,width*len*u).addScaledVector(normal,width*len*(u*u*.32+.14*t*u))
+        point.addScaledVector(normal,warp*(u*Math.sin(7*t+az)+u*u*Math.sin(22*t+az))*t)
+        point.addScaledVector(side,warp*Math.sin(4*t)*t)
+        coords.push(...point.toArray());uv.push(u+.5,t)
+        const v=(.64+.42*t-.12*Math.abs(u))*(1-.32*Math.exp(-22*t))
+        colors.push(green.r*v,green.g*v,green.b*v)
+        if(k&&j)idx.push(i-6,i-5,i,i-6,i,i-1)
+      }
+    }
+  }
+  if(f==='larch'){
+    for(let j=0;j<7;j++){
+      const az=j*2.4,base=new V(0,(.19+.13*j)*stemH,0)
+      const tip=base.clone().add(new V(.105*Math.cos(az),.075,.105*Math.sin(az)))
+      stick(base,tip,.041)
+      for(let i=0;i<19;i++){
+        const a=i*2.4
+        lamina(tip,az+.92*Math.sin(a),.75+.52*Math.cos(a)+.23*rng(),.39+.23*rng(),.89)
+      }
+    }
+  }else if(needles||f==='dragon'){
+    const n=f==='dragon'?36:scales?64:flat?48:pine&&!juvenile?25:88
+    for(let j=0;j<n;j++){
+      const az=j*2.39996,y=(.23+.76*j/n)*stemH,origin=new V(0,y,0)
+      if(flat)
+        lamina(origin,(j%2?Math.PI:0)+.13*rng(),.15+.21*j/n,.51+.16*rng(),1.1)
+      else if(pine&&!juvenile) {
+        const end=origin.clone().add(new V(Math.cos(az)*.047,.045,Math.sin(az)*.047))
+        stick(origin,end,.013)
+        const elevation=.48+.75*j/n
+        for(const sign of [-1,1])lamina(end,az+sign*.099,elevation+sign*.038,.73+rng()*.27,.47)
+      }else lamina(origin,az,.34+j/n*.95,.62+.31*rng(),.34)
+    }
+  }else if(fan){
+    canvas.className='ginkgo-study'
+    disposeSpur=ginkgoSpur(group,p,()=>render())
+  }else {
+    const n=palm?11:pair?2:4
+    for(let j=0;j<n;j++)for(let k=0;k<(pair?2:1);k++){
+      const az=pair?k*Math.PI+(palm?.06:j*.8-.45):j*2.4
+      lamina(new V(0,(.3+.68*j/n)*stemH,0),az,palm?.4:.28+j*.15,.75+.28*rng(),1.23)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(coords,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx)
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals()
+  if(!fan)group.add(new T.Mesh(geo,blade))
+  else geo.dispose()
+  group.rotation.set(fan?.04:needles?.18:.24,fan?0:-.1,fan?0:-.28)
+  orbit.enablePan=false
+  const box=new T.Box3(),point=new V()
+  let fitDistance=0
+  function fit(){
+    // Fit the actual silhouette in both axes, accounting for the depth of
+    // leaves facing the viewer. Preserve any user rotation and relative zoom.
+    const zoom=fitDistance?camera.position.length()/fitDistance:1
+    group.position.set(0,0,0)
+    box.setFromObject(group,true)
+    group.position.sub(box.getCenter(point))
+    group.updateMatrixWorld(true)
+    const slope=Math.tan(camera.fov*Math.PI/360)*.88
+    fitDistance=0
+    for(const part of group.children){
+      const vertices=(part as T.Mesh).geometry.getAttribute('position')
+      for(let i=0;i<vertices.count;i++){
+        point.fromBufferAttribute(vertices,i).applyMatrix4(part.matrixWorld)
+        fitDistance=Math.max(fitDistance,point.z+Math.max(Math.abs(point.x)/camera.aspect,Math.abs(point.y))/slope)
+      }
+    }
+    orbit.minDistance=fitDistance*.2;orbit.maxDistance=fitDistance*2.5
+    if(!camera.position.lengthSq())camera.position.z=1
+    camera.position.setLength(fitDistance*zoom)
+    orbit.update()
+  }
+  const render=()=>gpu.render(scene,camera)
+  const controller=new AbortController()
+  const real=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.68})
+  if(pine&&!juvenile)pineStudy(controller.signal).then(mesh=>{
+    if(controller.signal.aborted){mesh.dispose();return}
+    for(const old of group.children)(old as T.Mesh).geometry.dispose()
+    group.clear()
+    const color=mesh.getAttribute('color')
+    for(let i=0;i<color.count;i++){
+      if(color.getY(i)>color.getX(i)){
+        const t=color.getX(i)
+        color.setXYZ(i,t*.32,t*.51,t*.103)
+      }
+    }
+    group.add(new T.Mesh(mesh,real))
+    group.scale.setScalar(10)
+    fit()
+    render()
+  }).catch(()=>{/* Keep the procedural study when the mesh cannot be loaded. */})
+  function resize(){
+    const w=canvas.clientWidth,h=canvas.clientHeight
+    if(!w||!h||canvas.width===w*2&&canvas.height===h*2)return
+    camera.aspect=w/h;camera.updateProjectionMatrix()
+    gpu.setSize(w*2,h*2,false);fit();render()
+  }
+  const observer=new ResizeObserver(resize)
+  observer.observe(canvas)
+  resize()
+  orbit.addEventListener('change',render)
+  return ()=>{
+    controller.abort();disposeSpur?.();real.dispose()
+    observer.disconnect();orbit.dispose()
+    group.children.forEach(mesh=>(mesh as T.Mesh).geometry.dispose())
+    twig.dispose();skin.dispose();blade.dispose();gpu.dispose();gpu.forceContextLoss()
+  }
+}

@@ -1,0 +1,75 @@
+// Each reference scene represents one plausible habitat within the native range.
+// Dimensions in mm describe the structure in view, including the husk for coconut.
+type Route='lift'|'retained'|'palm'|'propagule'|'spear'
+type Kind='nut'|'acorn'|'husk'|'samara'|'wing'|'double'|'grain'|'cotton'|'pod'|'pencil'
+type Biome='coast'|'deciduous'|'montane'|'beach'|'boreal'|'river'|'dry'|'island'|'rainforest'|'subtropical'|'eucalypt'|'tidal'
+export type Origin={biome:Biome,habitat:string,kind:Kind,route:Route,mm:number,width:number,cotyledons:number,description:string,refs:string[][]}
+function origin(biome:Biome,habitat:string,kind:Kind,route:Route,mm:number,width:number,cotyledons:number,description:string,...refs:string[][]):Origin {
+  return {biome,habitat,kind,route,mm,width,cotyledons,description,refs}
+}
+const atlas='https://ies-ows.jrc.ec.europa.eu/efdac/download/Atlas/pdf/'
+const usfs='https://research.fs.usda.gov/'
+export const origins:Record<string,Origin>={
+  pine:origin('coast','Mediterranean coastal dunes','nut','lift',17.5,.51,10,
+    'A radicle anchors the seed. The curved stem raises the shell and a whorl of seed leaves opens. The first needles grow above it.',
+    ['European Atlas · Seed and habitat',atlas+'Pinus_pinea.pdf'],
+    ['Stone pine · Cotyledon counts','https://doi.org/10.1051/forest:2006071']),
+  ginkgo:origin('deciduous','Sheltered Chinese hillside','nut','retained',22,.71,0,
+    'The stony seed remains at the base. Both cotyledons stay inside while a shoot rises and produces its first leaves.',
+    ['International Biological Flora · Ginkgo','https://doi.org/10.1111/1365-2745.13856']),
+  maple:origin('deciduous','Northeastern hardwood forest','samara','lift',8,.86,2,
+    'A winged fruit lands in the litter. A root extends first. Two narrow seed leaves emerge before the lobed foliage.',
+    ['US Forest Service · Sugar maple silvics',usfs+'silvics/sugar-maple']),
+  sequoia:origin('montane','Sierra Nevada mixed conifer forest','double','lift',5,.55,4,
+    'Two uneven wings flank the seed. A seedling emerges in exposed mineral soil and opens a small whorl of cotyledons.',
+    ['The Gymnosperm Database · Cotyledons','https://www.conifers.org/cu/Sequoiadendron.php']),
+  palm:origin('beach','Tropical strand above the tide line','husk','palm',285,.73,0,
+    'The embryo develops at the germ pore. The protective husk stays on the ground as a folded green spear emerges.',
+    ['Fruit biology of coconut','https://doi.org/10.3390/plants11233293']),
+  spruce:origin('boreal','Cool northern conifer forest','wing','lift',4,.55,7,'A winged seed settles on the ground. Narrow seed leaves open in a whorl.'),
+  araucaria:origin('montane','Volcanic slopes of the southern Andes','pod','retained',40,.36,0,'The large tapered seed remains at the base as the leafy axis rises.',
+    ['Araucaria araucana · Germination','https://cifag.cl/wp-content/uploads/2024/07/Migracion-asistida-de-Araucaria-araucana.pdf']),
+  larch:origin('montane','Open Alpine slopes','wing','lift',4,.6,6,'A light wing carries the seed. Slender cotyledons expand around the new shoot.'),
+  oak:origin('deciduous','European woodland edge','acorn','retained',27.1,.56,0,
+    'The acorn splits near its pointed end. The radicle descends first. The shoot rises while the cotyledons stay in the acorn.',
+    ['US Forest Service · Oak germination',usfs+'download/treesearch/68.pdf'],
+    ['Institute of Dendrology · Acorn dimensions','https://www.idpan.poznan.pl/pl/vol-477/47suppl-25-31']),
+  birch:origin('boreal','Northern mixed woodland','double','lift',2,.63,2,'A tiny winged nutlet releases a seedling with paired seed leaves.'),
+  willow:origin('river','Freshwater bank in northern China','cotton','lift',1.4,.4,2,'Silky hairs aid dispersal. The seedling takes root in damp alluvium.'),
+  baobab:origin('dry','Seasonal African savanna','grain','lift',12,.8,2,'Two seed leaves emerge from a hard-coated seed before the first simple leaves.'),
+  thorn:origin('dry','Semi-arid savanna','grain','lift',6,.72,2,'A flattened seed from the twisted pod opens to release a root and paired seed leaves.'),
+  dragon:origin('island','Socotran limestone plateau','grain','spear',6,.84,0,'The seed stays close to the soil as a narrow shoot emerges.',
+    ['Dracaena germination study','https://doi.org/10.3390/f11050521']),
+  kapok:origin('rainforest','Humid lowland forest clearing','cotton','lift',6,.81,2,'Seeds are dispersed among silky fibers. Two seed leaves expand on the emerging stem.'),
+  brazil:origin('rainforest','Amazonian terra firme','pod','retained',39,.52,0,'A root and shoot develop from the thick, angular seed. Food reserves remain at ground level.',
+    ['Anatomy of Brazil nut seedlings','https://cerne.ufla.br/site/index.php/CERNE/article/view/491']),
+  jacaranda:origin('subtropical','Seasonal South American foothills','double','lift',6,.8,2,'A winged seed releases a seedling with two cotyledons.'),
+  gum:origin('eucalypt','Southeastern Australian woodland','grain','lift',2,.8,2,'A small seed released from a woody capsule produces paired cotyledons, then juvenile foliage.'),
+  banyan:origin('subtropical','Humid South Asian woodland','grain','lift',1.8,.74,2,'A small fig seed germinates in a moist pocket. This model shows an open-grown individual.'),
+  mangrove:origin('tidal','Sheltered tropical tidal creek','pencil','propagule',185,.06,0,
+    'A living propagule develops on the parent, floats in salt water and anchors in submerged mud. Paired leaves unfold above the tide. Later, branching prop roots descend from the trunk and lower limbs.',
+    ['Smithsonian Ocean · Vivipary and tides','https://ocean.si.edu/ocean-life/plants-algae/mangroves'],
+    ['Red mangrove · Seedling anchorage','https://doi.org/10.1029/2025JF008419'],
+    ['Rhizophora mangle · Establishment','https://pubmed.ncbi.nlm.nih.gov/31531534/'],
+    ['Florida Museum · Red mangrove propagules','https://www.floridamuseum.ufl.edu/southflorida/habitats/mangroves/species/']),
+  apple:origin('deciduous','Foothill orchard','grain','lift',8,0.54,2,'A dark pip from a fleshy pome produces two oval seed leaves.'),
+  cherry:origin('deciduous','Sunny woodland margin','nut','lift',10,0.86,2,'A hard stone protects the seed beneath the fleshy cherry.'),
+  peach:origin('deciduous','Sunny hillside orchard','nut','lift',31,0.69,2,'One thick stone splits along its seam as the root emerges.'),
+  pear:origin('deciduous','Temperate orchard edge','grain','lift',8,0.57,2,'The brown seed emerges from a core of several chambers.'),
+  pomegranate:origin('dry','Dry valley orchard','grain','lift',6,0.67,2,'A fleshy aril surrounds each angular seed inside the fruit.'),
+  orange:origin('subtropical','Frost-free citrus grove','grain','retained',13,0.54,0,'A pale seed in a segment germinates with its reserves below the shoot. This example follows a seeded cultivar.'),
+  olive:origin('coast','Mediterranean hillside','nut','lift',16,0.49,2,'One elongated pit encloses the seed. The first foliage appears in opposite pairs.'),
+  mango:origin('subtropical','Tropical orchard clearing','nut','retained',86,0.48,0,'The fibrous stone shelters a large, flattened seed. A leafy shoot emerges above its reserves.'),
+  avocado:origin('subtropical','Humid upland grove','nut','retained',54,0.92,0,'The large seed splits into two fleshy halves, feeding a central shoot.'),
+  cacao:origin('rainforest','Humid lowland forest','nut','lift',24,0.55,2,'The ribbed fruit holds many seeds in pulp. One bean is shown developing after release.'),
+  coffee:origin('rainforest','Ethiopian highland forest','grain','lift',11,0.68,2,'A coffee cherry usually contains two seeds. One lifts its coat before the cotyledons unfold.'),
+  magnolia:origin('subtropical','Humid coastal hardwood forest','grain','lift',13,0.71,2,'A red outer coat surrounds each seed released by the aggregate fruit.'),
+  tulip:origin('deciduous','Rich eastern cove forest','samara','lift',7,0.55,2,'A single winged fruit separates from the upright cluster and spins down.'),
+  dogwood:origin('deciduous','Woodland understory','nut','lift',9,0.56,2,'A small stone inside the red drupe shelters the embryo.'),
+  horse:origin('deciduous','Sheltered Balkan valley','nut','retained',36,0.89,0,'A green capsule splits to release a large conker. The cotyledons stay inside the seed.'),
+  flamboyant:origin('dry','Seasonally dry lowland woodland','grain','lift',19,0.34,2,'The dry pod opens along a seam and releases hard elongated seeds.'),
+  cassia:origin('subtropical','Monsoon forest margin','grain','lift',9,0.73,2,'Seeds sit in separate compartments inside the dark pod. A single released seed is followed here.'),
+  spathodea:origin('rainforest','West African forest edge','double','lift',8,0.63,2,'A thin wing surrounds a flat seed released from the upright capsule.'),
+  cypress:origin('river','Southern floodplain margin','grain','lift',10,0.65,6,'An angular seed released by a cone establishes on moist, exposed sediment.'),
+  redwood:origin('montane','Foggy Pacific coastal forest','double','lift',4,0.58,2,'A small winged seed falls onto moist duff. This specimen follows seed recruitment, one of several regeneration routes.')
+}

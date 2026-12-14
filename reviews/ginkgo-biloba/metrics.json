@@ -1,0 +1,130 @@
+{
+  "version": "1.1.0",
+  "species": "ginkgo-biloba",
+  "normalStrength": 0.82,
+  "season": 0.39,
+  "seed": 42,
+  "maturity": 1,
+  "height": 16.26443162768013,
+  "spread": 11.480945700422243,
+  "dbh": 0.6279349206435639,
+  "parts": [
+    {
+      "name": "Bark",
+      "copies": 1,
+      "triangles": 172224
+    },
+    {
+      "name": "Foliage",
+      "copies": 90377,
+      "triangles": 723016
+    }
+  ],
+  "maxAttachmentGap_m": 0,
+  "activeAxes": 4149,
+  "targets": {
+    "height": 15,
+    "spread": 10,
+    "dbh": 0.6
+  },
+  "sources": [
+    [
+      "Geometric variation in Ginkgo leaves",
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC8611351/"
+    ],
+    [
+      "Ginkgo structure and crown measurements",
+      "https://www.mdpi.com/1999-4907/14/9/1809"
+    ],
+    [
+      "International Biological Flora \u00b7 Ginkgo",
+      "https://doi.org/10.1111/1365-2745.13856"
+    ],
+    [
+      "Archetti \u00b7 Autumn colors",
+      "https://www.fs.usda.gov/nrs/pubs/jrnl/2009/nrs_2009_archetti_001.pdf"
+    ],
+    [
+      "Flora of China \u00b7 Petioles, blades and short shoots",
+      "https://www.iplant.cn/foc/pdf/Ginkgo.pdf"
+    ],
+    [
+      "Jucker et al. \u00b7 Tallo v1.0.0 \u00b7 CC BY 4.0",
+      "https://zenodo.org/records/6637599"
+    ],
+    [
+      "Jucker et al. \u00b7 Global tree allometry (2022)",
+      "https://doi.org/10.1111/gcb.16302"
+    ],
+    [
+      "Barth\u00e9l\u00e9my & Caraglio \u00b7 Plant architecture (2007)",
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC2802949/"
+    ],
+    [
+      "Pa\u0142ubicki et al. \u00b7 Self-organizing tree models (2009)",
+      "https://wp.faculty.wmi.amu.edu.pl/Self.html"
+    ]
+  ],
+  "meshExtent_m": [
+    12.08635425567627,
+    11.434986114501953,
+    16.423309326171875
+  ],
+  "triangles": 895240,
+  "views": {
+    "front": {
+      "aspect": 0.729,
+      "occupancy": 0.374,
+      "topThirdFill": 0.416,
+      "crownDepthAboveQuarterWidth": 0.636,
+      "widthBandsTopFirst": [
+        0.18,
+        0.385,
+        0.613,
+        0.635,
+        0.773,
+        0.729,
+        0.223,
+        0.069,
+        0.051,
+        0.071
+      ]
+    },
+    "side": {
+      "aspect": 0.686,
+      "occupancy": 0.376,
+      "topThirdFill": 0.433,
+      "crownDepthAboveQuarterWidth": 0.628,
+      "widthBandsTopFirst": [
+        0.195,
+        0.42,
+        0.604,
+        0.65,
+        0.788,
+        0.682,
+        0.208,
+        0.069,
+        0.053,
+        0.075
+      ]
+    },
+    "oblique": {
+      "aspect": 0.759,
+      "occupancy": 0.354,
+      "topThirdFill": 0.404,
+      "crownDepthAboveQuarterWidth": 0.625,
+      "widthBandsTopFirst": [
+        0.188,
+        0.362,
+        0.576,
+        0.602,
+        0.735,
+        0.721,
+        0.179,
+        0.058,
+        0.049,
+        0.065
+      ]
+    }
+  }
+}

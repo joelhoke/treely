@@ -1,0 +1,122 @@
+{
+  "version": "1.1.0",
+  "species": "sequoiadendron-giganteum",
+  "normalStrength": 1.18,
+  "season": 0.39,
+  "seed": 42,
+  "maturity": 1,
+  "height": 71.34770056963688,
+  "spread": 22.39787383042069,
+  "dbh": 6.070037884789988,
+  "parts": [
+    {
+      "name": "Bark",
+      "copies": 1,
+      "triangles": 331662
+    },
+    {
+      "name": "Foliage",
+      "copies": 117099,
+      "triangles": 468396
+    }
+  ],
+  "maxAttachmentGap_m": 0,
+  "activeAxes": 6701,
+  "targets": {
+    "height": 66,
+    "spread": 24,
+    "dbh": 5.8
+  },
+  "sources": [
+    [
+      "US Forest Service \u00b7 Giant sequoia",
+      "https://research.fs.usda.gov/feis/species-reviews/seqgig"
+    ],
+    [
+      "Kramer et al. \u00b7 Redwood branch structure",
+      "https://doi.org/10.1093/treephys/tpu011"
+    ],
+    [
+      "The Gymnosperm Database \u00b7 Cotyledons",
+      "https://www.conifers.org/cu/Sequoiadendron.php"
+    ],
+    [
+      "Jucker et al. \u00b7 Tallo v1.0.0 \u00b7 CC BY 4.0",
+      "https://zenodo.org/records/6637599"
+    ],
+    [
+      "Jucker et al. \u00b7 Global tree allometry (2022)",
+      "https://doi.org/10.1111/gcb.16302"
+    ],
+    [
+      "Barth\u00e9l\u00e9my & Caraglio \u00b7 Plant architecture (2007)",
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC2802949/"
+    ],
+    [
+      "Pa\u0142ubicki et al. \u00b7 Self-organizing tree models (2009)",
+      "https://wp.faculty.wmi.amu.edu.pl/Self.html"
+    ]
+  ],
+  "meshExtent_m": [
+    25.193103790283203,
+    24.235366821289062,
+    72.31243133544922
+  ],
+  "triangles": 800058,
+  "views": {
+    "front": {
+      "aspect": 0.339,
+      "occupancy": 0.464,
+      "topThirdFill": 0.374,
+      "crownDepthAboveQuarterWidth": 0.998,
+      "widthBandsTopFirst": [
+        0.189,
+        0.378,
+        0.493,
+        0.546,
+        0.69,
+        0.683,
+        0.83,
+        0.354,
+        0.174,
+        0.291
+      ]
+    },
+    "side": {
+      "aspect": 0.326,
+      "occupancy": 0.503,
+      "topThirdFill": 0.399,
+      "crownDepthAboveQuarterWidth": 0.998,
+      "widthBandsTopFirst": [
+        0.203,
+        0.385,
+        0.54,
+        0.626,
+        0.789,
+        0.795,
+        0.834,
+        0.361,
+        0.182,
+        0.308
+      ]
+    },
+    "oblique": {
+      "aspect": 0.33,
+      "occupancy": 0.483,
+      "topThirdFill": 0.372,
+      "crownDepthAboveQuarterWidth": 0.996,
+      "widthBandsTopFirst": [
+        0.192,
+        0.362,
+        0.484,
+        0.641,
+        0.728,
+        0.728,
+        0.861,
+        0.337,
+        0.181,
+        0.305
+      ]
+    }
+  }
+}

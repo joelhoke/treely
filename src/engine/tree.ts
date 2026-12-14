@@ -1,0 +1,459 @@
+import {development,fall,type Debris} from './development.js'
+import { getSpecies, modelVersion, type Species } from './catalog.js'
+
+export type Point = [number,number,number]
+export interface Branch {
+  id:number
+  parent:number
+  /** Point on the parent axis, zero-based. */
+  site:number
+  order:number
+  kind:'stem'|'branch'|'frond'|'root'
+  offset:number
+  path:Point[]
+  radius:number[]
+  /** Time at which each internode starts to extend. */
+  buds:number[]
+  duration:number
+  shed:number
+  light:number
+}
+export interface Model {
+  version:string
+  species:Species
+  seed:number
+  axes:Branch[]
+  points:number
+  sample:(settings:{maturity:number,season?:number})=>Specimen
+}
+export interface Specimen extends ReturnType<typeof development> {
+  debris:Debris[]
+  model:Model
+  maturity:number
+  /** XYZ and radius in meters, indexed by axis.offset + local point. */
+  centers:Float32Array
+  height:number
+  spread:number
+  dbh:number|null
+  bounds:[Point,Point]
+  active:number
+}
+export const clamp=(x:number,min=0,max=1)=>Math.min(max,Math.max(min,x))
+export const smooth=(t:number)=>{const k=clamp(t);return k*k*(3-2*k)}
+export const mix=(a:number,b:number,t:number)=>a+(b-a)*t
+export function randomSource(seed:number) {
+  let s=seed>>>0
+  return ()=>{
+    s=(s+0x6D2B79F5)|0
+    let z=Math.imul(s^(s>>>15),1|s)
+    z=(z+Math.imul(z^(z>>>7),61|z))^z
+    return ((z^(z>>>14))>>>0)/4294967296
+  }
+}
+const {PI,sin,cos,hypot,max,min,abs,pow}=Math
+const turn=PI*(3-Math.sqrt(5))
+const plus=(p:Point,d:number,a:number,y:number):Point=>[p[0]+d*cos(a),p[1]+y,p[2]+d*sin(a)]
+const delta=(p:Point,q:Point):Point=>[p[0]-q[0],p[1]-q[1],p[2]-q[2]]
+const absLength=(a:Point,b:Point)=>hypot(...delta(a,b))
+function sample(model:Model,maturity:number,season?:number):Specimen {
+  if(!Number.isFinite(maturity)||maturity<0||maturity>1) throw RangeError('Maturity must be between 0 and 1')
+  const centers=new Float32Array(model.points*4)
+  let left=0,right=0,back=0,front=0,height=0,active=0,dbh:number|null=null
+  const state=development(model.species,maturity,season)
+  const t=state.phase,debris:Debris[]=[]
+  height=state.seedling.extension
+  const stout=t*(.13+.87*smooth(t*1.72)), elongate=.32+.68*pow(t,.67)
+  // Primary growth gives the new leader a green stem before secondary
+  // thickening takes over. A palm first establishes a wide basal axis.
+  const {origin}=model.species
+  const firstRadius=origin.route==='palm'?.017:origin.route==='propagule'?.005:
+    clamp(origin.mm*.00009,.00048,.0014)
+  const leader=(firstRadius+Math.min(.15,t)*(origin.route==='palm'?.21:.021))
+  for(const axis of model.axes){
+    const {buds,path,duration,radius,shed,offset,parent,kind}=axis
+    const root=kind==='root', stem=parent===-1
+    if(t<=buds[0])continue
+    if(t>=shed){
+      if(t-shed<.165)debris.push(fall(model,axis,t))
+      continue
+    }
+    const idx=stem?0:4*(model.axes[parent].offset+axis.site)
+    let x=centers[idx],y=centers[idx+1],z=centers[idx+2]
+    const thickness=(stem?stout:stout*pow(clamp((t-buds[0])/(1-buds[0])),.43))
+    const lengthScale=elongate*(kind==='frond'?pow(t,.41):root&&axis.site===1?stout:1)
+    active++
+    for(let j=0;j<path.length;j++){
+      const k=(offset+j)*4, p=path[j]
+      let g=1
+      if(j){
+        const prev=path[j-1]
+        g=smooth((t-buds[j])/duration)
+        const f=g*lengthScale
+        x+=(p[0]-prev[0])*f
+        y+=(p[1]-prev[1])*f
+        if(stem&&j===1)y+=state.seedling.extension
+        z+=(p[2]-prev[2])*f
+        if(root) {
+          if(model.species.form==='mangrove'){
+            const progress=smooth((t-buds[path.length-1])/duration)
+            y=mix(y,path[j][1]*elongate,progress*j/(path.length-1))
+          }
+          y=max(-.03,y)
+        }
+        if(kind==='frond')y=max(.018,y)
+
+      }
+      centers[k]=x; centers[k+1]=y;centers[k+2]=z
+      const girth=radius[j]*thickness*g
+      const immature=leader*smooth((t-buds[j])/.021)*(.61+.39*g)
+      centers[k+3]=stem?max(immature,girth*(.13+.87*smooth((t-buds[j])/.39))):girth
+      if(stem&&j>0&&centers[k-3]<=1.3&&y>1.3){
+        dbh=2*mix(centers[k-1],centers[k+3],(1.3-centers[k-3])/(y-centers[k-3]))
+      }
+      if(!root && g>0) {
+        left=min(x,left);right=max(x,right);front=max(z,front);back=min(z,back);height=max(y,height)
+      }
+    }
+  }
+  return {model,maturity,...state,debris,centers,height,spread:((right-left)+(front-back))*.5,dbh,bounds:[[left,0,back],[right,height,front]],active}
+}
+
+export function generateTree({species,seed=42}:{species:string,seed?:number}):Model {
+  if(!Number.isInteger(seed)||seed<0||seed>4294967295)throw RangeError('Expected an unsigned 32-bit seed')
+  const p=getSpecies(species), f=p.form
+  const rng=randomSource(seed), rand=(a:number,b:number)=>mix(a,b,rng())
+  const axes:Branch[]=[]
+  const H=p.height*rand(.93,1.065), R=p.width*.5*rand(.91,1.085), D=p.diameter*rand(.94,1.065)
+  const palm=f==='palm', pine=f==='pine', flat=pine||f==='thorn'||f==='flamboyant', tier=['spruce','larch','araucaria','sequoia','redwood','cypress'].includes(f)
+  const upright=tier||['tulip','pear','cherry','coffee','magnolia'].includes(f)||f==='ginkgo'||f==='birch'||f==='gum'
+  const opposed=['maple','mangrove','olive','dogwood','pomegranate','coffee','horse','spathodea'].includes(f)
+  const forked=f==='dragon', pendant=f==='willow'||f==='birch'
+  const bend=rand(0,PI*2), twist=rand(0,PI*2)
+  let points=0
+
+  // A sparse space occupancy field. Each bud competes with shoots in its cell and above.
+  const occupied=new Map<number,number>(), cell=R*.111
+  const key=(v:Point)=>Math.floor(v[0]/cell)+128*Math.floor(v[2]/cell)+16384*Math.floor(v[1]/cell)
+  const exposure=(v:Point)=>{
+    const k=key(v)
+    return 1/(1+.32*(occupied.get(k)||0)+.18*(occupied.get(k+16384)||0)+.07*(occupied.get(k+32768)||0))
+  }
+  const reserve=(v:Point)=>occupied.set(key(v),(occupied.get(key(v))||0)+1)
+
+  function axis(parent:Branch|null,site:number,kind:Branch['kind'],path:Point[],r:number,born:number,span:number,
+    light=1,shed=2,tip=.14) {
+    const count=path.length-1, duration=min(.098,max(.021,span*.46))
+    const buds=path.map((_,j)=>born+max(0,j-1)/max(1,count-1)*max(0,span-duration))
+    const radius=path.map((_,i)=>r*pow(1-(1-tip)*i/count,.84))
+    const b:Branch={id:axes.length,parent:parent?.id??-1,site,kind,order:parent?parent.order+1:0,path,radius,buds,offset:points,duration,shed,light}
+    points+=path.length;axes.push(b)
+    return b
+  }
+  const stemH=H*(palm?.774:upright?.99:forked?.54:f==='baobab'?.62:flat?.796:.82)
+  const N=palm?84:42
+  const trunk:Point[]=[]
+  for(let i=0;i<=N;i++) {
+    const u=i/N
+    const wobble=palm?.126*sin(u*2.22):(.013+.035*(1-p.dominance))*u+(pine?.052*sin(u*6.7)*u:0)
+    const dist=H*wobble
+    trunk.push([dist*cos(bend)+H*(pine?.021:.007)*sin(u*10)*u,stemH*(palm?1-pow(1-u,3.4):u),dist*sin(bend)+H*.008*sin(u*14)*u])
+  }
+  const stem=axis(null,0,'stem',trunk,D/2,0,palm?.93:.757,1,2,.025)
+  for(let i=0;i<=N;i++){
+    const u=i/N
+    stem.buds[i]=max(0,(i-1)/(N-1)*(palm?.84:.672))
+    stem.radius[i]=D*.5*(palm?(.98-.16*u+ .2*Math.exp(-u*26)):pow(1-.986*u,f==='baobab'?.4:pine?.63:.74)*(1+.72*Math.exp(-u*46)))
+  }
+  // Normalize the fluted stem profile at the measurement plane (1.30 m).
+  const lo=trunk.findIndex(v=>v[1]>1.3)-1
+  const fraction=(1.3-trunk[lo][1])/(trunk[lo+1][1]-trunk[lo][1])
+  const factor=D*.5/mix(stem.radius[lo],stem.radius[lo+1],fraction)
+  stem.radius=stem.radius.map(r=>r*factor)
+  // Give the first leader a head start, so the first frame already has live shoots.
+  stem.duration=.067
+  const nodeTime=(b:Branch,i:number)=>b.buds[i]+b.duration*.68
+  function pathBetween(a:Point,b:Point,n:number,arc:number,noise:number):Point[] {
+    const az=rand(0,PI*2), phase=rand(-PI,PI), len=absLength(a,b), amp=noise*len
+    return Array.from({length:n+1},(_,i):Point=>{
+      if(i===0)return a
+      if(i===n)return b
+      const t=i/n, ripple=sin(PI*t)
+      const off=ripple*amp*(sin(phase+t*5)+rand(-.45,.45))
+      return [mix(a[0],b[0],t)+cos(az)*off,mix(a[1],b[1],t)+ripple*(arc+amp*rand(-.5,.5)),mix(a[2],b[2],t)+sin(az)*off]
+    })
+  }
+  // Roots are their own axes. Prop roots can descend from the crown.
+  function support(parent:Branch,site:number,a:number,reach:number,size:number,arch:number,birth:number) {
+    const origin=parent.path[site], end=plus(origin,reach,a,-origin[1]-.015*H)
+    axis(parent,site,'root',pathBetween(origin,end,8,arch,.058),size,birth,min(.3,.98-birth),1,2,f==='banyan'?.85:.09)
+  }
+  const rootCount=palm?0:f==='mangrove'?20:10
+  for(let i=0;i<rootCount;i++){
+    const stilt=f==='mangrove', buttress=f==='kapok'||f==='cypress'
+    const site=stilt?3+i%10:buttress?3+i%5:1
+    support(stem,site,i*turn+rand(-.2,.2),stilt?rand(.23,.55)*R:D*rand(.77,f==='baobab'?1.18:1.9),
+      D*(stilt?.15:buttress?.35:f==='baobab'?.136:.239),stilt?H*.064:-D*.06,nodeTime(stem,site)+rng()*.19)
+  }
+
+  if(f==='mangrove'){
+    // New descending axes fork from elevated prop roots. The distal tips
+    // enter the mud, while their arches remain clear of the waterline.
+    const primary=axes.filter(b=>b.kind==='root')
+    for(const leg of primary){
+      leg.radius=leg.radius.map((r,j)=>r*(1.34+.76*j/8))
+      const bearing=Math.atan2(leg.path[8][2],leg.path[8][0])
+      for(const side of [-1,1]){
+        const k=side===1?4:6
+        const birth=nodeTime(leg,k)+rand(.025,.114)
+        support(leg,k,bearing+side*rand(.55,1.35),rand(.082,.245)*R,D*rand(.04,.084),H*.018,birth)
+      }
+    }
+  }
+
+  if(palm) {
+    for(let i=0;i<N;i++){
+      const site=i+1, start=stem.buds[site]+.022
+      const az=i*turn+twist, rank=clamp((N-1-i)/(p.count-1))
+      const origin=trunk[site]
+      const path:Point[]=[]
+      const angle=(-.11+rank*1.75)*p.angle/81
+      const len=R*rand(.96,1.15)*(.82+.18*rank)
+      for(let j=0;j<=20;j++){
+        const v=j/20
+        const frond=plus(origin,len*v*sin(angle+.3*v),az+.06*v*v,len*v*cos(angle+v*.82))
+        frond[1]=Math.max(.039*H,frond[1])
+        if(j===0)frond[1]=origin[1]
+        path.push(frond)
+      }
+      axis(stem,site,'frond',path,.006*H,start,min(.105,.988-start),1,i<N-p.count?start+.31:2,.035)
+    }
+  } else {
+    // Transient juvenile layers. These are progressively lost as the crown rises.
+    for(let i=1;i<=Math.floor(N*p.base*H/stemH);i++){
+      const site=i, born=stem.buds[i]+(pine?.036:.012)
+      for(let j=0;j<(tier||pine?3:2);j++){
+        const az=i*turn+j*PI*.67+twist, distance=R*rand(.095,.24)
+        const end=plus(trunk[i],distance,az,distance*rand(.42,1.02))
+        const juvenile=axis(stem,i,'branch',pathBetween(trunk[i],end,5,0,.055),D*.047,born,.16,.82,(pine?.38:.31)+.47*i/(N*p.base*H/stemH),.05)
+        for(let l=0;l<3;l++) {
+          const k=l+3, tip=plus(juvenile.path[k],distance*.41,az+(l%2?1:-1),distance*.39)
+          axis(juvenile,k,'branch',pathBetween(juvenile.path[k],tip,3,0,.04),D*.019,nodeTime(juvenile,k),.077,.85,juvenile.shed)
+        }
+      }
+    }
+    const primaries:Branch[]=[], ceiling:number[]=[]
+    const first=Math.ceil(N*p.base*H/stemH)
+    for(let i=0;i<p.count;i++){
+      const group=opposed?2:tier?(f==='araucaria'?6:5):1
+      const level=Math.floor(i/group)/Math.ceil(p.count/group)
+      const site=clamp(first+Math.round(level*(N-first))+(tier&&f!=='araucaria'?Math.round(rand(-2,2)):0),first,N)
+      const a=twist+Math.floor(i/group)*turn+(i%group)*PI*2/group+rand(-.15,.15)
+      const v=trunk[site], shape=tier?(f==='araucaria'?1-.5*level:pow(1-level,.76)):upright?pow(1-level,.46):1-.64*pow(level,1.7)
+      const d=R*shape*rand(.55,pine?.95:.81)*(tier?1.12:1)
+      const incline=(90-p.angle)*PI/180
+      let rise=tier?d*(Math.tan(incline)-.22+.40*level):
+        (H-v[1])*(upright?.63:flat?.53:.56)*rand(.68,1.11)*(.72+.45*sin(incline))
+      if(forked)rise=(.105+.037*level)*H
+      if(f==='baobab')rise*=.81+.33*level
+      if(f==='oak')rise*=.39+.74*level
+      if(f==='banyan')rise*=.65
+      if(f==='flamboyant')rise*=.83+.12*level
+      if(f==='coffee'||f==='dogwood')rise*=.22+.3*level
+      if(f==='peach'||f==='olive')rise*=.57+.46*level
+      if(f==='cassia')rise*=.78
+      if(f==='cherry')rise*=.56+.53*level
+      if(f==='pear')rise*=.71+.38*level
+      if(f==='tulip'||f==='magnolia')rise*=.48+.61*level
+      if(f==='horse'||f==='avocado'||f==='mango')rise*=.61+.39*level
+      if(f==='cacao')rise*=.61+.29*level
+      if(pine){
+        // Primary leaders rise obliquely. Each sector carries its own smaller domes.
+        const incline=clamp(PI*(.185+.104*level+.053*sin(3*a+twist)),PI/6,PI/3)
+        rise=Math.min(H*(.9-.186*(d/R)**2)-v[1],d*Math.tan(incline))
+      }
+      if(f==='ginkgo'||f==='maple')rise*=.54+.43*level
+      if(f==='maple')rise*=.97+.3*sin(PI*level)
+      const end=plus(v,forked?d*.55:d,a,rise)
+      const radius=min(stem.radius[site]*.84,D*(tier?.073:f==='baobab'?.102:forked?.218:pine?.299:f==='oak'?.225:.166)*rand(.7,1.25)*(1-.56*level))
+      const born=nodeTime(stem,site)-.025
+      const limb=axis(stem,site,'branch',pathBetween(v,end,9,
+        tier?-d*.11:f==='willow'?d*.12:pine?d*.026*sin(a*7):rand(-.08,.1)*d,tier?.037:pine?.068:f==='oak'?.139:f==='baobab'?.109:.087),radius,born,min(.274,.82-born),1,2,tier?.068:pine?.245:forked?.76:f==='baobab'?.34:.22)
+      primaries.push(limb)
+      ceiling[limb.id]=H*(pine?rand(.942,1.033):!tier&&!flat&&!forked?
+        ((f==='maple'||f==='ginkgo'?.56+.494*level:f==='oak'?.47+.59*level:f==='baobab'?.84+.22*level:.726+.32*level)+rand(-.085,.087)):1)
+      if(f==='mangrove'&&i<5){
+        const k=3+i%3
+        support(limb,k,a+.33,R*rand(.28,.52),D*rand(.07,.145),H*.026,nodeTime(limb,k)+.071)
+      }
+      if(f==='banyan'&&i<12) support(limb,5+i%4,a,R*.033,D*rand(.06,.14),0,nodeTime(limb,8)+.03)
+    }
+    let generation=primaries
+    for(let order=2;order<=p.orders;order++){
+      const next:Branch[]=[]
+      for(const parent of generation) {
+        const n=parent.path.length-1
+        const prev=parent.path[0], last=parent.path[n]
+        const theta=Math.atan2(last[2]-prev[2],last[0]-prev[0])
+        const length=absLength(last,prev)
+        const terminal=order===p.orders
+        const buds=forked?2:opposed?(order===2?6:4):tier?(order===2?8:order===3?5:3):
+          order===2?7:order===3?5:p.orders===4?5:order===4?4:3
+        const sign=rng()>.5?1:-1
+        for(let j=0;j<buds;j++) {
+          const fraction=forked?1:(opposed?(Math.floor(j/2)+1)/(buds/2):(j+1)/buds)
+          const site=clamp(Math.round(n*mix(tier?.06:flat?.3:.19,1,fraction)),1,n)
+          const start=parent.path[site], radial=hypot(start[0],start[2])/R
+          let a=theta+sign*(j%2?1:-1)*(forked?.88:rand(.42,1.46))
+          if(j===buds-1&&!forked&&!opposed)a=theta+rand(-.43,.43)
+          if(order>2)a+=rand(-.5,.5)
+          let d=length*(tier?(order===2?.35:.52):forked?.74:.54)*rand(.55,1.07)
+          if(!tier)d=min(d,R*(order===2?.33:order===3?.215:.138))
+          if(forked)d=R*.295*pow(.73,order-2)
+          if(tier && order===2)d*=1.12-.57*fraction
+          const tilt=pine?.079*(start[0]*cos(twist)+start[2]*sin(twist))/R:0
+          const distal=pine?hypot(start[0]+cos(a)*d,start[2]+sin(a)*d)/R:radial
+          const targetH=ceiling[parent.id]-H*((pine?.212:flat?.19:f==='maple'?.151:f==='baobab'?.147:f==='oak'?.129:.235)*distal*distal+tilt)
+          let dy=(targetH-start[1])*(forked?.34:flat?.53:.44)*rand(.53,1.21)
+          if(pine){
+            // Turn the terminal shoots up, maintaining green tufts above older wood.
+            if(order>=3)d*=order===3?.88:.76
+            dy=order===2?dy:order===3?max(d*.09,dy*.77):max(.18*d,min(.79*d,dy))
+            if(order===4)d*=.87
+          }
+          if(!flat&&!forked)dy=min(dy,d*rand(.61,1.69))
+          if(f==='maple'||f==='ginkgo'){
+            if(order>=3)dy+=d*(.21+.62*sin(a*3+theta+j*turn))
+            if(f==='maple'&&order===2)dy+=d*.41*sin(a*7.3+theta*2.1)
+          }
+          if(f==='dogwood'||f==='coffee')dy*=.62
+          // Strong leaders and upturned fruiting laterals. The outer crown
+          // envelope should not turn a long branch into a pendulous shoot.
+          if(p.display&&!tier&&p.orders===5&&f!=='flamboyant'){
+            dy=max(-.34*d,dy)+d*(.11+.31*sin(j*turn+a*2))
+            if(f==='pear'||f==='tulip')dy+=.18*d
+            if(f==='magnolia')dy+=.14*d*cos(theta*2+turn*j)
+          }
+          if(f==='flamboyant'&&order>=3)d*=.86
+          if(f==='cassia'&&order===p.orders)dy-=.54*d
+          if(tier)dy=d*rand(-.46,.4)+(f==='araucaria'?d*.77:0)
+          if(f==='redwood'||f==='cypress'){
+            const tuft=f==='redwood'?.043:.03
+            dy+=H*tuft*(.23+.77*sin(theta*5+j*turn+order))*pow(.68,order-2)
+          }
+          if(f==='sequoia')dy+=rand(-.009,.048)*H*(1-.35*radial)
+          if(f==='spruce'||f==='larch') {
+            if(order>=3)dy-=d*.6
+            if(order===2)dy+=H*.023*sin(j*3.1+theta)
+            if(order===3)dy-=H*(.011+.02*(.5+.5*sin(j*8)))*(.36+radial)
+          }
+          if(f==='baobab'&&order>=3)dy+=d*(.13+.68*sin(a*2+theta+j))
+          if(f==='oak'&&order>=2)dy+=d*(.17+.63*sin(a+theta+turn*j))
+          if(forked)dy=Math.max(H*.014,dy*.86+H*(.014-.035*radial))
+          if(pendant&&order>=(f==='birch'?4:3)) {
+            d*=f==='willow'?.35:.57
+            dy=-H*rand(.08,f==='willow'?.33:.147)
+          }
+          const test=(angle:number)=>plus(start,d,angle,max(-start[1]+H*.025,dy))
+          let end=test(a), light=exposure(end)
+          if(light<.7){
+            const alt=test(a+sign*.72)
+            if(exposure(alt)>light){end=alt;light=exposure(end)}
+          }
+          if(!opposed && !forked && light<.6 && rng()>light+.15)continue
+          if(light<.54 && !tier && !pendant)end[1]+=d*.136
+          reserve(end)
+          const startTime=parent.buds[site]+parent.duration*.48
+          const born=min(.973,startTime+rand(.002,.023))
+          const span=min(1-born, max(.047,.202*pow(.74,order-2)))
+          const radius=forked?parent.radius[0]*rand(.59,.68):min(parent.radius[site]*.86,parent.radius[0]*rand(.36,.56))*(terminal?.76:1)
+          const curve=pendant&&order>=3?abs(dy)*.086:rand(-.097,.07)*d
+          const child=axis(parent,site,'branch',pathBetween(start,end,terminal?3:5,curve,pendant&&terminal?.025:.091),radius,born,span,light,2,forked?.81:.12)
+          ceiling[child.id]=ceiling[parent.id]+rand(-.047,.043)*H
+          next.push(child)
+        }
+      }
+      generation=next
+    }
+  }
+  // Temporary lateral fans bridge juvenile and adult pine growth. They have
+  // their own attachment sites and are lost gradually as the outer shoots fill.
+  if(pine){
+    for(const limb of axes.filter(b=>b.shed===2&&b.kind==='branch'&&b.order<=2)){
+      const primary=limb.order===1
+      const n=limb.path.length-1
+      for(let j=0;j<(primary?15:5);j++){
+        const site=1+Math.floor(j*n/(primary?15:5))
+        const t=site/n,birth=nodeTime(limb,site)-.009
+        if(birth>.802)continue
+        const life=clamp(birth+.252+.056*t+rand(-.045,.07),.58,.962)
+        const origin=limb.path[site],a=turn*j+twist+limb.id
+        const reach=R*rand(.063,.152)*(primary?1:.62)
+        const tip=plus(origin,reach,a,reach*rand(.56,1.41))
+        axis(limb,site,'branch',pathBetween(origin,tip,4,-.12*reach,.039),
+          min(limb.radius[site]*.42,D*.019),birth,.072,.87,life,.1)
+      }
+    }
+  }
+  // Estimate conducting area at each fork from the surviving distal shoots.
+  // Blend the pipe rule with the species taper and retain the measured DBH plane.
+  if(!palm&&f!=='dragon'){
+    const loads=axes.map(b=>new Float64Array(b.radius.length))
+    for(let k=axes.length-1;k>0;k--){
+      const b=axes[k]
+      if(b.kind==='root'||b.shed<=1)continue
+      const tip=b.radius.length-1, areas=loads[k]
+      let area=b.radius[tip]**2
+      for(let j=tip;j>=0;j--){
+        area+=areas[j]
+        const ratio=Math.sqrt(area)
+        b.radius[j]=Math.min(b.radius[j]*1.46,Math.max(.85*b.radius[j],.48*b.radius[j]+.52*ratio))
+        area=Math.max(area,b.radius[j]**2)
+      }
+      loads[b.parent][b.site]+=b.radius[0]**2
+    }
+  }
+  // Interpolate large scaffolds through the original attachment nodes. Keep the
+  // same branching graph and retain the original onset times at those nodes.
+  const divisions=axes.map(b=>b.kind==='branch'&&b.shed>1?(b.order===1?3:b.order===2?2:1):1)
+  for(const b of axes) {
+    const factor=divisions[b.id]
+    if(b.parent>=0)b.site*=divisions[b.parent]
+    if(factor===1)continue
+    const path:Point[]=[],radii:number[]=[],buds:number[]=[]
+    const last=b.path.length-1
+    for(let j=0;j<last;j++){
+      const a=b.path[max(j-1,0)],x=b.path[j],y=b.path[j+1],z=b.path[min(j+2,last)]
+      for(let k=0;k<factor;k++){
+        const t=k/factor
+        path.push(x.map((v,i)=>v+.5*t*((y[i]-a[i])+t*((2*a[i]-5*v+4*y[i]-z[i])+t*(3*(v-y[i])+z[i]-a[i])))) as Point)
+        radii.push(mix(b.radius[j],b.radius[j+1],t))
+        buds.push(mix(b.buds[j],b.buds[j+1],t))
+      }
+    }
+    b.path=[...path,b.path[last]];b.radius=[...radii,b.radius[last]];b.buds=[...buds,b.buds[last]]
+  }
+  points=0
+  for(const b of axes){b.offset=points;points+=b.path.length}
+
+  // Buds on high orders must open after the attachment node. Preserve the
+  // overlapping growth windows, then normalize the longest path to maturity.
+  let finish=1
+  for(const b of axes){
+    if(b.parent>=0){
+      const parent=axes[b.parent]
+      const shift=Math.max(0,parent.buds[b.site]+parent.duration*.24-b.buds[0])
+      if(shift)for(let i=0;i<b.buds.length;i++)b.buds[i]+=shift
+    }
+    finish=max(finish,b.buds[b.buds.length-1]+b.duration)
+  }
+  // All dragon-tree rosettes are terminal. Reserve time after bifurcation
+  // for blades to unfold at the tips, including the last generation.
+  if(forked)finish/=.941
+  for(const b of axes){
+    b.duration/=finish
+    for(let j=0;j<b.buds.length;j++)b.buds[j]/=finish
+    if(b.shed<1)b.shed/=finish
+  }
+  const model:Model={version:modelVersion,species:p,seed,axes,points,sample:({maturity,season})=>sample(model,maturity,season)}
+  return model
+}

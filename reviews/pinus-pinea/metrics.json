@@ -1,0 +1,126 @@
+{
+  "version": "1.1.0",
+  "species": "pinus-pinea",
+  "normalStrength": 1.04,
+  "season": 0.39,
+  "seed": 42,
+  "maturity": 1,
+  "height": 15.66506403505248,
+  "spread": 19.272814442461154,
+  "dbh": 0.9486003859203115,
+  "parts": [
+    {
+      "name": "Bark",
+      "copies": 1,
+      "triangles": 98804
+    },
+    {
+      "name": "Foliage",
+      "copies": 83904,
+      "triangles": 335616
+    }
+  ],
+  "maxAttachmentGap_m": 0,
+  "activeAxes": 2261,
+  "targets": {
+    "height": 16,
+    "spread": 16.3827,
+    "dbh": 0.9064
+  },
+  "sources": [
+    [
+      "The Gymnosperm Database \u00b7 Pinus pinea",
+      "https://www.conifers.org/pi/Pinus_pinea.php"
+    ],
+    [
+      "EUFORGEN \u00b7 Italian stone pine",
+      "https://www.euforgen.org/fileadmin/templates/euforgen.org/upload/Publications/Technical_guidelines/Technical_guidelines_Pinus_pinea.pdf"
+    ],
+    [
+      "European Atlas \u00b7 Seed and habitat",
+      "https://ies-ows.jrc.ec.europa.eu/efdac/download/Atlas/pdf/Pinus_pinea.pdf"
+    ],
+    [
+      "Stone pine \u00b7 Cotyledon counts",
+      "https://doi.org/10.1051/forest:2006071"
+    ],
+    [
+      "Jucker et al. \u00b7 Tallo v1.0.0 \u00b7 CC BY 4.0",
+      "https://zenodo.org/records/6637599"
+    ],
+    [
+      "Jucker et al. \u00b7 Global tree allometry (2022)",
+      "https://doi.org/10.1111/gcb.16302"
+    ],
+    [
+      "Barth\u00e9l\u00e9my & Caraglio \u00b7 Plant architecture (2007)",
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC2802949/"
+    ],
+    [
+      "Pa\u0142ubicki et al. \u00b7 Self-organizing tree models (2009)",
+      "https://wp.faculty.wmi.amu.edu.pl/Self.html"
+    ]
+  ],
+  "meshExtent_m": [
+    19.46829605102539,
+    21.035049438476562,
+    16.173810958862305
+  ],
+  "triangles": 434420,
+  "views": {
+    "front": {
+      "aspect": 1.181,
+      "occupancy": 0.301,
+      "topThirdFill": 0.658,
+      "crownDepthAboveQuarterWidth": 0.435,
+      "widthBandsTopFirst": [
+        0.401,
+        0.706,
+        0.876,
+        0.509,
+        0.21,
+        0.105,
+        0.041,
+        0.043,
+        0.049,
+        0.069
+      ]
+    },
+    "side": {
+      "aspect": 1.284,
+      "occupancy": 0.273,
+      "topThirdFill": 0.561,
+      "crownDepthAboveQuarterWidth": 0.411,
+      "widthBandsTopFirst": [
+        0.323,
+        0.677,
+        0.68,
+        0.555,
+        0.192,
+        0.098,
+        0.05,
+        0.041,
+        0.046,
+        0.064
+      ]
+    },
+    "oblique": {
+      "aspect": 1.18,
+      "occupancy": 0.296,
+      "topThirdFill": 0.654,
+      "crownDepthAboveQuarterWidth": 0.412,
+      "widthBandsTopFirst": [
+        0.369,
+        0.746,
+        0.87,
+        0.478,
+        0.195,
+        0.093,
+        0.043,
+        0.044,
+        0.049,
+        0.067
+      ]
+    }
+  }
+}

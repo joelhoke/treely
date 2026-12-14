@@ -1,0 +1,292 @@
+import * as T from 'three'
+import {replayTiming,smooth,fruitDevelopment,type BloomRenewal,type Specimen} from '../engine/index.js'
+import {fruitGeometry,dressFruit,organTextures,thinSurface,type OrganTextures} from './fruit.js'
+import {woodPoint} from './attachment.js'
+import {flowerStudy} from './flower.js'
+import {pericarp} from './pericarp.js'
+import type {germination} from './germination.js'
+const V=T.Vector3,pi=Math.PI
+
+/** The tree owns this node throughout growth, inspection and replay. */
+export function makeOrgan(sprout:ReturnType<typeof germination>,leafMap:T.Texture|null,s:Specimen,bark:T.Texture|null=null,shared?:OrganTextures){
+  const p=s.model.species,o=p.origin,L=o.mm/1000,form:string=p.form
+  const assets=shared??organTextures(form)
+  const seed=s.model.sample({maturity:0,season:s.season})
+  const timing=replayTiming(s)
+  const {site,size,carrier,wing,clearance,releaseHeight}=timing
+  const base=new V(...site.point)
+  const prop=form==='mangrove',pine=form==='pine'
+  const group=new T.Group(),borne=new T.Group(),unit=new T.Group()
+  group.add(borne,unit)
+  sprout.update(seed,true)
+  const shell=sprout.shell.clone()
+  sprout.group.visible=false
+  const rest=shell.quaternion.clone()
+  const centroid=new V(-.5,0,0)
+  const end=centroid.clone().applyQuaternion(rest).add(shell.position).multiplyScalar(L)
+  shell.position.set(.5*L,0,0);shell.quaternion.identity();shell.scale.setScalar(L)
+  unit.add(shell)
+  const items:T.Mesh[]=[]
+  function part(parent:T.Group,g:T.BufferGeometry,color:string){
+    const item=new T.Mesh(g,new T.MeshStandardMaterial({color,roughness:.73}))
+    parent.add(item);items.push(item);return item
+  }
+  const fruit=carrier?part(group,fruitGeometry(carrier.kind,true,form),carrier.fruitColor):null
+
+  if(fruit){
+    fruit.name='Falling fruit'
+    fruit.geometry.computeBoundingSphere()
+    dressFruit(fruit.material,form,assets)
+  }
+  const start=base.clone()
+  // Continue outward as well as forward so the twig has a natural
+  // lateral run in the macro view. Cacao stays close to its trunk.
+  if(form!=='cacao')start.x+=.72*clearance
+  start.z+=clearance
+  start.y=releaseHeight
+  // The tip enters the socket, including the cherry's recessed stem end.
+  const insertion=carrier?.kind==='round'?.385*size:form==='cherry'?.408*size:carrier?.47*size:.445*L
+  const joint=start.clone().add(new V(0,insertion,0))
+  const d=p.display
+  const holder=d&&!carrier?part(borne,fruitGeometry(d.kind,true),d.fruitColor):null
+  if(holder){
+    holder.name=d?.bloom==='cone'?'Cone':'Dry fruit'
+    dressFruit(holder.material,form,assets)
+    holder.material.roughness=.79
+  }
+  const insertionLength=holder&&d?d.fruitLength*.45:insertion
+  const dry=holder&&d
+  const upright=['magnolia','tulip','spathodea'].includes(form)
+  const attachment=pine?joint.clone().add(new V(-.018,.085,0)):joint.clone()
+  if(dry&&upright){
+    attachment.y=start.y-.095*dry.fruitLength
+    attachment.z-=dry.fruitWidth*.21
+  }else if(dry)attachment.y+=dry.fruitLength*.90
+  const blossom=d?flowerStudy(p,d,attachment,(fruit??holder)!,insertionLength,assets):undefined
+  if(blossom)borne.add(blossom.group)
+  const coating=fruit?pericarp(fruit,p,s.model.seed):undefined
+  // Build wood up to a short fruit stalk. The endpoints are shared in
+  // tree coordinates, so neither resizing nor wind can open a gap.
+  const leafy=!!(carrier||prop||o.kind==='acorn'||d)
+  const stemLength=form==='peach'?.009:form==='cherry'?.026:form==='pear'?.03:
+    form==='apple'?.023:form==='cacao'?.016:Math.min(.053,Math.max(.008,size*.28))
+  const fork=attachment.clone().add(new V(-.42*stemLength,(upright?-1:1)*stemLength,-.27*stemLength))
+  const control=fork.clone().lerp(attachment,.54)
+  control.x+=stemLength*.068
+  const petiole=new T.QuadraticBezierCurve3(fork,control,attachment)
+  const thickness=pine?.0045:form==='cherry'?.00049:Math.max(.00068,Math.min(.0044,.019*size))
+  const stem=part(borne,new T.TubeGeometry(petiole,24,thickness,9,false),'#77813c')
+  stem.name='Fruit stalk'
+  // A flared insertion and a dark collar at each end of the pedicel.
+  const stemPos=stem.geometry.getAttribute('position'),stalkTint:number[]=[]
+  for(let j=0;j<=24;j++){
+    const t=j/24,at=petiole.getPointAt(t)
+    const flare=.62*Math.exp(-t*19)+.88*Math.exp(-(1-t)*23)
+    for(let i=0;i<=9;i++){
+      const k=j*10+i,v=new V().fromBufferAttribute(stemPos,k)
+      const ridge=Math.sin(6*pi*i/9)
+      v.sub(at).multiplyScalar(1+flare+.043*ridge).add(at)
+      stemPos.setXYZ(k,v.x,v.y,v.z)
+      const shade=(1-flare*.57)*(.91+.09*ridge)
+      stalkTint.push(shade,shade,shade*.87)
+    }
+  }
+  stem.geometry.setAttribute('color',new T.Float32BufferAttribute(stalkTint,3))
+  stem.geometry.computeVertexNormals();stem.material.vertexColors=true
+  const supportLeaves:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>[]=[]
+  // Follow the supporting wood back to the parent internode. Two blades
+  // on the extension keep the attachment legible against distant foliage.
+  const branch=s.model.axes[site.branch]
+  const joints:T.Mesh[]=[]
+  const woodRadius=Math.min(Math.max(.067*size,pine?.008:.0026),.013)
+  const direction=new V(),up=new V(0,1,0),lower=new V(),upper=new V()
+  if(branch.kind==='branch'){
+    for(let i=0;i<site.site;i++){
+      const link=part(borne,new T.CylinderGeometry(.83,1,1,9),bark?'#ba9e7b':p.colors[0])
+      link.name='Supporting shoot'
+      link.material.map=bark
+      joints.push(link)
+    }
+  }
+  {
+    const arch=base.clone().lerp(fork,.51)
+    arch.x-=Math.min(.042,.078*clearance)
+    arch.y+=.071*clearance
+    const elbow=fork.clone().add(new V(-Math.min(.25*clearance,.74*size),.093*size,-Math.min(.28*clearance,.36*size)))
+    const twig=new T.CatmullRomCurve3([base,arch,elbow,fork])
+    const shaft=new T.TubeGeometry(twig,32,woodRadius,10,false)
+    const a=shaft.getAttribute('position'),uv=shaft.getAttribute('uv'),point=new V(),center=new V()
+    for(let i=0;i<=32;i++){
+      const u=i/32
+      twig.getPointAt(u,center)
+      for(let j=0;j<=10;j++){
+        const k=i*11+j
+        point.fromBufferAttribute(a,k).lerp(center,.55*u)
+        a.setXYZ(k,point.x,point.y,point.z)
+        uv.setXY(k,j/10,u*5)
+      }
+    }
+    const wood=part(borne,shaft,bark?'#ba9e7b':p.colors[0])
+    wood.material.map=bark
+    const collar=part(borne,new T.SphereGeometry(.49*woodRadius,12,9),p.colors[0])
+    collar.position.copy(fork);collar.material.map=bark
+    wood.name='Fruiting spur'
+    if(leafy&&form!=='cacao'&&form!=='palm'){
+      for(const side of [-1,1]){
+        const base=twig.getPoint(prop?.55:side<0?.64:.86)
+        const length=Math.min(p.leafLength,size*1.71)
+        const width=length*p.leafWidth/p.leafLength
+        const skin=new T.PlaneGeometry(width,length,5,12).translate(0,length/2,0)
+        const a=skin.getAttribute('position')
+        for(let k=0;k<a.count;k++){
+          const t=a.getY(k)/length
+          a.setZ(k,.17*Math.abs(a.getX(k))+.24*length*t*t)
+        }
+        skin.computeVertexNormals()
+        const leaf=part(borne,skin,p.colors[2])
+        supportLeaves.push(leaf)
+        leaf.position.copy(base)
+        leaf.rotation.order='ZXY'
+        leaf.rotation.set(side>0?.74:-.53,.1,side*(pi*.5-.34))
+        leaf.material.map=leafMap
+        if(leafMap){
+          leaf.material.bumpMap=leafMap;leaf.material.bumpScale=.000041
+          thinSurface(leaf.material,false)
+        }
+        leaf.material.side=T.DoubleSide;leaf.material.alphaTest=.35
+      }
+    }
+  }
+  if(pine){
+    // A ripe pine nut slips out from beneath the scales of an open cone.
+    const cone=new T.Group();borne.add(cone)
+    cone.position.copy(joint);cone.rotation.z=.22
+    cone.position.y+=.009
+    // Faceted, flared woody scales around a central spindle.
+    const core=part(cone,new T.CylinderGeometry(.017,.011,.084,12),'#452513')
+    core.position.y=.04
+    const plate=new T.DodecahedronGeometry(1,2)
+    const points=plate.getAttribute('position')
+    for(let i=0;i<points.count;i++){
+      const x=points.getX(i),y=points.getY(i),z=points.getZ(i)
+      points.setXYZ(i,x*(.8+.3*z),y*(.78+.28*z)+.15*z*z,Math.tanh(1.75*z))
+    }
+    const layers=[new T.InstancedMesh(plate,new T.MeshStandardMaterial({roughness:.89}),52),
+      new T.InstancedMesh(new T.DodecahedronGeometry(1),new T.MeshStandardMaterial({color:'#522e17'}),52)]
+    const unit=new T.Object3D()
+    for(let i=0;i<52;i++){
+      const v=i/52,a=i*2.39996,r=.009+.029*Math.sin(Math.pow(v,.74)*pi)
+      unit.position.set(Math.cos(a)*r,.088*v,Math.sin(a)*r)
+      unit.scale.set(.021,.014,.021);unit.rotation.order='YXZ';unit.rotation.set(.44,pi/2-a,.093)
+      unit.updateMatrix()
+      layers[0].setMatrixAt(i,unit.matrix)
+      layers[0].setColorAt(i,new T.Color(i%3?'#96592d':'#6a3d21').multiplyScalar(.86+.22*Math.sin(i*3.93)))
+      unit.position.set(Math.cos(a)*(r+.019),.088*v-.006,Math.sin(a)*(r+.019))
+      unit.scale.set(.006,.0036,.0034);unit.updateMatrix()
+      layers[1].setMatrixAt(i,unit.matrix)
+    }
+    for(const mesh of layers){items.push(mesh);cone.add(mesh)}
+  }
+  if(o.kind==='acorn'){
+    const cap=part(borne,new T.SphereGeometry(1,24,12,0,2*pi,0,pi*.53),'#806330')
+    cap.position.copy(joint);cap.position.y-=.12*L;cap.scale.set(.349*L,.226*L,.349*L)
+  }
+  if(prop){
+    const fruit=part(borne,fruitGeometry('pear'),'#795730')
+    fruit.position.copy(joint);fruit.position.y+=.016
+    fruit.scale.set(.022,.041,.022)
+  }
+  // Other dry fruits and cones stay on the parent after release.
+  if(!d&&!carrier&&!pine&&!prop){
+    const supporting:Record<string,[number,number,string]>={
+      spruce:[.09,.031,'#91603a'],larch:[.033,.021,'#72462b'],sequoia:[.052,.035,'#815530'],
+      gum:[.019,.021,'#95744f'],jacaranda:[.051,.049,'#745030'],kapok:[.134,.046,'#a68660'],
+      willow:[.007,.004,'#aca36b'],birch:[.026,.01,'#926643'],banyan:[.014,.012,'#b34532'],
+      thorn:[.067,.012,'#7f5534'],dragon:[.012,.012,'#e48735'],baobab:[.167,.078,'#856039']
+    }
+    const shape=supporting[form]
+    if(shape){
+      const [length,width,color]=shape
+      const cone=part(borne,fruitGeometry(['spruce','larch','sequoia'].includes(form)?'cone':'capsule'),color)
+      cone.scale.set(width,length,form==='jacaranda'?width*.44:width)
+      cone.position.copy(joint);cone.position.y+=length*.44
+    }
+  }
+  group.name='Reproductive site'
+  group.userData={branch:site.branch,site:site.site,index:site.index}
+  borne.name='Persistent attachment'
+  const from=new T.Quaternion().setFromAxisAngle(new V(0,0,1),wing?-pi/2:pi/2)
+  const subject=new T.Box3().setFromObject(unit,true).getBoundingSphere(new T.Sphere())
+  const offset=4*(s.model.axes[site.branch].offset+site.site)
+  const keyOrder=s.model.axes[site.branch].order
+  const aim=new V(),autumn=new T.Color('#b68031')
+  let span=size
+  function restore(){
+    if(unit.parent!==group)group.add(unit)
+    if(fruit&&fruit.parent!==group)group.add(fruit)
+    coating?.update(0)
+  }
+  function update(sample:Specimen,show:boolean,time:number,wind:number,order:number,leaves=true,renewal?:BloomRenewal){
+    const c=sample.centers
+    const phase=d?fruitDevelopment(p,sample.season):undefined
+    const scale=smooth((sample.maturity-.55)/.29)
+    group.visible=!!(show&&c[offset+3]&&scale>0&&(order<0||order===keyOrder))
+    if(!group.visible){aim.copy(base);span=size;return}
+    const carrying=!phase||phase.size>0
+    stem.visible=carrying
+    if(holder)holder.visible=carrying
+    if(blossom)blossom.group.visible=carrying
+    for(const leaf of supportLeaves){
+      leaf.visible=leaves&&carrying
+      const flush=phase&&['cherry','peach','apple','pear'].includes(form)?smooth((sample.season-.12)/.18):1
+      const growth=smooth((flush-.14)/.86)
+      leaf.visible=leaf.visible&&growth>0
+      leaf.scale.setScalar(growth)
+      leaf.material.color.set(p.colors[2])
+      if(phase&&['cherry','peach','apple','pear'].includes(form))leaf.material.color.lerp(autumn,smooth((sample.season-.52)/.21))
+    }
+    woodPoint(group.position,sample,offset,time,wind)
+    group.scale.setScalar(scale)
+    group.position.addScaledVector(base,-scale)
+    // The spur starts exactly on the last moving node. Thicken the
+    // supporting internodes back to their junction with the parent axis.
+    upper.copy(base)
+    for(let i=0;i<joints.length;i++){
+      const link=joints[i]
+      woodPoint(lower,sample,offset-4*(i+1),time,wind).sub(group.position).divideScalar(scale)
+      direction.subVectors(upper,lower)
+      const radius=woodRadius*(1.15+.19*i)
+      link.position.lerpVectors(lower,upper,.5)
+      link.scale.set(radius,direction.length()+1.28*radius,radius)
+      link.quaternion.setFromUnitVectors(up,direction.normalize())
+      upper.copy(lower)
+    }
+    if(unit.parent===group){
+      unit.position.copy(start);unit.quaternion.copy(from)
+      unit.visible=!phase||phase.size>=.999&&phase.swell>=.999&&phase.ripe>=.98
+      unit.scale.setScalar(phase?smooth((phase.ripe-.2)/.48):1)
+      if(fruit){
+        fruit.visible=carrying
+        fruit.rotation.set(0,0,0)
+        fruit.position.copy(start)
+        fruit.scale.set(carrier!.fruitWidth,carrier!.fruitLength,carrier!.fruitWidth)
+      }
+      if(blossom&&renewal&&renewal.progress<=.5){
+        stem.visible=true
+        unit.visible=false
+        blossom.dropFruit(renewal)
+      }else if(blossom&&carrying)blossom.update(sample.season)
+    }
+    aim.copy(blossom?.aim??start).multiplyScalar(scale).add(group.position)
+    span=(blossom?.span??size)*scale
+  }
+  function dispose(){
+    blossom?.dispose();coating?.dispose()
+    for(const mesh of items){if(mesh instanceof T.InstancedMesh)mesh.dispose();mesh.geometry.dispose();(mesh.material as T.Material).dispose()}
+    if(!shared)assets.dispose()
+    group.removeFromParent()
+  }
+  update(s,true,0,0,-1)
+  return {group,unit,fruit,borne,seed,subject,start,rest,from,end,site,aim,get span(){return span},coating,update,restore,dispose}
+}
+export type Organ=ReturnType<typeof makeOrgan>

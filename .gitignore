@@ -1,0 +1,12 @@
+node_modules
+dist
+lib
+.DS_Store
+*.tgz
+*.local
+.cache
+treely-web-*.zip
+/reel/
+.env
+.env.*
+!.env.example
