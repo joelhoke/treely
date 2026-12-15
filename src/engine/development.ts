@@ -55,12 +55,15 @@ export const seasonName=(p:Species,position:number)=>{
     kind==='exchange'?['New flush','Wet season','Leaf change','Dry season']:['Leaf flush','Wet season','Drying','Dry season']
   return names[seasonIndex(position)]
 }
-export function development(p:Species,m:number,season=fullLeaf){
+export type Lifecycle='seed'|'root'
+export function development(p:Species,m:number,season=fullLeaf,lifecycle?:Lifecycle){
   if(!Number.isFinite(season)||season<0||season>1)throw RangeError('Season must be between 0 and 1')
-  const o=p.origin,L=o.mm*.001,prop=o.route==='propagule'
+  const o=lifecycle==='root'?p.rootOrigin??p.origin:p.origin
+  if(lifecycle!==undefined&&lifecycle!==(o.route==='sucker'?'root':'seed'))throw RangeError('Unsupported lifecycle for '+p.name)
+  const L=o.mm*.001,prop=o.route==='propagule'
   const x=clamp((m-.135)/.865)
   const phase=x*(.25+.75*smooth(x/.19))
-  const lift=prop?L*.82:o.route==='palm'?L*.64:Math.max(.012,Math.min(.067,L*3.05))
+  const lift=o===p.rootOrigin?Math.max(.067,L*1.53):prop?L*.82:o.route==='palm'?L*.64:Math.max(.012,Math.min(.067,L*3.05))
   // Salt-water depth is measured above the bed, in metres. Start with
   // a floating hypocotyl, then rotate the heavier basal end into sediment.
   const floater=o.kind==='float',ebb=ramp(m,.017,.073)
@@ -82,7 +85,7 @@ export function development(p:Species,m:number,season=fullLeaf){
       prop&&m<.108?(m<.051?'Floating':m<.082?'Settling':'Rooting'):m<.035?(o.kind==='acorn'?'Acorn':o.kind==='husk'?'Fruit':'Seed'):
       m<.093?(prop?'Rooting':'Sprouting'):m<.192?'Seedling':m<.34?'Sapling':m<.5?'Juvenile':m<.73?'Growing':m<1?'Maturing':'Mature'
   }
-  return {phase,seedling,reproduction:reproductiveState(p.display,m,season),season:season===1?0:season,seasonName:seasonName(p,season===1?0:season)}
+  return {origin:o,phase,seedling,reproduction:reproductiveState(p.display,m,season),season:season===1?0:season,seasonName:seasonName(p,season===1?0:season)}
 }
 // The growing centerlines, attached bark and shed limbs share this scale.
 export const axisExtension=(phase:number)=>.32+.68*phase**.67

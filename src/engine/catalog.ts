@@ -1,3 +1,4 @@
+import {alternateRoot} from './rootOrigins.js'
 import {enclosedFlowers} from './traits.js'
 import {displays} from './reproduction.js'
 import {funFacts} from './facts.js'
@@ -32,7 +33,10 @@ function profile({id,scientific,name,form,region,family,leaf,description,values,
   if(enclosedFlowers(form))seasonal.push(['Kew · Inside a fig','https://www.kew.org/plants/fig'])
   if(form==='larch')seasonal.push(['RHS · European larch','https://www.rhs.org.uk/plants/9835/larix-decidua/details'])
   if(form==='ginkgo')seasonal.push(['Flora of China · Petioles, blades and short shoots','https://www.iplant.cn/foc/pdf/Ginkgo.pdf'])
-  const refs = [[reference,url],...(extra?[extra]:[]),...origin.refs,...seasonal,...foundations]
+  const rootOrigin=alternateRoot(form,origin,dbh)
+  const refs = [[reference,url],...(extra?[extra]:[]),...origin.refs]
+  for(const ref of rootOrigin?.refs??[])if(!refs.some(([,url])=>url===ref[1]))refs.push(ref)
+  refs.push(...seasonal,...foundations)
   const params:Record<string,Parameter> = {}
   const item=(key:string,value:number|string,unit:string,evidence:Evidence='estimated',source='Treely · reference specimen')=>{
     params[key]={value,unit,evidence,source}
@@ -71,6 +75,7 @@ function profile({id,scientific,name,form,region,family,leaf,description,values,
   item('Habitat scene',origin.habitat,'','estimated','Treely · representative site')
   item('Starting structure',origin.kind,'','estimated','Treely · visual approximation')
   item(origin.route==='sucker'?'Bud depth':'Starting length',origin.mm,'mm',form==='oak'?'literature-derived':'estimated',form==='oak'?origin.refs[1][0]:'Treely · nominal size')
+  if(rootOrigin)item('Root lifecycle bud depth',rootOrigin.mm,'mm','estimated','Treely · root window')
   item('Width to length',origin.width,'ratio')
   if(origin.route!=='sucker')item('Exposed cotyledons',origin.cotyledons,'count',form==='pine'||form==='sequoia'?'literature-derived':'estimated',
     form==='pine'?origin.refs[1][0]:form==='sequoia'?origin.refs[0][0]:'Treely · seedling study')
@@ -110,7 +115,7 @@ function profile({id,scientific,name,form,region,family,leaf,description,values,
     item('Canopy tilt',.079,'H per crown radius','estimated','Treely · open-grown photographic study')
   }
   return { id,aliases,nativeRegion:region,islands,islandEndemic:endemic,houseplant,location,foliage,scientific,name,form,region,family,leaf,description,funFact:funFacts[form],
-    height,width,diameter,base,count,orders,angle,dominance,leafLength,leafWidth,colors,refs,survey,params,origin,display }
+    height,width,diameter,base,count,orders,angle,dominance,leafLength,leafWidth,colors,refs,survey,params,origin,rootOrigin,display }
 }
 export type Species = ReturnType<typeof profile>
 export const catalog=registry.map(profile)

@@ -1,7 +1,8 @@
 /// <reference types="@webgpu/types" preserve="true" />
 import * as T from 'three'
+import {parentOpacity} from './rootWindow.js'
 import {dispersal,type ReplayFrame} from './dispersal.js'
-import {growthFrame} from './framing.js'
+import {growthFrame,rootDescent} from './framing.js'
 import {macroLens} from './macro.js'
 import {preloadShoots} from './bakes.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -49,7 +50,9 @@ export interface DrawOptions {
   /** Keep the camera on the lower trunk. */
   barkFocus?:boolean
   /** Travel from a saved pose to a fixed destination or the current live framing. */
-  focusTravel?:CameraPose & {progress:number,to?:CameraPose}
+  focusTravel?:CameraPose & {progress:number,to?:CameraPose,
+    /** Keep the prior tree in view during the approach to a root bud. */
+    rootParent?:Specimen}
   /** Advance from 0 to 1 for a quarter-turn dissolve, or use 0 for a straight fade. */
   speciesTurn?:{direction:-1|0|1,progress:number}
 }
@@ -78,6 +81,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
   let world:ReturnType<typeof buildWorld>
   let film:ReturnType<typeof dispersal>|undefined
   let passing:ReplayFrame|undefined
+  let descent:{offset:T.Vector3,parent:Specimen,reveal:number}|undefined
   let approach:(CameraPose & {close:boolean})|undefined
   const openingBounds=new T.Box3(),openingFocus=new T.Vector2()
   const sphere=new T.Sphere(),axis=new T.Vector3()
@@ -121,7 +125,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     world=buildWorld()
   }
   function extent(s:Specimen){
-    const o=s.model.species.origin
+    const o=s.origin
     return Math.max(s.height,s.seedling.length*(o.kind==='samara'?3.8:1.4),.001)
   }
   const growingEye=new T.Vector3(),growingTarget=new T.Vector3()
@@ -181,8 +185,8 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
   }
   function draw(s:Specimen,opts:DrawOptions={}) {
     const changed=last?.model!==s.model
-    if(opts.dispersal!==undefined&&!hasFlight(s.model.species.origin)){
-      s=s.model.sample({maturity:0,season:s.season})
+    if(opts.dispersal!==undefined&&!hasFlight(s.origin)){
+      s=s.model.sample({maturity:0,season:s.season,lifecycle:s.origin.route==='sucker'?'root':undefined})
       opts={...opts,dispersal:undefined}
     }
     const shot=opts.dispersal
@@ -250,8 +254,12 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     const h=extent(s)
     scale=h
     passing=undefined
-    const parent=shot===undefined?s:replayParent(s,shot)
-    shape!.update(parent,time,opts.foliage??true,shot===undefined?opts.wind??1:0,opts.order??-1,opts.selected??-1,opts.quality,opts.litter??!opts.transparent,shot===undefined?opts.reproductive:true,opts.renewal)
+    const arrival=opts.focusTravel
+    const old=arrival?.rootParent
+    const root=old&&old.model===s.model&&s.maturity===0&&s.origin.route==='sucker'&&!opts.transparent?old:undefined
+    const parent=root??(shot===undefined?s:replayParent(s,shot))
+    shape!.update(parent,time,opts.foliage??true,shot===undefined?opts.wind??1:0,opts.order??-1,opts.selected??-1,opts.quality,opts.litter??!opts.transparent,shot===undefined?opts.reproductive:true,opts.renewal,root?s:parent)
+    world.budDepth.value=shape!.sprout.section?.visible?s.seedling.length:0
     const room=Math.max(.25,Math.min(1-2*Math.abs(opts.panelLift??0),camera.aspect*(1-2*Math.abs(opts.panelShift??0))))
     if(shot!==undefined){
       if(!film){
@@ -296,7 +304,17 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
       camera.position.copy(outgoing.incoming)
         .applyAxisAngle(up,turn.direction*Math.PI/4*(smooth(turn.progress)-1)).add(orbit.target)
     }
-    if(opts.focusTravel&&shot===undefined)moveCamera(opts.focusTravel)
+    descent=undefined
+    if(root&&arrival){
+      const offset=rootDescent(arrival,camera.position,pivot,s.seedling.length)
+      // The low skirt of a black spruce hides the base on a steep
+      // approach. Begin revealing its roots before passing the branches.
+      const reveal=root.model.species.form==='blackSpruce'?smooth((arrival.progress-.45)/.29):
+        smooth((arrival.progress-.58)/.3)
+      descent={offset,parent:root,reveal}
+      camera.lookAt(pivot)
+      orbit?.target.copy(pivot)
+    }else if(arrival&&shot===undefined)moveCamera(arrival)
     const lift=opts.panelLift??(opts.reproductiveFocus&&camera.aspect<.98&&!opts.panelShift?.194:0)
     if(opts.panelShift||lift)camera.setViewOffset(width,height,(opts.panelShift??0)*width,lift*height,width,height)
     else if(camera.view?.enabled)camera.clearViewOffset()
@@ -320,7 +338,8 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     if(orbit&&shot===undefined) {
       orbit.maxPolarAngle=Math.acos(-Math.max(.01,Math.min(.98,orbit.target.y*.94/Math.max(camera.position.distanceTo(orbit.target),.01))))
       orbit.minDistance=manual&&shape!.organ.group.visible?Math.min(.005*h,.82*shape!.organ.span):.005*h
-      orbit.maxDistance=maxDistance;orbit.update()
+      orbit.maxDistance=maxDistance
+      if(!descent)orbit.update()
     }
     const cap=Math.max(1,Math.round(bladeBudget(compact)*Math.min(1,opts.contactQuality??1)))
     shape!.motion.update(parent,manual&&orbit?orbit.target:pivot,time,
@@ -346,7 +365,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
       })
     }
     world.sky.visible=world.terrain.visible=!opts.transparent
-    if(swapped||changed||last!==s||opts.barkFocus!==options.barkFocus||opts.reproductiveFocus!==options.reproductiveFocus||shot!==options.dispersal||opts.azimuth!==options.azimuth||key!==options.lighting||opts.order!==options.order||opts.foliage!==options.foliage||opts.reproductive!==options.reproductive||
+    if(descent||swapped||changed||last!==s||opts.barkFocus!==options.barkFocus||opts.reproductiveFocus!==options.reproductiveFocus||shot!==options.dispersal||opts.azimuth!==options.azimuth||key!==options.lighting||opts.order!==options.order||opts.foliage!==options.foliage||opts.reproductive!==options.reproductive||
       opts.renewal!==options.renewal||opts.wind!==options.wind||Math.abs(time-currentShadow)>.22) {
       gpu.shadowMap.needsUpdate=true
       currentShadow=time
@@ -363,7 +382,53 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
       lens.render(gpu,previous.scene,previous.camera,previous.offset.length(),previous.blur,previous.focus,previous.opacity)
     }
   }
+  function renderDescent({offset,parent,reveal}:NonNullable<typeof descent>){
+    const {group,sprout}=shape!,tree=last!
+    const distance=camera.position.distanceTo(pivot)
+    const key=options.lighting!,angle=options.azimuth??lights[key].angle
+    // The parent and the X-ray share the same lens, terrain and contact
+    // point. Blend complete views so the canopy shadow lifts with the tree.
+    if(reveal<1){
+      sprout.group.visible=false
+      group.position.copy(offset)
+      world.budDepth.value=0
+      try{
+        world.set(key,angle,parent,extent(parent),options.time??0,undefined,distance,camera.position.y)
+        world.reflect(gpu,camera)
+        gpu.shadowMap.needsUpdate=true
+        // Carry the shallow focus of a flower or bark close-up into
+        // the pullback. The trunk comes into focus as the lens descends.
+        const organ=shape!.organ
+        const tracked=organ.group.visible&&pivot.distanceTo(organ.aim)<organ.span
+        const radius=tracked?organ.span*.62:0
+        const close=tracked?.82*smooth((.65-distance/extent(parent))/.38):
+          .74*(1-smooth((distance/extent(parent)-.11)/.25))
+        const focus=radius?openingFocus.set(distance-radius,distance+radius):undefined
+        lens.render(gpu,scene,camera,distance,Math.max(close,.68*reveal),focus)
+      }finally{
+        group.position.set(0,0,0)
+        sprout.group.visible=true
+        world.budDepth.value=tree.seedling.length
+        world.set(key,angle,tree,extent(tree),options.time??0,undefined,distance,camera.position.y)
+      }
+    }
+    if(reveal>0){
+      group.visible=false
+      scene.add(sprout.group)
+      try{
+        world.reflect(gpu,camera)
+        gpu.shadowMap.needsUpdate=true
+        const reach=tree.seedling.length*5.82
+        lens.render(gpu,scene,camera,distance,setting==='terrarium'||key!=='studio'?1:0,
+          openingFocus.set(distance-reach,distance+reach),reveal)
+      }finally{
+        group.add(sprout.group)
+        group.visible=true
+      }
+    }
+  }
   function renderCurrent(){
+    if(descent)return renderDescent(descent)
     world.reflect(gpu,camera)
     const blur=last&&!manual&&!options.transparent&&(setting==='terrarium'||options.lighting!=='studio')?1-smooth((last.maturity-.125)/.223):0
     const target=manual&&orbit?orbit.target:pivot
@@ -382,8 +447,8 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     if(!passing&&!study&&blur&&last&&last.maturity<.14&&shape){
       // The soil section has no seed coat. Keep the lateral root, bud and
       // shoot in the sharp interval, including on a backwards seek.
-      if(last.model.species.origin.route==='sucker'){
-        const reach=last.seedling.length*(2.22-1.57*smooth((last.maturity-.068)/.067))
+      if(last.origin.route==='sucker'){
+        const reach=last.seedling.length*(.72+5.1*(1-smooth((last.maturity-.012)/.058)))
         focus=openingFocus.set(distance-reach,distance+reach)
       }else{
         shape.sprout.shell.updateWorldMatrix(true,false)
@@ -393,7 +458,9 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
         focus=openingFocus.set(mix(distance,depth-sphere.radius,hold),mix(distance,depth+sphere.radius,hold))
       }
     }
-    if(amount<=.002){gpu.render(scene,camera);return}
+    const section=shape?.sprout.section
+    const fade=section?.visible&&last&&!options.transparent?1-parentOpacity(last.maturity):0
+    if(amount<=.002&&!fade){gpu.render(scene,camera);return}
     // The tracked flower is separate. Swap only the out-of-focus canopy
     // during this pass, keeping the normal mesh for export and comparisons.
     const tracked=shape&&target.distanceToSquared(shape.organ.aim)<shape.organ.span**2
@@ -401,6 +468,21 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     background?.defocus(true)
     try{lens.render(gpu,scene,camera,distance,amount,focus)}
     finally{background?.defocus(false)}
+    // Unlike a material opacity change, a second pass removes the opening
+    // and its shadows together, preserving the real shoot at the same pixel.
+    if(section&&fade>0){
+      const unit=world.budDepth.value
+      section.visible=false
+      world.budDepth.value=0
+      try{
+        gpu.shadowMap.needsUpdate=true
+        lens.render(gpu,scene,camera,distance,amount,focus,fade)
+      }finally{
+        section.visible=true
+        world.budDepth.value=unit
+        gpu.shadowMap.needsUpdate=true
+      }
+    }
     // Blend a clean view from the SAME camera over the complete parent
     // pass. The trunk, alpha-tested leaves, shadows and water reflections
     // then fade as one, without making the seed or fruit translucent.

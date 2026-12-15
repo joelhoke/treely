@@ -2,7 +2,48 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {hasFlight,catalog,contactAt,generateTree,releaseAt,replayTiming} from '../src/engine/index.js'
 import {playbackProgress,playbackSeconds} from '../src/lifecycle.js'
-import {growthFrame} from '../src/render/framing.js'
+import {Vector3} from 'three'
+import {growthFrame,rootDescent} from '../src/render/framing.js'
+
+test('a root replay starts at the live pose and lands exactly on the wide X-ray before the macro view',()=>{
+  for(const p of catalog.filter(p=>p.origin.route==='sucker'||p.rootOrigin)){
+    const m=generateTree({species:p.id})
+    const root=(maturity:number)=>m.sample({maturity,lifecycle:'root'})
+    for(const [aspect,shift,lift] of [[1.78,0,0],[1.78,.17,0],[.46,0,0],[.46,0,.22]]){
+      const frame=(t:number)=>growthFrame(root(t),aspect,32,aspect<1,true,shift,lift,.315)
+      const wide=frame(0),tight=frame(.077),l=root(0).seedling.length
+      assert.ok(wide.distance>5*tight.distance,p.id)
+      assert.ok(wide.elevation>.5&&frame(.102).elevation<.22)
+      assert.ok(Math.abs(tight.x)<l*.01)
+      const aim=new Vector3(wide.x,wide.y,0)
+      const eye=new Vector3(Math.sin(wide.sweep),wide.elevation,Math.cos(wide.sweep)).multiplyScalar(wide.distance).add(aim)
+      for(const [start,pan] of [
+        [new Vector3(6,4,-8),new Vector3(.57,1.5,-.11)],
+        [new Vector3(.035,.93,.3),new Vector3(0,.91,0)],
+        [new Vector3(-.66,3.1,.64),new Vector3(-.67,3.09,.51)]
+      ]){
+        const at=(progress:number)=>{
+          const pos=eye.clone(),target=aim.clone()
+          const offset=rootDescent({eye:start,target:pan,progress},pos,target,l)
+          assert.ok(pos.y>0&&Number.isFinite(pos.distanceTo(target)))
+          return {pos,target,offset}
+        }
+        const zero=at(0),one=at(1)
+        assert.ok(zero.pos.distanceTo(start)+zero.target.distanceTo(pan)+zero.offset.length()<1e-9)
+        assert.ok(one.pos.distanceTo(eye)+one.target.distanceTo(aim)<1e-9)
+        const half=at(.5)
+        let previous=zero
+        for(let i=1;i<=200;i++){
+          const current=at(i/200)
+          const stride=current.pos.distanceTo(previous.pos)/current.pos.distanceTo(current.target)
+          assert.ok(stride<.11,'step '+i+' · '+stride)
+          previous=current
+        }
+        assert.deepEqual(at(.5),half)
+      }
+    }
+  }
+})
 
 test('seedling framing is continuous through the first wood and reversible across the atlas',()=>{
   for(const p of catalog){

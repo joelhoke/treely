@@ -1,10 +1,11 @@
 import * as T from 'three'
 import {randomSource,smooth,type Model,type Specimen} from '../engine/index.js'
+import {cutGround} from './rootWindow.js'
 import type {ReplayScene} from './dispersal.js'
 
 // All coordinates here are fractions of the bed width. The tree, its
 // seed and the dispersal trajectory keep their original metre coordinates.
-export function plantingBed(model:Model,compact:boolean,grain:T.DataTexture,depth:number){
+export function plantingBed(model:Model,compact:boolean,grain:T.DataTexture,depth:number,budDepth:T.IUniform<number>){
   const group=new T.Group()
   const p=model.species,biome=p.origin.biome,rng=randomSource(model.seed+711*p.count)
   const dry=['dry','island','eucalypt'].includes(biome)
@@ -19,7 +20,10 @@ export function plantingBed(model:Model,compact:boolean,grain:T.DataTexture,dept
   function clearance(x:number,z:number){
     const r=Math.hypot(x,z)
     const facing=(.435*x+.9*z)/Math.max(.001,r)
-    return smooth((facing-.69)/.21)
+    // Root playback starts on the other side of the bud before orbiting
+    // into the usual close-up. Keep the whole arc clear of tall fronds.
+    const opening=p.rootOrigin||p.origin.route==='sucker'?(-.39*x+.92*z)/Math.max(.001,r):facing
+    return smooth((Math.max(facing,opening)-.69)/.21)
   }
   function height(x:number,z:number){
     // Leave a continuous, level landing patch around the seed.
@@ -100,6 +104,7 @@ export function plantingBed(model:Model,compact:boolean,grain:T.DataTexture,dept
           diffuseColor.rgb*=.21+.79*smoothstep(.0,.079,bedPoint.y);
           `))
     }
+    if(p.rootOrigin||p.origin.route==='sucker')cutGround(mat,budDepth)
     return mat
   }
   const earth=surface('soil',beach?'#bca17a':dry?'#937258':tidal?'#3b3530':'#403223')

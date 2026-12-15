@@ -17,9 +17,13 @@ function task(id:string,run:()=>Promise<void>){
     finally{buttons.forEach(b=>b.disabled=b.id==='record'&&!key)}
   }
 }
-async function capture(record:boolean){
+function speciesFilter(){
   const only=new URLSearchParams(location.search).getAll('only')
   if(only.length)check(only.every(id=>catalog.some(p=>p.id===id)),'Unknown species filter')
+  return only
+}
+async function capture(record:boolean){
+  const only=speciesFilter()
   for(const pass of ['adult','juvenile','growing','seed','bloom','autumn','winter'])for(const p of catalog){
     if(only.length&&!only.includes(p.id))continue
     if((pass==='autumn'||pass==='winter')&&phenology(p.form)==='evergreen')continue
@@ -68,12 +72,17 @@ task('compare',()=>capture(false))
 task('exports',async()=>{
   const loader=new GLTFLoader()
   const full=[...catalog.slice(0,5),catalog[19],catalog[20],catalog[23],catalog[29],...catalog.filter(p=>['fiddle','coco','rambutan','japanese','traveler','aspen','zelkova','lomatia','strangler','whitebark','blackMangrove','barringtonia','dove','silkFloss','bottle','euphrates','breadfruit'].includes(p.form))]
-  const specimens=[...full,...catalog.slice(80).filter(p=>!full.includes(p))]
+  const only=speciesFilter()
+  const lifecycle=new URLSearchParams(location.search).get('lifecycle')==='root'?'root':undefined
+  const pool=lifecycle?catalog.filter(p=>p.rootOrigin||p.origin.route==='sucker'):
+    [...full,...catalog.slice(80).filter(p=>!full.includes(p))]
+  const specimens=pool.filter(p=>!only.length||only.includes(p.id))
+  check(specimens.length>0,'No export specimens')
   let inspected=0
-  for(const p of specimens)for(const [t,season] of full.includes(p)?[[0,.39],[.115,.39],[.27,.39],[1,.39],...(['maple','ginkgo'].includes(p.form)?[[1,.656],[1,.947]]:p.display?[[1,.155],[1,.656]]:[])]:[[1,.656]]){
+  for(const p of specimens)for(const [t,season] of lifecycle?[[0,.39],[.115,.39],[.27,.39]]:full.includes(p)?[[0,.39],[.115,.39],[.27,.39],[1,.39],...(['maple','ginkgo'].includes(p.form)?[[1,.656],[1,.947]]:p.display?[[1,.155],[1,.656]]:[])]:[[1,.656]]){
     inspected++
     $('state').innerText=p.name+' '+t;await tick()
-    const m=generateTree({species:p.id}),s=m.sample({maturity:t,season})
+    const m=generateTree({species:p.id}),s=m.sample({maturity:t,season,lifecycle})
     r.draw(s,{wind:p.form==='pear'?1:0,time:1.24})
     const csv=toCSV(s),j=JSON.parse(toJSON(s))
     check(csv.trim().split('\n').length===j.branches.length+1,'Row count')
@@ -115,7 +124,15 @@ task('exports',async()=>{
     if(atlas&&t===1&&season===.39)check(tiles.size===4,'Missing leaf variants')
     if(s.reproduction?.bloom)check(!!asset.scene.getObjectByName('Flowers'),'Missing flowers')
     if(p.form==='lomatia')check(!asset.scene.getObjectByName('Fruit')&&!asset.scene.getObjectByName('Falling_fruit'),'Unexpected lomatia fruit')
-    if(t===0&&p.origin.route==='sucker')check(!!asset.scene.getObjectByName('Established_lateral_root'),'Missing parent root')
+    if(s.origin.route==='sucker'){
+      if(p.rootOrigin)check(j.lifecycle==='root'&&asset.scene.children[0].userData.lifecycle==='root','Lost lifecycle')
+      check(generateTree(j).sample(j).seedling.stage===s.seedling.stage,'Lost root stage')
+      for(const name of ['Parent_trunk','Established_lateral_root','Feeder_roots']){
+        check(!!asset.scene.getObjectByName(name)===(t===0),'Parent anatomy at '+t+' '+name)
+      }
+      check(!asset.scene.getObjectByName('X-ray_overlay'),'X-ray lighting in GLB')
+      if(t<=.115)check(!!asset.scene.getObjectByName('Connected_shoot'),'Missing shoot')
+    }
     if(s.reproduction?.fruit){
       check(!!asset.scene.getObjectByName(p.display?.bloom==='cone'?'Cones':'Fruit'),'Missing fruit '+p.name)
       check(!!asset.scene.getObjectByName('Fruiting_spurs'),'Missing woody supports')

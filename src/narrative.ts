@@ -1,4 +1,4 @@
-import {enclosedFlowers,type Form,type Species} from './engine/index.js'
+import {enclosedFlowers,isConifer,type Form,type Species} from './engine/index.js'
 
 // These describe the forms in the atlas, in the order they appear on screen.
 // Keep the shorter cues for the brief stages near germination and fruit set.
@@ -407,10 +407,12 @@ export function growthNote(p:Species,stage:string):string{
   const {origin:o,form}=p
   const flower=flowers[form]
   switch(stage){
-    case 'Root bud':return 'Soil cutaway · A bud swells on an established lateral root.'
-    case 'Root sucker':return 'The shoot grows upward, still connected to the parent root.'
+    case 'Root bud':return 'A bud swells on a lateral root of the parent tree.'
+    case 'Root sucker':return 'The new shoot grows toward the surface, fed by its parent.'
     case 'Emerging':return 'The bud breaks through the soil surface.'
-    case 'Young shoot':return form==='lomatia'?'Deep cuts divide the new leaves.':'The first toothed leaves spread apart.'
+    case 'Young shoot':return form==='lomatia'?'Deep cuts divide the new leaves.':
+      form==='zelkova'?'The first toothed leaves spread apart.':
+      isConifer(p.family)?'The first needles spread around the new shoot.':'The first leaves unfold as the shoot grows taller.'
     case 'Flower fall':return 'The crimson flowers fade without producing fruit.'
     case 'Bird cache':return 'A Clark’s nutcracker buried these seeds. One was left behind.'
     case 'Host fork':return 'A bird left this seed in a pocket of humus on another tree.'

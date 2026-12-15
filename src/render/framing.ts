@@ -1,24 +1,28 @@
+import {Spherical,Vector3} from 'three'
+import {collar} from './rootWindow.js'
 import {mix,smooth,type Model,type Specimen} from '../engine/index.js'
 import {bladeLimit,juvenileScale} from './attachment.js'
 
-type Outline=Pick<Specimen,'model'|'maturity'|'height'|'spread'|'seedling'|'phase'|'bounds'>
-const guides=new WeakMap<Model,Outline[]>()
+type Outline=Pick<Specimen,'model'|'maturity'|'height'|'spread'|'seedling'|'phase'|'bounds'|'origin'>
+const guides=new WeakMap<Model,Outline[]>(),rootGuides=new WeakMap<Model,Outline[]>()
 const step=.024
 
 // Only retain the outline. The complete center buffers can be several MB
 // per tree, and neither wind nor the seasonal clock moves these bounds.
-function guide(model:Model,i:number){
-  let samples=guides.get(model)
-  if(!samples)guides.set(model,samples=[])
+function guide({model,origin}:Specimen,i:number){
+  const root=origin===model.species.rootOrigin
+  const cache=root?rootGuides:guides
+  let samples=cache.get(model)
+  if(!samples)cache.set(model,samples=[])
   if(!samples[i]){
-    const {maturity,height,spread,seedling,phase,bounds}=model.sample({maturity:i*step})
-    samples[i]={model,maturity,height,spread,seedling,phase,bounds}
+    const {maturity,height,spread,seedling,phase,bounds}=model.sample({maturity:i*step,lifecycle:root?'root':undefined})
+    samples[i]={model,maturity,height,spread,seedling,phase,bounds,origin}
   }
   return samples[i]
 }
 function fit(s:Outline,aspect:number,compact:boolean,shift:number,lift:number,angle:number){
   const h=s.height,w=s.spread
-  const {form,origin}=s.model.species
+  const {form}=s.model.species,origin=s.origin
   const m=s.maturity,l=s.seedling.length
   const early=1-smooth((m-.145)/.14)
   const span=l*(origin.kind==='twin'?5.5:origin.kind==='samara'?4.3:origin.kind==='wing'?2.92:origin.kind==='cotton'?2.37:origin.kind==='double'?2.25:1.5)
@@ -53,16 +57,37 @@ function fit(s:Outline,aspect:number,compact:boolean,shift:number,lift:number,an
   if(origin.route==='propagule')y=mix(s.seedling.water+.009+.049*s.seedling.rise,y,smooth((m-.12)/.116))
   if(origin.kind==='float')y+=s.seedling.water*(1-smooth(m/.15))
   if(origin.deposited==='fork')y+=l*2.35*(1-smooth((m-.089)/.045))
-  if(origin.route==='sucker'){
-    const reveal=1-smooth((m-.068)/.067)
-    return {visible:Math.max(visible,l*5.1*reveal/shorter),y:mix(y,l*1.04,reveal)}
-  }
   return {visible,y}
+}
+
+// Follow the live orbit down the trunk before moving in on the bud. Work
+// relative to the collar, so its position matches in both views. Shift the
+// reference point from the old stem to the new one while still wide.
+export function rootDescent(from:{eye:Vector3,target:Vector3,progress:number},eye:Vector3,target:Vector3,unit:number){
+  const p=from.progress,t=smooth(p)
+  const start=new Spherical().setFromVector3(from.eye.clone().sub(from.target))
+  const end=new Spherical().setFromVector3(eye.clone().sub(target))
+  const offset=new Vector3(collar.x*unit,0,collar.z*unit)
+  const aim=target.clone().sub(offset)
+  // Leave room to pull back from a bark, flower or branch close-up.
+  const clearance=Math.max(0,from.target.distanceTo(aim)-.48*start.radius)
+  const distance=start.radius*Math.pow(end.radius/start.radius,t)+clearance*.72*Math.sin(Math.PI*t)
+  const yaw=end.theta-start.theta
+  const turn=start.theta+Math.atan2(Math.sin(yaw),Math.cos(yaw))*smooth(p/.84)
+  // A close orbit can put tall groundcover between the lens and the
+  // trunk. Hold a higher arc until the camera faces the open side.
+  const pitch=.15+.31*(1-smooth((start.radius/end.radius-1.5)/2.8))
+  const level=mix(start.phi,Math.PI/2-pitch,smooth(p/.44))
+  const tilt=mix(level,end.phi,smooth((p-.44)/.54))
+  offset.multiplyScalar(smooth(p/.67))
+  target.lerpVectors(from.target,aim,smooth(p/.72)).add(offset)
+  eye.setFromSphericalCoords(distance,tilt,turn).add(target)
+  return offset
 }
 
 /** Evaluate the same automatic pose during playback, seeking and landing. */
 export function growthFrame(s:Specimen,aspect:number,fov:number,compact:boolean,terrarium:boolean,shift=0,lift=0,angle=0){
-  const m=s.maturity,l=s.seedling.length,{origin}=s.model.species
+  const m=s.maturity,l=s.seedling.length,origin=s.origin
   let {visible,y}=fit(s,aspect,compact,shift,lift,angle)
   if(m>0&&m<.28){
     // Cubic B-spline over the growing outline. Anticipate a new leader
@@ -72,7 +97,7 @@ export function growthFrame(s:Specimen,aspect:number,fov:number,compact:boolean,
     const weights=[(1-t)**3,4-6*t*t+3*t**3,1+3*t+3*t*t-3*t**3,t**3]
     let log=0,ground=0
     for(let i=0;i<4;i++){
-      const frame=fit(guide(s.model,Math.max(0,k-1+i)),aspect,compact,shift,lift,angle)
+      const frame=fit(guide(s,Math.max(0,k-1+i)),aspect,compact,shift,lift,angle)
       log+=weights[i]*Math.log(frame.visible)/6
       ground+=weights[i]*frame.y/frame.visible/6
     }
@@ -87,5 +112,21 @@ export function growthFrame(s:Specimen,aspect:number,fov:number,compact:boolean,
   const elevation=mix(tidal?.32:.112,terrarium?.084:-.092,smooth(m/.52))+.038*Math.sin(2*Math.PI*m)
   const startX=origin.kind==='twin'?-2.04:origin.kind==='float'?0:origin.route==='sucker'||origin.route==='propagule'?0:origin.kind==='samara'?-1.71:-.46
   const x=l*startX*(1-smooth(m/.12))
+  if(origin.route==='sucker'&&m<.135){
+    // From a three-quarter view of the parent, move in on the bud and
+    // descend to the shoot. Leave extra room for the open Inspect panel.
+    const zoom=smooth((m-.012)/.065),follow=smooth((m-.018)/.046)
+    const level=smooth((m-.041)/.062),handoff=smooth((m-.094)/.041)
+    const width=Math.max(.25,aspect*(1-2*Math.abs(shift))),height=Math.max(.25,1-2*Math.abs(lift))
+    const wide=l*Math.max(15.6/height,22.4/width)
+    const tip=s.seedling.extension
+    const close=Math.max((l*1.44+tip*1.33)/height,(l*1.12+tip*1.24)/width)
+    const zoomSpan=wide*Math.pow(close/wide,zoom)
+    const span=zoomSpan*Math.pow(visible/zoomSpan,handoff)
+    const target=mix(-1.16*l,tip*.61-.23*l*(1-level),follow)
+    return {x:mix(l*1.06*(1-follow),x,handoff),y:mix(target,y,handoff),
+      distance:span/(2*Math.tan(fov*Math.PI/360)),
+      sweep:mix(-.4,sweep,smooth((m-.054)/.081)),elevation:mix(.74,elevation,level)}
+  }
   return {x,y,distance,sweep,elevation}
 }

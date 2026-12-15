@@ -12,8 +12,8 @@ Each entry links the range example and the short observation shown in Inspect. M
 
 - **Young and adult form** — Larger pointed leaves line the young leader. A pale straight trunk carries a narrow, rounded crown. Flattened leaf stalks let the blades tremble in a breeze.
 - **Shoot detail** — Round leaves replace the larger, pointed juvenile blades.
-- **Reproduction** — Drooping catkins carry many small capsules. Cottony hairs surround each seed. Cottony seeds drift onto damp ground. Later, root suckers can turn one seedling into a grove of connected trunks.
-- **Inspect** — A single aspen can send up many trunks from its spreading roots. [Source](https://www.arboretum.purdue.edu/explorer/plants/21350/)
+- **Reproduction** — Drooping catkins carry many small capsules. Cottony hairs surround each seed. Cottony seeds drift onto damp ground. An established aspen can also spread by sending up root suckers.
+- **Inspect** — Even after a quaking aspen drops its last leaf, a green layer beneath its white bark can still use sunlight to make sugar. [Source](https://www.nps.gov/brca/learn/nature/quakingaspen.htm)
 
 ### 82 · Sicilian zelkova
 
@@ -39,8 +39,8 @@ Each entry links the range example and the short observation shown in Inspect. M
 
 - **Young and adult form** — Paired spines flank the first long leaves. Crooked limbs divide into a loose open crown. White pea flowers hang below the leaves.
 - **Shoot detail** — Pinnate leaves with rounded leaflets.
-- **Reproduction** — White pea flowers hang in racemes above flattened pods. A hard seed drops from a flat pod. Long roots send up suckers that can form thickets.
-- **Inspect** — Black locust spreads through underground roots that put up new shoots. [Source](https://plants.ces.ncsu.edu/plants/robinia-pseudoacacia/)
+- **Reproduction** — White pea flowers hang in racemes above flattened pods. A hard seed drops from a flat pod. Long roots can also send up suckers that form thickets.
+- **Inspect** — Black locust wood glows bright yellow-green under ultraviolet light. That glow helps tell it apart from red mulberry. [Source](https://www.frontiersin.org/journals/plant-science/articles/10.3389/fpls.2020.01015/full#F3)
 
 ### 85 · Australian blackwood
 
@@ -48,8 +48,8 @@ Each entry links the range example and the short observation shown in Inspect. M
 
 - **Young and adult form** — Feathery juvenile leaves give way to phyllodes. A straight trunk bears a dense rounded crown. Pale flower balls precede twisting pods.
 - **Shoot detail** — Flattened leaf stalks with long veins.
-- **Reproduction** — Cream flower heads give way to twisting pods. A conspicuous red stalk, the funicle, loops around each dark seed. Damaged roots can produce suckers.
-- **Inspect** — The flat green blades of adult blackwood are modified leaf stalks called phyllodes. [Florabank](https://www.florabank.org.au/static/26ce0448328f43dc4a86a976c6449a47/bd20813aced091abf97524048b5740f9.pdf#page=1)
+- **Reproduction** — Cream flower heads give way to twisting pods. A conspicuous red stalk, the funicle, loops around each dark seed. Damaged roots can also produce suckers.
+- **Inspect** — On a young Australian blackwood, a feathery leaf can sit at the tip of a stalk so flat and green it looks like a second leaf. [Source](https://www.hamilton-field-naturalists-club-victoria.org.au/images/pdf/Publications/NatureNotes/phyllodes-wattles-dec2005-kgjs.pdf#page=1)
 
 ### 86 · Black spruce
 
@@ -58,7 +58,7 @@ Each entry links the range example and the short observation shown in Inspect. M
 - **Young and adult form** — Needles radiate singly from the young shoot. Short drooping branches form a slender spire. Small persistent cones collect near the top.
 - **Shoot detail** — Short blue-green needles.
 - **Reproduction** — Small persistent cones with overlapping woody scales and winged seeds. Winged seeds settle on moss. Low branches can also take root by layering.
-- **Inspect** — Low branches of black spruce can root where they touch the ground, forming new trees by layering. [Source](https://courses.washington.edu/esrm412/protocols/2015/PIMA.pdf)
+- **Inspect** — A wildfire can kill a black spruce and spare the seeds inside its cones. In one Alaskan forest, seeds kept falling for eight years. [Source](https://research.fs.usda.gov/feis/species-reviews/picmar)
 
 ### 87 · Bigleaf maple
 
@@ -75,8 +75,8 @@ Each entry links the range example and the short observation shown in Inspect. M
 
 - **Young and adult form** — Long pointed buds unfold pleated blades. Wide smooth gray limbs form a rounded canopy. Prickly husks hold angular nuts.
 - **Shoot detail** — Straight-veined toothed leaves.
-- **Reproduction** — Male flowers hang in heads. Prickly husks enclose angular nuts. A triangular nut falls from a prickly husk. Root suckers often surround an older stem.
-- **Inspect** — A prickly covering surrounds the nuts of American beech. [Source](https://plantdatabase.uconn.edu/detail.php?pid=175)
+- **Reproduction** — Male flowers hang in heads. Prickly husks enclose angular nuts. A triangular nut falls from a prickly husk. Older trees can also send up root suckers.
+- **Inspect** — An American beech can rustle all winter. Its bronze leaves often hang on the branches long after they die. [Source](https://plantdatabase.uconn.edu/detail.php?pid=175)
 
 ## 89–96 · Extraordinary beginnings
 
@@ -228,7 +228,7 @@ Each entry links the range example and the short observation shown in Inspect. M
 - **Young and adult form** — Slender sprays gather around a fine leader. A deeply furrowed bole rises above the forest. Short sprays cluster on irregular horizontal boughs.
 - **Shoot detail** — Small scales in threes.
 - **Reproduction** — Small cones open several scales around thin-winged seeds. A small cone opens to release narrowly winged seeds.
-- **Inspect** — Alerce bears its scale leaves in whorls of three. [Source](https://www.conifers.org/cu/Fitzroya.php)
+- **Inspect** — Scientists used alerce tree rings to reconstruct more than 3,600 years of summer temperatures in southern South America. [Source](https://www.conifers.org/cu/Fitzroya.php)
 
 ## 105–112 · Familiar giants
 
@@ -250,7 +250,7 @@ Each entry links the range example and the short observation shown in Inspect. M
 - **Young and adult form** — A narrow upright leader carries alternate stars. An initially pyramidal crown rounds with age. Spiky fruit balls persist after the autumn display.
 - **Shoot detail** — Five-pointed star leaves.
 - **Reproduction** — The spiked fruiting head combines many woody capsules. Individual capsules open in a hanging ball and release small winged seeds.
-- **Inspect** — A sweetgum ball is a cluster of many small capsules. [Source](https://plants.ces.ncsu.edu/plants/liquidambar-styraciflua/)
+- **Inspect** — People have used the resin beneath sweetgum bark to make both chewing gum and perfume. [Source](https://plants.ces.ncsu.edu/plants/liquidambar-styraciflua/)
 
 ### 107 · American elm
 
@@ -259,7 +259,7 @@ Each entry links the range example and the short observation shown in Inspect. M
 - **Young and adult form** — Toothed blades alternate along zigzag twigs. A tall vase of arching limbs opens above the trunk. Small flowers precede the leaves.
 - **Shoot detail** — Double-toothed leaves with unequal bases.
 - **Reproduction** — Clusters of small flowers develop into flat round samaras. A fringe of hairs lines the papery disc surrounding one seed.
-- **Inspect** — A thin papery wing surrounds each American elm seed. [Source](https://plants.ces.ncsu.edu/plants/ulmus-americana/)
+- **Inspect** — Seen edge-on, a flake of American elm bark has stripes. Brown and cream layers alternate beneath the gray surface. [Source](https://texastreeid.tfs.tamu.edu/content/treedetails/?id=126)
 
 ### 108 · Southern live oak
 
@@ -268,7 +268,7 @@ Each entry links the range example and the short observation shown in Inspect. M
 - **Young and adult form** — Some young leaves carry conspicuous teeth. Huge low boughs reach outward and dip toward the ground. Dense evergreen leaves shelter dark acorns.
 - **Shoot detail** — Leathery blades with rolled edges.
 - **Reproduction** — A shallow scaly cup holds the basal end of the acorn. The acorn leaves its cup. Two thick seed leaves stay below the shoot.
-- **Inspect** — Mature live oaks can spread their branches much farther than their height. [Source](https://plants.ces.ncsu.edu/plants/quercus-virginiana/)
+- **Inspect** — Shipbuilders sought out southern live oaks whose limbs already bent to match the curves of a ship’s hull. [Source](https://www.nps.gov/places/000/live-oak.htm)
 
 ### 109 · Small-leaved lime
 
@@ -277,7 +277,7 @@ Each entry links the range example and the short observation shown in Inspect. M
 - **Young and adult form** — Slender twigs spread into two rows of leaves. Rising branches build a dense heart-shaped crown. Pale straps hang above fragrant flower clusters.
 - **Shoot detail** — Heart-shaped leaves with pointed tips.
 - **Reproduction** — Pale fragrant flowers and then nutlets share a stalk joined to a long bract. A long pale bract carries a cluster of nutlets away like a sail.
-- **Inspect** — A long strap-shaped bract hangs beside each cluster of small-leaved lime flowers. [Source](https://plants.ces.ncsu.edu/plants/tilia-cordata/)
+- **Inspect** — Bees find two sweet drinks on a small-leaved lime. They sip nectar from the flowers and honeydew left by aphids on the leaves. [Source](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/small-leaved-lime)
 
 ### 110 · Sweet chestnut
 
@@ -362,7 +362,7 @@ Each entry links the range example and the short observation shown in Inspect. M
 - **Young and adult form** — Paired leaflets unfold along each side branch of a leaf. Low boughs fan into a broad parasol. Long pink stamens make silky tufts above the foliage.
 - **Shoot detail** — Feathery twice-divided leaves.
 - **Reproduction** — Long pink filaments make a brush above each flower head. The pods dry flat. A pale flat pod dries around a line of oval seeds.
-- **Inspect** — The fluffy pink part of a silk tree flower consists of long stamens. [National Botanic Garden of Wales](https://gardenofwales.gardenexplorer.org/taxon-58474.aspx)
+- **Inspect** — A Persian silk tree folds its feathery leaves shut at night. A rain shower can make them close in broad daylight. [Source](https://plants.ces.ncsu.edu/plants/albizia-julibrissin/)
 
 ### 119 · Chinese parasol tree
 
@@ -393,7 +393,7 @@ Each entry links the range example and the short observation shown in Inspect. M
 - **Young and adult form** — Paired spines flank the young compound leaves. An open broad crown shades the ground during the dry season. Leaves fall as the West African rains arrive.
 - **Shoot detail** — Feathery twice-divided leaves.
 - **Reproduction** — Cream spikes give way to thick orange pods that curl as they dry. A hard seed escapes a curled orange pod. This Sahelian specimen greens up as the rains end.
-- **Inspect** — In West Africa winter thorn often loses its leaves at the start of the rains and grows new ones in the dry season. [Source](https://apps.worldagroforestry.org/Units/Library/Books/Book%2085/faidherbia%20albida/html/the_botany.htm?n=11)
+- **Inspect** — Winter thorn shades livestock through the dry season. When the rains arrive, its falling leaves fertilize the crops beneath it. [Source](https://www.cifor-icraf.org/publications/downloads/Publications/PDFS/B11227.pdf#page=45)
 
 ### 122 · Grandidier’s baobab
 
@@ -411,7 +411,7 @@ Each entry links the range example and the short observation shown in Inspect. M
 - **Young and adult form** — The first paired leaflets share a short stalk. Low irregular limbs spread into a rounded crown. Thin flat pods hang among folding leaves.
 - **Shoot detail** — Two angled leaflets like butterfly wings.
 - **Reproduction** — Small flowers precede a flat pod wrapped around one seed. A single wrinkled seed fills a flattened pod.
-- **Inspect** — Each butterfly-shaped mopane leaf consists of just two leaflets. [Source](https://pza.sanbi.org/colophospermum-mopane)
+- **Inspect** — A mopane woodland can offer surprisingly little shade at midday. The paired leaflets fold together to catch less sunlight and conserve water. [Source](https://pza.sanbi.org/colophospermum-mopane)
 
 ### 124 · Fever tree
 
@@ -447,7 +447,7 @@ Each entry links the range example and the short observation shown in Inspect. M
 - **Young and adult form** — Opposite pinnae bear numerous small leaflets. Heavy boughs form a wide open roof. Long cords suspend red flower heads below the foliage.
 - **Shoot detail** — Large twice-pinnate leaves.
 - **Reproduction** — Hanging rounded flower heads give way to groups of long pods with yellow pulp. Clusters of pods contain dark seeds embedded in yellow pulp.
-- **Inspect** — African locust bean pods contain a yellow pulp around their dark seeds. [Source](https://apps.worldagroforestry.org/treedb/AFTPDFS/Parkia_biglobosa.PDF)
+- **Inspect** — At dusk, African locust bean flowers fill with nectar. Bats carry pollen between trees as they feed. [Source](https://apps.worldagroforestry.org/treedb/AFTPDFS/Parkia_biglobosa.PDF)
 
 ### 128 · Shea
 
@@ -456,7 +456,7 @@ Each entry links the range example and the short observation shown in Inspect. M
 - **Young and adult form** — Young leaves emerge in a bronze terminal flush. Deeply fissured bark covers a stout bole. Clusters of leaves gather at the tips of thick twigs.
 - **Shoot detail** — Long obovate blades.
 - **Reproduction** — Small flowers develop into fleshy fruits around a large brown seed. Green pulp surrounds a glossy brown seed with a broad pale scar.
-- **Inspect** — The fat extracted from shea kernels is known as shea butter. [Source](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A790034-1/general-information)
+- **Inspect** — Some chocolate makers replace part of the cocoa butter with shea butter, the same fat used in skin creams. [Source](https://www.fao.org/forestry/nwfp/statistics/shea-tree/en)
 
 ## 129–136 · American rainforests and highlands
 
@@ -621,7 +621,7 @@ Each entry links the range example and the short observation shown in Inspect. M
 - **Young and adult form** — Long narrow blades line the young stem. A crooked bole divides into several stout limbs. Broad toothed blades replace the narrow early foliage on older shoots.
 - **Shoot detail** — Broad toothed leaves.
 - **Reproduction** — Female catkins lengthen as the capsules develop cottony seeds. Tiny seeds drift on cottony hairs and germinate on moist river sediment. Established trees can also spread by root suckers.
-- **Inspect** — A single Euphrates poplar can carry narrow leaves and broad, toothed ones at the same time. [Source](https://pmc.ncbi.nlm.nih.gov/articles/PMC7971333/)
+- **Inspect** — A single Euphrates poplar can grow narrow leaves on its lower branches and broad, toothed ones in the strong sunlight at the top. [Source](https://pmc.ncbi.nlm.nih.gov/articles/PMC7971333/)
 
 ### 146 · Blue palo verde
 
@@ -648,7 +648,7 @@ Each entry links the range example and the short observation shown in Inspect. M
 - **Young and adult form** — Fine divided leaves bend down from slender shoots. A broad twisting trunk breaks into arching limbs. Panicles of pink fruit hang among the trailing leaves.
 - **Shoot detail** — Long leaves with narrow pointed leaflets.
 - **Reproduction** — Panicles of tiny pale flowers precede pink drupes. A bird can swallow the small pink drupe and pass its hard inner stone.
-- **Inspect** — The pink fruits of the Peruvian pepper tree have a shiny, brittle outer skin. [Source](https://www.treesandshrubsonline.org/articles/schinus/schinus-molle/)
+- **Inspect** — Some pink peppercorns come from the Peruvian pepper tree, a member of the cashew family. [Source](https://www.herbsociety.org/file_download/inline/dfe554bc-e315-4910-9d36-d65baaecad05#page=1)
 
 ### 149 · Khejri
 

@@ -124,7 +124,7 @@ export function reproductiveAttachment(s:Specimen){
 export function replayTiming(s:Specimen,dispersalPacing:DispersalPacing='physical'){
   if(s.maturity!==1)throw RangeError('Dispersal requires a mature parent')
   const p=s.model.species,o=p.origin,L=o.mm*.001
-  if(!hasFlight(o))throw RangeError('Establishment starts in place')
+  if(!hasFlight(s.origin))throw RangeError('Establishment starts in place')
   const {site,size,carrier,wing,clearance,releaseHeight}=reproductiveAttachment(s)
   const {angle,base}=restingShell(p)
   const seedling=development(p,0).seedling

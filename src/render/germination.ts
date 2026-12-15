@@ -1,4 +1,4 @@
-import {rootSucker} from './sucker.js'
+import {rootSucker,type ParentBark} from './sucker.js'
 import {restingShell} from '../engine/dispersal.js'
 import {blueAril} from './traveler.js'
 import * as T from 'three'
@@ -37,8 +37,8 @@ function blade(slender:boolean) {
 }
 // Dimensions in this group are fractions of dispersal-unit length. The
 // magnification for a 2 mm birch seed is set by the camera, never the mesh.
-export function germination(p:Species,seed:number){
-  if(p.origin.route==='sucker')return rootSucker(p,seed)
+export function germination(p:Species,seed:number,bark?:ParentBark){
+  if(p.origin.route==='sucker')return rootSucker(p,seed,bark)
   const group=new T.Group(),shell=new T.Group()
   const o=p.origin,acorn=o.kind==='acorn',palm=o.route==='palm',prop=o.route==='propagule'
   const rest=restingShell(p)
@@ -334,5 +334,5 @@ export function germination(p:Species,seed:number){
     group.traverse(v=>{if(v instanceof T.Mesh)materials.add(v.material)})
     materials.forEach(m=>m.dispose());map.dispose()
   }
-  return {group,shell,update,dispose}
+  return {group,shell,section:undefined,update,dispose}
 }

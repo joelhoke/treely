@@ -51,12 +51,14 @@
   <p id="stageNote" hidden></p>
   <div class="measurements" id="stats"></div>
   <div class="controls">
-    <button id="lifecycle" class="primary" title="Play lifecycle (Space)"><i data-icon="play"></i>Play lifecycle</button>
+    <button id="lifecycle" class="primary" title="Play lifecycle (Space)"><i data-icon="play"></i><span>Play lifecycle</span></button>
+    <button id="rootLifecycle" class="glass" hidden><i data-icon="play"></i>Root lifecycle</button>
     <div id="timeline" hidden>
       <button id="play" class="circle" aria-label="Play growth"></button>
       <div id="stageInfo"><span id="stage"></span><span id="percentage" class="mono"></span></div>
       <div id="track"><div class="ruler"></div><input id="growth" type="range" min="0" max="1000" value="1000" aria-label="Growth stage" aria-describedby="stageNote"></div>
       <button id="speed" title="Playback speed" aria-label="Playback speed">1×</button>
+      <button id="chooseLifecycle" class="circle" title="Choose another lifecycle" aria-label="Choose another lifecycle" hidden><i data-icon="close"></i></button>
       <div class="separator"></div>
     </div>
     <button id="inspect" class="action" aria-label="Inspect" aria-expanded="false"><i data-icon="inspect"></i><span>Inspect</span></button>

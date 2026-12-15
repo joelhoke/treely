@@ -44,6 +44,10 @@ Run `npm run snapshots` and open the displayed loopback URL. Choose **Record** a
 
 Stop the recording server and use **Compare frames** on the regular [verification page](http://127.0.0.1:5173/tests/visual.html). The gallery covers all 160 species at 25%, 65% and 100%, 127 opening views, two extra seasonal states for 134 species and 121 bloom views. The test checks bounding coverage and mean absolute pixel-channel difference at 96 × 86. The tolerance is 4 on a scale of 0 to 255. Baseline checks detect code regressions. A passing result says nothing about botanical accuracy.
 
+### Root lifecycles
+
+With the dev server running, choose **Test exports** on the [root lifecycle checks](http://127.0.0.1:5173/tests/visual.html?lifecycle=root). The check reloads GLB and JSON for the bud, young shoot and sapling of each of the 28 trees with this route. Append `&only=robinia-pseudoacacia` to limit the run to one species. Use `node scripts/establishment.mjs` for the buttons, playback, pause and switching routes with the same seed.
+
 ## Release 1.1.0 checks
 
 On 14 December 2026 the local browser matched all 205 reference views. The export run reopened 40 static GLBs and one instanced GLB, including a 3,840 × 3,405 PNG dimension check and JSON and CSV consistency checks. The GLB fixtures cover the five favorites, red mangrove, apple and cacao. The flowering examples check meshes in bloom and fruit at maturity. The replay test compares the final dispersal transform with the seedling at stage zero across all 40 species.

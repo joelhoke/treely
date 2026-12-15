@@ -5,7 +5,7 @@ import {createCanvas} from '@napi-rs/canvas'
 import * as T from 'three'
 import {catalog,development,fruitDevelopment,generateTree,hasFlight,isConifer,measurements,
   phenology,replayParent,replayTiming,reproductiveAttachment,seasonName,seasonStops,toCSV,toJSON} from '../src/engine/index.js'
-import {floweringStage} from '../src/lifecycle.js'
+import {floweringStage,stageTransition} from '../src/lifecycle.js'
 import {normalize,searchText} from '../src/geography.js'
 import {makeOrgan} from '../src/render/organ.js'
 import {germination} from '../src/render/germination.js'
@@ -56,26 +56,100 @@ test('only two species grow from roots and two more begin after animal transport
   }
 })
 
+test('both routes share one adult, with independent seed and root starts and a reversible recipe',()=>{
+  const dual=catalog.filter(p=>p.rootOrigin)
+  assert.equal(dual.length,26)
+  for(const form of ['aspen','locust','blackwood','beech','euphrates','blackSpruce'])assert.ok(species(form).rootOrigin)
+  assert.throws(()=>generateTree({species:species('pine').id}).sample({maturity:0,lifecycle:'root'}),RangeError)
+  assert.throws(()=>generateTree({species:species('lomatia').id}).sample({maturity:0,lifecycle:'seed'}),RangeError)
+  for(const p of dual){
+    assert.ok(hasFlight(p.origin)&&!hasFlight(p.rootOrigin!))
+    assert.ok(p.refs.some(r=>r[1]===p.rootOrigin!.refs[0][1]))
+    const m=generateTree({species:p.id,seed:179})
+    const root=(maturity:number)=>m.sample({maturity,lifecycle:'root'})
+    const standard=m.sample({maturity:0})
+    assert.notEqual(standard.seedling.stage,'Root bud')
+    assert.equal(root(0).seedling.stage,'Root bud')
+    assert.equal(root(.115).seedling.stage,'Young shoot')
+    assert.equal(root(0).origin.kind,'root')
+    assert.equal(root(.08).model,m)
+    assert.throws(()=>replayTiming(root(1)),/in place/)
+    assert.ok(replayTiming(m.sample({maturity:1})).duration>0,p.id)
+    assert.deepEqual(root(1).centers,m.sample({maturity:1}).centers,p.id)
+    const recipe=JSON.parse(toJSON(root(.082)))
+    assert.equal(recipe.lifecycle,'root')
+    assert.deepEqual(generateTree(recipe).sample(recipe).seedling,root(.082).seedling,p.id)
+    assert.deepEqual(m.sample({maturity:0,lifecycle:'seed'}).seedling,standard.seedling,p.id)
+  }
+})
+
+test('dual lifecycle facts go beyond the seed and root choices',()=>{
+  for(const p of catalog.filter(p=>p.rootOrigin)){
+    assert.doesNotMatch(p.funFact.text,/\bgrows? from seed\b.*\b(?:roots?|suckers?)\b/i,p.id)
+  }
+})
+
+test('Inspect moves through the same growth ages in either direction and can retarget mid-step',()=>{
+  for(const stops of [[0,.055,.124,1],[0,.069,.124,1],[0,.102,.149,1]]){
+    for(const from of stops)for(const to of stops){
+      const move=stageTransition(from,to),back=stageTransition(to,from)
+      assert.equal(move.at(0),from)
+      assert.equal(move.at(move.duration),to)
+      assert.equal(move.at(move.duration+80),to)
+      if(from===to){assert.equal(move.duration,0);continue}
+      let previous=from
+      for(let i=1;i<=60;i++){
+        const current=move.at(move.duration*i/60)
+        assert.ok((current-previous)*Math.sign(to-from)>0)
+        assert.ok(Math.abs(current-back.at(back.duration*(1-i/60)))<1e-12)
+        previous=current
+      }
+      const midway=move.at(move.duration*.43)
+      assert.equal(stageTransition(midway,from).at(0),midway)
+    }
+  }
+  const full=stageTransition(0,1)
+  assert.ok(full.at(full.duration*.25)<.055)
+  assert.ok(full.at(full.duration*.5)>.135)
+})
+
 test('the soil cutaway follows one connected stem, then retires before wood',()=>withCanvas(()=>{
   for(const form of ['lomatia','zelkova']){
     const p=species(form),m=generateTree({species:p.id,seed:42}),sprout=germination(p,42)
     try{
       const group=sprout.group,cut=group.getObjectByName('Soil cutaway')!
-      assert.ok(cut.getObjectByName('Established lateral root'))
+      for(const name of ['Parent trunk','Root flares','Feeder roots','X-ray overlay']){
+        assert.ok(cut.getObjectByName(name),name)
+      }
+      const lateral=cut.getObjectByName('Established lateral root') as T.Mesh<T.TubeGeometry>
+      const path=lateral.geometry.parameters.path as T.CatmullRomCurve3
+      assert.ok(path.points.some(p=>p.equals(new T.Vector3(0,-1,0))))
+      const stem=group.getObjectByName('Connected shoot') as T.Mesh<T.CylinderGeometry>
       assert.equal(group.getObjectByName('Dispersal unit'),undefined)
       assert.equal(sprout.shell.children.length,0)
       const pose=(maturity:number)=>{
         const s=m.sample({maturity})
         sprout.update(s,true)
         group.updateMatrixWorld(true)
+        if(maturity<.255){
+          const {heightSegments,radialSegments}=stem.geometry.parameters
+          const ring=heightSegments*(radialSegments+1)
+          const points=stem.geometry.getAttribute('position')
+          for(let i=ring;i<=ring+radialSegments;i++)assert.equal(points.getY(i),-1)
+        }
         const pose:number[]=[]
         group.traverseVisible(o=>pose.push(...o.matrixWorld.elements))
         assert.ok(pose.every(Number.isFinite))
         return pose
       }
       const early=pose(.034)
-      assert.equal(cut.visible,true)
-      assert.match(growthNote(p,'Root bud')!,/lateral root/)
+      for(const t of [0,.071,.086,.101,.102,.115]){
+        pose(t)
+        assert.equal(cut.visible,t<.102)
+        assert.equal(group.visible,true)
+        assert.ok(group.getObjectByName('Unfolding leaf')!.visible)
+      }
+      assert.equal(growthNote(p,'Root bud'),'A bud swells on a lateral root of the parent tree.')
       assert.deepEqual([0,.034,.064,.119].map(t=>m.sample({maturity:t}).seedling.stage),['Root bud','Root sucker','Emerging','Young shoot'])
       assert.equal(m.sample({maturity:.135}).active,0)
       pose(.136)

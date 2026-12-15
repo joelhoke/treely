@@ -1,4 +1,4 @@
-import {axisExtension,development,fall,type Debris} from './development.js'
+import {axisExtension,development,fall,type Debris,type Lifecycle} from './development.js'
 import { getSpecies, modelVersion, type Species } from './catalog.js'
 
 export type Point = [number,number,number]
@@ -24,7 +24,7 @@ export interface Model {
   seed:number
   axes:Branch[]
   points:number
-  sample:(settings:{maturity:number,season?:number})=>Specimen
+  sample:(settings:{maturity:number,season?:number,lifecycle?:Lifecycle})=>Specimen
 }
 export interface Specimen extends ReturnType<typeof development> {
   debris:Debris[]
@@ -55,16 +55,18 @@ const turn=PI*(3-Math.sqrt(5))
 const plus=(p:Point,d:number,a:number,y:number):Point=>[p[0]+d*cos(a),p[1]+y,p[2]+d*sin(a)]
 const delta=(p:Point,q:Point):Point=>[p[0]-q[0],p[1]-q[1],p[2]-q[2]]
 const absLength=(a:Point,b:Point)=>hypot(...delta(a,b))
-function sample(model:Model,maturity:number,season?:number):Specimen {
+function sample(model:Model,maturity:number,season?:number,lifecycle?:Lifecycle):Specimen {
   if(!Number.isFinite(maturity)||maturity<0||maturity>1) throw RangeError('Maturity must be between 0 and 1')
   const centers=new Float32Array(model.points*4)
   let left=0,right=0,back=0,front=0,height=0,active=0,dbh:number|null=null
-  const state=development(model.species,maturity,season)
+  const state=development(model.species,maturity,season,lifecycle)
   const t=state.phase,debris:Debris[]=[]
   height=state.seedling.extension
   const stout=t*(.13+.87*smooth(t*1.72)), elongate=axisExtension(t)
   // Primary growth gives the new leader a green stem before secondary
   // thickening takes over. A palm first establishes a wide basal axis.
+  // The woody leader belongs to the same specimen on either route.
+  // Bud depth only scales the young shoot, never the mature stem.
   const {origin}=model.species
   const firstRadius=origin.route==='palm'?.017:origin.route==='propagule'?.005:
     clamp(origin.mm*.00009,.00048,.0014)
@@ -512,6 +514,6 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
     for(let j=0;j<b.buds.length;j++)b.buds[j]/=finish
     if(b.shed<1)b.shed/=finish
   }
-  const model:Model={version:modelVersion,species:p,seed,axes,points,sample:({maturity,season})=>sample(model,maturity,season)}
+  const model:Model={version:modelVersion,species:p,seed,axes,points,sample:({maturity,season,lifecycle})=>sample(model,maturity,season,lifecycle)}
   return model
 }

@@ -99,7 +99,7 @@ export function fruitDevelopment(p:Species,season:number){
  * before release. Restore the chosen season as the parent fades. */
 export function replayParent(s:Specimen,t:number):Specimen{
   const p=s.model.species
-  if(!hasFlight(p.origin)||!p.display||s.season>=.647&&s.season<=.705)return s
+  if(!hasFlight(s.origin)||!p.display||s.season>=.647&&s.season<=.705)return s
   const next=s.season>.705?1.656:.656
   // When starting at fruit set, let the lens reach the woody capsule
   // before it opens. An earlier start still needs the full bloom cycle.

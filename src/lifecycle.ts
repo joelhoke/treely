@@ -41,6 +41,40 @@ export function playbackSeconds(clock:ReplayTiming,progress:number){
   return (lo+hi)/2
 }
 
+// Give early growth extra time, easing back to a constant rate by the
+// handoff. The inverse lets a seek start at any age in either direction.
+function growthClock(seconds:number,extra:number,handoff:number){
+  const b=seconds*handoff+2*extra
+  return {
+    time(m:number){
+      const u=Math.min(1,m/handoff)
+      return m*seconds+extra*u*(2-u)
+    },
+    age(t:number){
+      if(t>=seconds*handoff+extra)return Math.min(1,(t-extra)/seconds)
+      return handoff*2*t/(b+Math.sqrt(b*b-4*extra*t))
+    }
+  }
+}
+const rootClock=growthClock(20,3.3,.135)
+export function advanceGrowth(tree:Pick<Species,'origin'>,maturity:number,seconds:number){
+  if(tree.origin.route!=='sucker'||maturity>=.135)return Math.min(1,maturity+seconds/20)
+  return rootClock.age(rootClock.time(maturity)+seconds)
+}
+
+// In Inspect, keep the emergence and the rapid change of scale from
+// shoot to sapling legible even on a direct trip to the adult tree.
+const inspectClock=growthClock(3,3.3,.35)
+export function stageTransition(from:number,to:number){
+  const a=inspectClock.time(from),b=inspectClock.time(to)
+  const duration=from===to?0:500+900*Math.abs(b-a)
+  return {to,duration,at(ms:number){
+    if(ms>=duration)return to
+    if(ms<=0)return from
+    return inspectClock.age(mix(a,b,smooth(ms/duration)))
+  }}
+}
+
 // Age and season are normally independent. During playback, give flowering
 // trees one reversible reproductive season. The juvenile canopy turns over
 // before reproduction starts at .55.

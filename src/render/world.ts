@@ -1,5 +1,6 @@
 import {shedsLeaves} from '../engine/index.js'
 import * as T from 'three'
+import {cutGround} from './rootWindow.js'
 import {tide} from './tide.js'
 import type {ReplayScene} from './dispersal.js'
 import {randomSource,type Specimen} from '../engine/index.js'
@@ -215,6 +216,8 @@ export function environment(scene:T.Scene,compact:boolean,blades:T.BufferGeometr
     fruitShadow:{value:new T.Vector4(0,0,1,0)},
     water:{value:0},treeSize:{value:1},elapsed:{value:0},winter:{value:0}}
   const sky=skyField(tex), terrain=new T.Group(),earth=field(tex,ground),grass=meadow(blades)
+  const budDepth={value:0}
+  cutGround(earth.material,budDepth)
   let forest:ReturnType<typeof grove>|undefined,stones:ReturnType<typeof forestFloor>|undefined,id=''
   const grit=new T.IcosahedronGeometry(1,0)
   let pebbles:T.IcosahedronGeometry|undefined
@@ -239,6 +242,7 @@ export function environment(scene:T.Scene,compact:boolean,blades:T.BufferGeometr
     if(id!==spec.id){
       clear();id=spec.id
       forest=grove(spec);stones=forestFloor(spec);pebbles=stones.geometry
+      if(spec.rootOrigin||spec.origin.route==='sucker')cutGround(stones.material,budDepth)
       terrain.add(forest.group,stones)
       earth.scale.setScalar(H)
       grass.scale.setScalar(Math.min(14,H*.72))
@@ -292,7 +296,7 @@ export function environment(scene:T.Scene,compact:boolean,blades:T.BufferGeometr
     try{salt.reflect(gpu,scene,camera,compact)}
     finally{terrain.visible=true;sky.visible=showSky}
   }
-  return {set,sky,terrain,source,reflect,shadowBounds,get ready(){return forest?.ready},dispose(){
+  return {set,sky,terrain,source,reflect,shadowBounds,budDepth,get ready(){return forest?.ready},dispose(){
     clear();grit.dispose();salt.dispose();tex.dispose()
     grass.material.dispose()
     for(const mesh of [earth,studio,sky]){mesh.geometry.dispose();mesh.material.dispose()}

@@ -3,8 +3,28 @@ import assert from 'node:assert/strict'
 import {hasFlight,catalog,generateTree,development,dispersalSite,releaseMotion,releaseStage,releaseAt,contactAt,pointAt,seasonStops,replayTiming,
   reproductiveState,toJSON,shedsLeaves,leafSeason} from '../src/engine/index.js'
 import {fallingBody,gravity} from '../src/engine/dispersal.js'
-import {floweringStage} from '../src/lifecycle.js'
+import {advanceGrowth,floweringStage} from '../src/lifecycle.js'
 import {growthNote} from '../src/narrative.js'
+
+test('the root opening gives the bud time to emerge and rejoins normal growth without a clock jump',()=>{
+  const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-10,a+' vs '+b)
+  for(const p of catalog){
+    const root=p.origin.route==='sucker'
+    close(advanceGrowth(p,0,6),root?.135:.3)
+    close(advanceGrowth(p,0,root?23.3:20),1)
+    if(!root)continue
+    close(advanceGrowth(p,.135,1),.185)
+    for(const hz of [30,60,120]){
+      let m=0
+      for(let i=1;i<=7*hz;i++){
+        m=advanceGrowth(p,m,1/hz)
+        if(i%hz===0)close(m,advanceGrowth(p,0,i/hz))
+      }
+    }
+    close(advanceGrowth(p,.08,0),.08)
+    close(advanceGrowth(p,advanceGrowth(p,.08,.3),3),advanceGrowth(p,.08,3.3))
+  }
+})
 
 test('each species has a distinct caption for every growth and flowering stage',()=>{
   for(const p of catalog){

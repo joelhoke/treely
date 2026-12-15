@@ -2,9 +2,13 @@
 
 14–15 December 2026 · Trees 81–160 · Growth model 1.1.0
 
-Of the 80 additions, 78 begin with a seed. For Florida strangler fig and whitebark pine, the animal has already delivered it to a host fork or a cache. The other 76 follow a unit from the parent. Quaking aspen starts with a cottony seed. Its Inspect note explains how a grove can later spread from the roots of a single tree.
+Of the 80 additions, 78 begin with a seed. For Florida strangler fig and whitebark pine, the animal has already delivered it to a host fork or a cache. The other 76 follow a unit from the parent. The comparison sheets use the default route. Quaking aspen can also start from a root sucker.
 
-Sicilian zelkova and King’s lomatia start with a bud on a lateral root. Follow the bud through the soil surface and into the first leafy shoot. The cutaway recedes as the woody model takes over at 13.5%. Measurements and adult exports cover one stem and its own tree. Zelkova retains occasional flowers and sterile fruit in Inspect. Lomatia has a crimson flower study and no fruit or seed stage.
+For [Sicilian zelkova](http://127.0.0.1:5173/?species=zelkova-sicula&setting=habitat) and [King’s lomatia](http://127.0.0.1:5173/?species=lomatia-tasmanica), choose **Play lifecycle** from a whole-tree view or a close-up. The camera follows the trunk down to an X-ray of the parent roots, then zooms in on a bud. The same shoot stays visible while the parent and the soil window fade. The first wood appears at 13.5%. Measurements and adult exports cover one stem and its own tree. Zelkova retains occasional flowers and sterile fruit in Inspect. Lomatia has a crimson flower study and no fruit or seed stage.
+
+## Comparing the two lifecycles
+
+[Black locust](http://127.0.0.1:5173/?species=robinia-pseudoacacia) and 25 other trees offer both routes. Use **Seed lifecycle** to follow the default dispersal sequence. Choose **Root lifecycle** to descend from the current view to the bud. Close the timeline with **×** to choose again. Try the same seed number for both routes and compare the final measurements. Search for “root lifecycle” in Species for the full set. The [route list](../src/engine/rootOrigins.ts) includes a reference for each tree.
 
 [Botanical accounts for all 80 additions](botany-160.md) · [Data and model notes](../DATA.md) · [Reproduction instructions](README.md#trees-81160)
 
@@ -16,7 +20,7 @@ The prototype covered aspen, zelkova and lomatia together. Each subsequent revie
 
 | Group and comparison sheet | Review notes |
 | --- | --- |
-| [81–88 · Clonal forests](beginnings/studies-88.jpg) | Started with the cottony aspen seed and two sterile trees. In the root studies the bud must stay on the lateral root when the clock reverses. Enlarged the sharp region to include the cut face and corrected deciduous leaf loss on locust, maple and beech. |
+| [81–88 · Clonal forests](beginnings/studies-88.jpg) | Started with the cottony aspen seed and two sterile trees. In the root studies the bud must stay on the lateral root when the clock reverses. Checked the camera approach from manual orbits and close-ups, the X-ray fade and deciduous leaf loss on locust, maple and beech. |
 | [89–96 · Extraordinary beginnings](beginnings/studies-96.jpg) | Compared a host fork and a nutcracker cache with the normal release view. Checked the shoreline as the tide receded, the two apitong wings in rotation, the banksia follicle lips, the sandbox chambers and the impact split of the cannonball. |
 | [97–104 · Ancient conifers](beginnings/studies-104.jpg) | Compared flat opposite dawn redwood sprays with radial needles, cedar short shoots and scale foliage. Checked hanging and upright cone positions. In the seasonal gallery the copper dawn redwood becomes bare. |
 | [105–112 · Familiar giants](beginnings/studies-112.jpg) | Compared sycamore’s patchy upper trunk with white birch and its dark horizontal lenticels. Checked elm’s disc, the hornbeam’s three-lobed bract, a lime bract, acorn cup and spiny husks against the released units. |

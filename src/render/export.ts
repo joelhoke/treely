@@ -47,6 +47,7 @@ export async function glb(source:Plant,s:Specimen,settings:DrawOptions,instanced
   const colors=palette(s.model.species.form)
   group.name=s.model.species.scientific
   group.userData={seed:s.model.seed,season:s.season,version:s.model.version,maturity:s.maturity,units:'m',
+    lifecycle:s.origin===s.model.species.rootOrigin?'root':undefined,
     attribution:specimenAttribution(s.model.species)}
   const release:Array<{dispose:()=>void}>=[]
   // The exported trunk and leaves are baked without wind. Capture the
@@ -62,6 +63,9 @@ export async function glb(source:Plant,s:Specimen,settings:DrawOptions,instanced
     for(const live of [source.organ.group,source.sprout.group]){
       if(!live.visible)continue
       const organ=live.clone()
+      // The aperture lighting is a viewing aid. Only the connected
+      // anatomy and open soil profile belong in the portable model.
+      if(live===source.sprout.group&&source.sprout.section)organ.getObjectByName('X-ray overlay')?.removeFromParent()
       group.add(organ)
       // Cone scales and soil particles also travel to readers without instancing.
       const scales:T.InstancedMesh<T.BufferGeometry,T.MeshStandardMaterial>[]=[]
@@ -90,7 +94,7 @@ export async function glb(source:Plant,s:Specimen,settings:DrawOptions,instanced
     }
   }finally{pose(settings.wind??1)}
   for(const [j,piece] of source.pieces.entries()){
-    if(!piece.visible)continue
+    if(!s.active||!piece.visible)continue
     const geo=piece.geometry
     const mat=new T.MeshStandardMaterial({map:piece.material.map,roughness:.84,alphaTest:piece.material.alphaTest,side:T.DoubleSide})
     mat.normalMap=piece.material.normalMap

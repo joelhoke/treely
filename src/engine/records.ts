@@ -52,7 +52,7 @@ export function toCSV(s:Specimen) {
 }
 export function toJSON(s:Specimen) {
   const {model,maturity,height,spread,dbh}=s
-  return JSON.stringify({version:model.version,species:model.species.id,seed:model.seed,maturity,profile:model.species,
+  return JSON.stringify({version:model.version,species:model.species.id,seed:model.seed,maturity,lifecycle:s.origin===model.species.rootOrigin?'root':undefined,profile:model.species,
     attribution:specimenAttribution(model.species),
     units:'meters, Y up. Stage is normalized development. Coordinates describe woody axes and frond midribs.',
     height,spread,dbh,phase:s.phase,season:s.season,seasonName:s.seasonName,seedling:s.seedling,reproduction:s.reproduction,

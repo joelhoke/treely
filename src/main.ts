@@ -1,12 +1,12 @@
 import './style.css'
 import {coordinates,normalize,searchText,statusLabel} from './geography.js'
 import type {botanicalGlobe} from './globe.js'
-import { hasFlight, isConifer, enclosedFlowers, catalog, generateTree, releaseStage, fruitDevelopment, bloomTransition, replayTiming, type ReplayTiming, reproductiveState, fullLeaf, shedsLeaves, seasonTransition, seasonStops, seasonIndex, seasonName, measure, specimenAttribution, toJSON, toCSV, type Model, type Specimen, type Species } from './engine/index.js'
+import { hasFlight, isConifer, enclosedFlowers, catalog, generateTree, releaseStage, fruitDevelopment, bloomTransition, replayTiming, type Lifecycle, type ReplayTiming, reproductiveState, fullLeaf, shedsLeaves, seasonTransition, seasonStops, seasonIndex, seasonName, measure, specimenAttribution, toJSON, toCSV, type Model, type Specimen, type Species } from './engine/index.js'
 import { createTreeRenderer, lights, type DrawOptions, type Lighting, type Setting, type TreeRenderer } from './render/index.js'
 import { surfaces } from './render/bark.js'
 import { shootStudy } from './render/shoot.js'
 import { icon } from './icons.js'
-import { floweringStage, playbackProgress, playbackSeconds } from './lifecycle.js'
+import { advanceGrowth, floweringStage, playbackProgress, playbackSeconds, stageTransition } from './lifecycle.js'
 import { growthNote } from './narrative.js'
 
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
@@ -22,17 +22,20 @@ const number=(n:number)=>n.toLocaleString('en-US')
 const bind=(id:string,fn:()=>void)=>$(id).onclick=fn
 const initialSeason=Number(args.get('season'))
 let season:number|undefined=args.has('season')&&initialSeason>=0&&initialSeason<1?initialSeason:undefined
+let lifecycle:Lifecycle|undefined
 let flight:number|undefined
 let replay:ReplayTiming|undefined,elapsedReplay=0
 type Study='bloom'|'fruit'|'bark'
 let study:Study|undefined,tracking=false
 type Pose=ReturnType<typeof cameraPose>
-let focusTravel:(NonNullable<DrawOptions['focusTravel']>&{duration:number})|undefined
+let focusTravel:(NonNullable<DrawOptions['focusTravel']>&{duration:number,playback?:boolean})|undefined
 let pinned:{shift:number,lift:number}|undefined, beforeStudy:Pose|undefined
 let heldRenewal:DrawOptions['renewal']
 let turn:DrawOptions['speciesTurn']
 let cycling=false
 let followBloom=false
+type StageTravel=ReturnType<typeof stageTransition>&{elapsed:number}
+let stageTravel:StageTravel|undefined
 let transition:(ReturnType<typeof seasonTransition>&{renewal?:(ms:number)=>DrawOptions['renewal']})|undefined,transitionTime=0
 function stopTransition(finish=false){
   if(transition&&finish)season=transition.to
@@ -61,12 +64,23 @@ const notice=(msg:string,ms=3200)=>{
 // Inspect and Seasons can pause growth or preview a stage without starting a lifecycle.
 function showTimeline(visible:boolean){
   timeline.hidden=!visible
+  const dual=!!model.species.rootOrigin
   $('lifecycle').hidden=visible
+  $('lifecycle').querySelector('span')!.textContent=dual?'Seed lifecycle':'Play lifecycle'
+  $('lifecycle').title=(dual?'Seed lifecycle':'Play lifecycle')+' (Space)'
+  $('rootLifecycle').hidden=visible||!dual
+  $('chooseLifecycle').hidden=!dual
 }
-function setPlay(v:boolean) {
-  if(v){turn=undefined;cycling=false;stopTransition(true);last=0}
+function setPlay(v:boolean,stage?:StageTravel) {
+  // Pause retains the destination. A scrub or another study releases it.
+  if(stageTravel&&!stage&&focusTravel?.playback&&!focusTravel.rootParent)focusTravel.playback=false
+  stageTravel=stage
+  if(v){
+    turn=undefined;cycling=false;stopTransition(true);last=0
+    if(focusTravel&&(stage||focusTravel.rootParent))focusTravel.playback=true
+  }
   playing=v
-  const label=v||cycling?'Pause':maturity>=1&&flight===undefined?'Replay':'Play'
+  const label=v||cycling?'Pause':maturity>=1&&flight===undefined&&!stageTravel?'Replay':'Play'
   $('play').title=label+(cycling?' seasons':' growth')+' (Space)'
   $('play').setAttribute('aria-label',label+(cycling?' seasons':' growth'))
   $('play').innerHTML=icon(label.toLowerCase(),21)
@@ -84,12 +98,18 @@ function choose(i:number,{phase,keepStage=false,direction=0}:{phase?:number;keep
   if(!keepStage){
     maturity=1
     followBloom=false
-    showTimeline(false)
+    lifecycle=undefined
   }
   index=(i+catalog.length)%catalog.length
   const p=catalog[index]
+  const initial=!model
+  if(initial&&p.rootOrigin&&(args.get('view')==='root'||args.get('lifecycle')==='root')&&!args.has('flight')){
+    lifecycle='root'
+    if(!args.has('t'))maturity=0
+  }
   model=generateTree({species:p.id,seed})
-  s=model.sample({maturity,season})
+  showTimeline(keepStage&&(initial?maturity<1:!timeline.hidden))
+  s=model.sample({maturity,season,lifecycle})
   selected=-1;reproductive=true
   windTime=0;lastStats=-1;last=0
   document.querySelector('h1')!.textContent=p.name
@@ -118,41 +138,69 @@ function endFlight(){
   for(const id of ['inspect','export','plus','minus','seed'])$<HTMLButtonElement>(id).disabled=false
   updateTimeline(true)
 }
-function beginFlight(){
+function beginFlight(fromView=false){
   const first=timeline.hidden
+  const origin=lifecycle==='root'?model.species.rootOrigin??model.species.origin:model.species.origin
+  const root=fromView&&origin.route==='sucker'&&!reduce.matches&&s.active>0
+    ?{...cameraPose(),rootParent:s,progress:0,duration:2700}:undefined
   close(true)
   cycling=false
   showTimeline(true)
   followBloom=true
-  if(first)pinned=undefined
+  if(first||origin.route==='sucker')pinned=undefined
   focusTravel=undefined
   reproductive=true;selected=-1
-  if(reduce.matches||!hasFlight(model.species.origin)){
+  if(reduce.matches||!hasFlight(origin)){
     stopTransition(true)
     maturity=0
-    s=model.sample({maturity,season})
+    s=model.sample({maturity,season,lifecycle})
     if(!pinned)r.reset()
+    if(root)focusTravel=root
+    if(!fromView)setPlay(false)
     updateTimeline(true)
     return
   }
   // A seasonal preview may have left the parent tree at an earlier stage.
   maturity=1
   stopTransition(true)
-  s=model.sample({maturity,season})
+  s=model.sample({maturity,season,lifecycle})
   replay=replayTiming(s,dispersalPacing)
   elapsedReplay=0;flight=0
   app.classList.add('flying')
   for(const id of ['inspect','export','plus','minus','seed'])$<HTMLButtonElement>(id).disabled=true
   updateTimeline(true)
 }
-function playLifecycle(){
-  beginFlight()
+function playLifecycle(route?:Lifecycle){
+  lifecycle=route
+  beginFlight(true)
   setPlay(true)
 }
+// Return to the same specimen and seed so both starting points can be
+// compared without navigating away or regenerating the crown.
+function chooseLifecycle(){
+  close()
+  const overview=maturity===1&&flight===undefined&&!focusTravel
+  endFlight()
+  stopTransition(true)
+  followBloom=false;cycling=false;lifecycle=undefined;focusTravel=undefined
+  maturity=1
+  s=model.sample({maturity,season})
+  if(!overview){pinned=undefined;r.reset()}
+  setPlay(false)
+  showTimeline(false)
+  updateTimeline(true)
+  $('lifecycle').focus({preventScroll:true})
+}
 function togglePlay(){
+  if(stageTravel)return setPlay(!playing,stageTravel)
   if(cycling){cycling=false;setPlay(false);updateTimeline();return}
-  if(timeline.hidden||maturity>=1&&flight===undefined)return playLifecycle()
+  if(timeline.hidden)return playLifecycle()
+  if(maturity>=1&&flight===undefined)return playLifecycle(lifecycle)
   if(open==='season')close()
+  if(!playing&&pinned&&maturity===0&&s.origin.route==='sucker'){
+    pinned=undefined
+    travel(950)
+  }
   setPlay(!playing)
 }
 function updateTimeline(force=false){
@@ -188,7 +236,7 @@ function updateTimeline(force=false){
   const size=(v:number):string[]=>v<.01?[fmt(1000*v,1),'mm']:v<1?[fmt(100*v,1),'cm']:[fmt(v),'m']
   // During dispersal the specimen is still the parent. Measure the
   // seed, fruit or propagule in the foreground and its release point.
-  const {form,origin}=model.species
+  const {form}=model.species,origin=s.origin
   const lengthLabel=origin.kind==='float'||origin.kind==='twin'?'Fruit length':origin.route==='sucker'?'Bud depth':origin.route==='propagule'?'Propagule length':
     origin.kind==='acorn'?'Acorn length':origin.kind==='husk'||(replay?.carrier&&form!=='ginkgo')?'Fruit length':'Seed length'
   const fields=release&&replay?
@@ -207,6 +255,7 @@ function travel(duration:number,to?:Pose,from=cameraPose()){
   dirty=true
 }
 function pinView(){
+  if(stageTravel){setPlay(false);updateInspector()}
   turn=undefined;tracking=false;focusTravel=undefined;beforeStudy=undefined
   // The projection offset is part of the chosen composition too.
   pinned={shift:panelShift,lift:panelLift}
@@ -214,6 +263,7 @@ function pinView(){
 }
 function reset(){
   const from=cameraPose()
+  if(stageTravel){setPlay(false);updateInspector()}
   turn=undefined;leaveStudy();pinned=undefined
   if(flight!==undefined){endFlight();maturity=0;setPlay(false)}
   r.reset()
@@ -247,6 +297,7 @@ function refreshLight(){
   dirty=true
 }
 function clearInspection(restore=false){
+  if(stageTravel)setPlay(false)
   leaveStudy(restore)
   selected=-1
   disposeDetail?.()
@@ -434,7 +485,7 @@ function seasonMenu(){
     cycling=false
     if(m!==maturity&&!pinned)travel(640)
     maturity=m;season=v
-    s=model.sample({maturity,season})
+    s=model.sample({maturity,season,lifecycle})
     setPlay(false)
     updateTimeline(true)
   }
@@ -492,6 +543,7 @@ function sources(){
     <p>${p.location.label} · ${coordinates(p)} (approximate)</p>
     <a href="${p.location.source}" target="_blank" rel="noopener noreferrer">Range source ${icon('external',14)}</a>
     <h3>${p.origin.habitat}</h3><p>${p.origin.description}</p>
+    ${p.rootOrigin?'<h3>Root lifecycle</h3><p>'+p.rootOrigin.description+'</p>':''}
     ${factCallout(p,true)}
     ${s.seasonName==='Evergreen'?'':'<p class="note">Compare seasons at a fixed growth stage to see changes in foliage. Timing and colors are estimates.</p>'}
     <span class="label">Botanical references</span>
@@ -545,8 +597,8 @@ function inspector(initial?:Study){
     </div>
     <button id="breeze" class="pill" aria-pressed="${breeze}"></button>
     ${factCallout(p)}
-    <section><h3>How it starts</h3><p>${p.origin.description}</p></section>
-    ${p.origin.route==='sucker'?`<div class="choices" role="group" aria-label="Root sucker development">
+    <section><h3>How it starts</h3><p>${s.origin.description}</p></section>
+    ${s.origin.route==='sucker'?`<div class="choices" role="group" aria-label="Root sucker development">
       <button data-at="0">Root bud</button><button data-at=".055">Surface</button><button data-at=".124">Shoot</button><button data-at="1">Tree</button></div>`:''}
     ${p.origin.deposited||p.origin.kind==='float'?`<div class="choices" role="group" aria-label="Establishment">
       <button data-at="0">${p.origin.kind==='float'?'Drift':p.origin.deposited==='fork'?'Host fork':'Cache'}</button>
@@ -587,17 +639,31 @@ function inspector(initial?:Study){
   }
   refreshBreeze()
   bind('breeze',()=>{breeze=!breeze;last=0;dirty=true;refreshBreeze()})
-  function clearLayers(){
-    selected=-1;reproductive=true
-    reset()
-    setPlay(false)
-    stopTransition()
-  }
   panel.querySelectorAll<HTMLButtonElement>('[data-at]').forEach(b=>b.onclick=()=>{
-    clearLayers()
+    const to=Number(b.dataset.at)
+    if(stageTravel?.to===to){
+      if(!playing)setPlay(true,stageTravel)
+      return
+    }
+    // Return from a close-up or a manual orbit before growing. When
+    // already following the shoot, its live frame is the camera path.
+    const reframe=!focusTravel?.playback&&(tracking||pinned||focusTravel||turn)
+    leaveStudy()
+    stopTransition()
+    selected=-1;turn=undefined;pinned=undefined;cycling=false
     showTimeline(true)
-    maturity=Number(b.dataset.at)
-    s=model.sample({maturity,season});updateTimeline(true)
+    if(reduce.matches){
+      focusTravel=undefined
+      maturity=to
+      s=model.sample({maturity,season,lifecycle})
+      setPlay(false)
+    }else{
+      if(reframe)travel(1250)
+      const path=stageTransition(maturity,to)
+      if(path.duration||focusTravel)setPlay(true,{...path,elapsed:0})
+      else setPlay(false)
+    }
+    updateTimeline(true)
   })
   function focusOn(next:Study,instant=false){
     const previous=study
@@ -635,7 +701,7 @@ function inspector(initial?:Study){
       transition={duration,to,at:ms=>from+(to-from)*Math.min(1,ms/duration)}
     }else season=to
     maturity=1
-    s=model.sample({maturity,season})
+    s=model.sample({maturity,season,lifecycle})
     updateTimeline(true)
     $('fruitStudy').scrollIntoView({block:'nearest'})
   }
@@ -688,14 +754,18 @@ function refreshDetail(){
 const metric=(name:string,v:string)=>`<div><small>${name}</small><strong>${v}</strong></div>`
 function updateInspector(){
   if(open!=='inspect')return
+  let tidalPhase=-1
   if($('waterNote')){
-    const phase=maturity<.069?0:maturity<.125?1:maturity<.32?2:3
+    tidalPhase=maturity<.069?0:maturity<.125?1:maturity<.32?2:3
     const notes=['A living propagule detaches from the parent and floats.','The lower end tips into submerged mud and begins to root.','A pair of leaves unfolds above the waterline.','Prop roots branch from the stem and lower limbs into shallow salt water.']
-    $('waterNote').textContent=notes[phase]+' Water depth '+fmt(s.seedling.water*100,1)+' cm.'
-    panel.querySelectorAll('#tidalSteps button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===phase)))
+    $('waterNote').textContent=notes[tidalPhase]+' Water depth '+fmt(s.seedling.water*100,1)+' cm.'
   }
+  panel.querySelectorAll<HTMLButtonElement>('[data-at]').forEach((b,i)=>{
+    const active=tidalPhase>=0&&!stageTravel?i===tidalPhase:Number(b.dataset.at)===(stageTravel?.to??maturity)
+    if(b.ariaPressed!==String(active))b.ariaPressed=String(active)
+  })
   $<HTMLButtonElement>('barkDetail').disabled=s.height<.4||!s.active
-  const origin=model.species.origin
+  const origin=s.origin
   const starting=origin.route==='sucker'?'Bud depth':origin.kind==='float'||origin.kind==='twin'?'Fruit length':origin.route==='propagule'?'Propagule length':'Seed length'
   $('metrics').innerHTML=!s.active?metric(starting,fmt(origin.mm,1)+' mm')+metric('Height',fmt(s.height*100,2)+' cm'):metric('Height',fmt(s.height,2)+' m')+metric('Crown spread',fmt(s.spread,2)+' m')+metric('DBH',s.dbh?fmt(s.dbh*100,2)+' cm':'—')+metric('Active axes',number(s.active))
   if(selected===-1||!s.centers[4*model.axes[selected].offset+3]){
@@ -717,6 +787,8 @@ function updateInspector(){
 }
 function outputs(){
   turn=undefined
+  // Export the selected growth stage even during the camera approach.
+  if(focusTravel?.rootParent)focusTravel=undefined
   stopTransition()
   cycling=false
   updateTimeline()
@@ -732,7 +804,7 @@ function outputs(){
 async function download(ext:string){
   if(exportBusy)return
   exportBusy=true
-  const capture=s, name=[model.species.id,seed,Math.round(maturity*1000),...(s.seasonName==='Evergreen'||maturity<.152?[]:['s'+Math.round(s.season*1000)])].join('-')
+  const capture=s, name=[model.species.id,seed,...(s.origin===model.species.rootOrigin?['root']:[]),Math.round(maturity*1000),...(s.seasonName==='Evergreen'||maturity<.152?[]:['s'+Math.round(s.season*1000)])].join('-')
   notice('Preparing '+ext.toUpperCase()+'…',0)
   try{
     const blob=ext==='glb'?await r.glb():ext==='png'?await r.png():ext==='csv'?new Blob([toCSV(capture)],{type:'text/csv'}):new Blob([toJSON(capture)],{type:'application/json'})
@@ -752,7 +824,9 @@ function attach(){
   bind('terrarium',()=>changeSetting('terrarium'))
   bind('habitat',()=>changeSetting('habitat'))
   bind('prev',()=>stepSpecies(-1));bind('next',()=>stepSpecies(1))
-  bind('lifecycle',playLifecycle)
+  bind('lifecycle',()=>playLifecycle(model.species.rootOrigin?'seed':undefined))
+  bind('rootLifecycle',()=>playLifecycle('root'))
+  bind('chooseLifecycle',chooseLifecycle)
   bind('play',togglePlay);bind('reset',reset)
   bind('speed',()=>{speed=(speed+1)%speeds.length;$('speed').textContent=speeds[speed]+'×'})
   const zoom=(direction:number)=>{
@@ -782,6 +856,7 @@ function attach(){
       elapsedReplay=t*replay.duration;flight=playbackProgress(replay,elapsedReplay)
       setPlay(false);updateTimeline();return
     }
+    if(focusTravel?.rootParent)focusTravel=undefined
     leaveStudy(true);stopTransition(true);cycling=false;maturity=t;setPlay(false);dirty=true
   }
   $('track').onpointerdown=e=>{
@@ -836,6 +911,7 @@ function attach(){
     }
     if(!reduce.matches)return
     if(flight!==undefined){endFlight();maturity=0}
+    if(stageTravel){maturity=stageTravel.to;focusTravel=undefined;lastStats=-1}
     stopTransition(true);cycling=false;setPlay(false)
     if(focusTravel)focusTravel.progress=1
     if(turn)turn.progress=1
@@ -851,8 +927,20 @@ function frame(ms:number){
   if(playing){
     // Use visible wall time even on slow frames. Visibility changes and
     // play/resume reset the time origin, so pauses never advance the clock.
-    const elapsed=dt*speeds[speed]
-    if(flight!==undefined){
+    let elapsed=dt*speeds[speed]
+    // Finish the root descent or Inspect recentering before advancing
+    // growth. Pause freezes the camera and the specimen together.
+    if(focusTravel?.playback){
+      const remaining=(1-focusTravel.progress)*focusTravel.duration
+      focusTravel.progress=Math.min(1,focusTravel.progress+elapsed/focusTravel.duration)
+      elapsed=Math.max(0,elapsed-remaining)
+      if(focusTravel.progress>=1)focusTravel=undefined
+    }
+    if(stageTravel){
+      stageTravel.elapsed+=Math.min(elapsed,80*speeds[speed])
+      maturity=stageTravel.at(stageTravel.elapsed)
+      if(!focusTravel?.playback&&stageTravel.elapsed>=stageTravel.duration)setPlay(false)
+    }else if(flight!==undefined){
       elapsedReplay+=elapsed*.001
       flight=playbackProgress(replay!,elapsedReplay)
       if(flight>=1){
@@ -860,8 +948,13 @@ function frame(ms:number){
         endFlight();maturity=Math.min(1,overrun/20)
       }
       else updateTimeline()
-    }else maturity=Math.min(1,maturity+elapsed/20000)
-    if(flight===undefined&&maturity===1)setPlay(false)
+    }else{
+      maturity=advanceGrowth(s,maturity,elapsed/1000)
+      if(maturity===1){
+        setPlay(false)
+        if(model.species.rootOrigin)showTimeline(false)
+      }
+    }
     dirty=true
   }
   if(followBloom&&flight===undefined)season=floweringStage(model.species,maturity)?.season??season
@@ -877,7 +970,7 @@ function frame(ms:number){
     if(transitionTime>=transition.duration)stopTransition()
     dirty=true
   }
-  if(focusTravel){
+  if(focusTravel&&!focusTravel.playback){
     focusTravel.progress=Math.min(1,focusTravel.progress+Math.min(dt,80)/focusTravel.duration)
     dirty=true
   }
@@ -905,7 +998,7 @@ function frame(ms:number){
   if(!dirty&&!moving&&!playing&&ms-lastAction>1250)return
   if(s.maturity!==maturity||s.season!==(season??fullLeaf)){
     const v=season??fullLeaf
-    s=s.maturity===maturity?{...s,season:v,reproduction:reproductiveState(model.species.display,maturity,v),seasonName:seasonName(model.species,v)}:model.sample({maturity,season})
+    s=s.maturity===maturity?{...s,season:v,reproduction:reproductiveState(model.species.display,maturity,v),seasonName:seasonName(model.species,v)}:model.sample({maturity,season,lifecycle})
     updateTimeline()
   }
   const active=playing||moving||ms-lastAction<380
@@ -942,7 +1035,7 @@ function frame(ms:number){
 
 try {
   r=createTreeRenderer(canvas,{interactive:true,compact:mobile(),dispersalPacing,preloadSpecies:catalog[index].id})
-  attach();showTimeline(maturity<1);choose(index,{keepStage:true});refreshLight()
+  attach();choose(index,{keepStage:true});refreshLight()
   r.ready.then(()=>{
     anim=requestAnimationFrame(frame)
     const view=args.get('view')
@@ -958,9 +1051,9 @@ try {
       if(view==='globe'){atlas();$('globeView').click()}
       if(view==='seasons'&&!$('season').hidden)seasonMenu()
       if(['shoot','bark','root','propagule','bloom','fruit'].includes(view)){
-        if(view==='root'&&model.species.origin.route==='sucker'&&!args.has('t')||view==='propagule'&&model.species.form==='mangrove'&&!args.has('t')){
+        if(view==='root'&&s.origin.route==='sucker'&&!args.has('t')||view==='propagule'&&model.species.form==='mangrove'&&!args.has('t')){
           showTimeline(true)
-          maturity=0;s=model.sample({maturity,season})
+          maturity=0;s=model.sample({maturity,season,lifecycle})
         }
         inspector(view==='bloom'||view==='fruit'||view==='bark'?view:undefined)
       }

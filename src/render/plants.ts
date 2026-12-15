@@ -513,7 +513,10 @@ export function plant(m:Model,compact=false){
   let disposed=false
   const group=new T.Group()
   const surface=trunkSurface(m.species)
-  const sprout=germination(m.species,m.seed)
+  // Keep the seed attached to the reproductive study even when another
+  // origin is being shown. Build the optional root study only on demand.
+  const primary=germination(m.species,m.seed,surface)
+  let sprout=primary,alternate:typeof primary|undefined
   group.add(sprout.group)
   const data=new Float32Array(Math.ceil(m.points/256)*256*4)
   const texture=new T.DataTexture(data,256,data.length/1024,T.RGBAFormat,T.FloatType)
@@ -565,8 +568,15 @@ export function plant(m:Model,compact=false){
   group.add(organ.group)
   if(display)group.add(display.group)
   let previous:Specimen|undefined
-  function update(s:Specimen,time:number,leaves:boolean,wind:number,order:number,selected:number,lod=1,litter=true,reproductive=leaves,renewal?:BloomRenewal){
-    sprout.update(s,leaves)
+  function update(s:Specimen,time:number,leaves:boolean,wind:number,order:number,selected:number,lod=1,litter=true,reproductive=leaves,renewal?:BloomRenewal,opening=s){
+    const next=opening.origin===m.species.rootOrigin?
+      alternate??=germination({...m.species,origin:opening.origin},m.seed,surface):primary
+    if(next!==sprout){
+      sprout.group.removeFromParent()
+      sprout=next
+      group.add(sprout.group)
+    }
+    sprout.update(opening,leaves)
     display?.update(s,reproductive,time,wind,order)
     organ.update(s,reproductive,time,wind,order,leaves,renewal)
     // Seasonal scrubbing changes pigments and organs. The centerlines and
@@ -605,7 +615,7 @@ export function plant(m:Model,compact=false){
     }
   }
   function dispose(){
-    disposed=true;display?.dispose();organ.dispose();sprout.dispose();surface.dispose()
+    disposed=true;display?.dispose();organ.dispose();primary.dispose();alternate?.dispose();surface.dispose()
     assets.dispose();texture.dispose()
     for(const map of new Set(pieces.map(m=>m.material.map)))map?.dispose()
     for(const normal of new Set(pieces.slice(1).map(m=>m.material.normalMap)))normal?.dispose()
@@ -613,7 +623,7 @@ export function plant(m:Model,compact=false){
       mesh.geometry.dispose();mesh.material.dispose();mesh.customDepthMaterial?.dispose()
     }
   }
-  return {group,pieces,motion,sight,update,dispose,display,organ,sprout,ready:Promise.all([surface.ready,foliageReady]).then(()=>{})}
+  return {group,pieces,motion,sight,update,dispose,display,organ,get sprout(){return sprout},ready:Promise.all([surface.ready,foliageReady]).then(()=>{})}
 }
 export type Plant=ReturnType<typeof plant>
 // Match grow() at the current pose for picking, or at rest for portable exports.

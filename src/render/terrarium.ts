@@ -231,10 +231,10 @@ function vitrine(height:number,depth:number,crown:T.DataTexture){
   return {group,opacity,intensity,tint}
 }
 
-function buildCase(model:Model,compact:boolean,noise:T.DataTexture){
+function buildCase(model:Model,compact:boolean,noise:T.DataTexture,budDepth:T.IUniform<number>){
   const {width,top,depth}=caseSize(model)
   const group=new T.Group()
-  const base=plantingBed(model,compact,noise,depth/width)
+  const base=plantingBed(model,compact,noise,depth/width,budDepth)
   const crown=crownImage(model,width,top)
   const lid=vitrine(top/width,depth/width,crown)
   const floor=displayFloor()
@@ -263,11 +263,12 @@ export function terrarium(scene:T.Scene,compact:boolean){
   noise.wrapS=noise.wrapT=T.RepeatWrapping
   noise.magFilter=T.LinearFilter;noise.minFilter=T.LinearMipmapLinearFilter
   noise.generateMipmaps=true;noise.needsUpdate=true
+  const budDepth={value:0}
   let display:ReturnType<typeof buildCase>|undefined,model:Model|undefined
   function set(key:Lighting,angle:number,s:Specimen,h:number,time:number,transition?:ReplayScene){
     if(!display||model!==s.model){
       display?.dispose()
-      model=s.model;display=buildCase(model,compact,noise);terrain.add(display.group)
+      model=s.model;display=buildCase(model,compact,noise,budDepth);terrain.add(display.group)
     }
     const studio=key==='studio',gold=key==='golden-hour',p=lights[key]
     const a=angle*Math.PI/180,alt=(studio?52:gold?19:p.alt)*Math.PI/180
@@ -297,7 +298,7 @@ export function terrarium(scene:T.Scene,compact:boolean){
     lid.opacity.value=smooth((outside-.59)/.56)
     lid.group.visible=lid.opacity.value>.001
   }
-  return {sky,terrain,source,shadowBounds,set,reflect,ready:undefined,dispose(){
+  return {sky,terrain,source,shadowBounds,set,reflect,budDepth,ready:undefined,dispose(){
     display?.dispose();sky.geometry.dispose();sky.material.dispose();source.shadow.dispose();noise.dispose()
     scene.remove(sky,terrain,source,source.target,fill,rim)
   }}
