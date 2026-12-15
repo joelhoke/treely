@@ -3,7 +3,7 @@ import {createTreeRenderer} from '../src/render/index.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 const $=(id:string)=>document.getElementById(id)!
 const log=document.querySelector('pre')!,grid=$('grid')
-const canvas=document.querySelector('canvas')!,r=createTreeRenderer(canvas,{compact:true})
+const canvas=document.querySelector('canvas')!,r=createTreeRenderer(canvas,{compact:!new URLSearchParams(location.search).has('desktop')})
 const key=document.querySelector<HTMLMetaElement>('meta[name="record"]')!.content
 const tick=()=>new Promise<number>(resolve=>requestAnimationFrame(resolve))
 const check=(pass:boolean,msg:string)=>{if(!pass)throw Error(msg)}
@@ -24,7 +24,7 @@ async function capture(record:boolean){
     if(only.length&&!only.includes(p.id))continue
     if((pass==='autumn'||pass==='winter')&&phenology(p.form)==='evergreen')continue
     if(pass==='bloom'&&(!p.display||p.display.bloom==='cone'))continue
-    if(pass==='seed'&&!['pine','oak','ginkgo','sequoia','palm','maple','mangrove'].includes(p.form))continue
+    if(pass==='seed'&&catalog.indexOf(p)<40&&!['pine','oak','ginkgo','sequoia','palm','maple','mangrove'].includes(p.form))continue
     const t=pass==='seed'?0:pass==='juvenile'?.25:pass==='growing'?.65:1
     const season=pass==='bloom'?.155:pass==='autumn'?.656:pass==='winter'?.947:undefined
     const id=p.id+(season?'-'+pass:t===1?'':'-'+t*100)
@@ -67,7 +67,7 @@ task('record',()=>capture(true))
 task('compare',()=>capture(false))
 task('exports',async()=>{
   const loader=new GLTFLoader()
-  for(const p of [...catalog.slice(0,5),catalog[19],catalog[20],catalog[23],catalog[29]])for(const [t,season] of [[0,.39],[.115,.39],[.27,.39],[1,.39],...(['maple','ginkgo'].includes(p.form)?[[1,.656],[1,.947]]:p.display?[[1,.155],[1,.656]]:[])]){
+  for(const p of [...catalog.slice(0,5),catalog[19],catalog[20],catalog[23],catalog[29],...catalog.filter(p=>['fiddle','coco','rambutan','japanese','traveler'].includes(p.form))])for(const [t,season] of [[0,.39],[.115,.39],[.27,.39],[1,.39],...(['maple','ginkgo'].includes(p.form)?[[1,.656],[1,.947]]:p.display?[[1,.155],[1,.656]]:[])]){
     $('state').innerText=p.name+' '+t;await tick()
     const m=generateTree({species:p.id}),s=m.sample({maturity:t,season})
     r.draw(s,{wind:p.form==='pear'?1:0,time:1.24})
@@ -97,10 +97,10 @@ task('exports',async()=>{
       }
     })
     check(meshes>0,'Visible mesh')
-    if(s.reproduction?.bloom)check(asset.scene.getObjectByName('Flowers'),'Missing flowers')
+    if(s.reproduction?.bloom)check(!!asset.scene.getObjectByName('Flowers'),'Missing flowers')
     if(s.reproduction?.fruit){
-      check(asset.scene.getObjectByName('Fruit'),'Missing fruit')
-      check(asset.scene.getObjectByName('Fruiting_spurs'),'Missing woody supports')
+      check(!!asset.scene.getObjectByName('Fruit'),'Missing fruit')
+      check(!!asset.scene.getObjectByName('Fruiting_spurs'),'Missing woody supports')
       const node=asset.scene.getObjectByName('Reproductive_site')
       check(!!node&&node.userData.branch===j.reproductiveSite.branch,'Tracked branch missing')
       check(!!node?.getObjectByName('Fruiting_spur')&&!!node.getObjectByName('Fruit_stalk'),'Missing tracked support')
@@ -129,8 +129,19 @@ task('exports',async()=>{
 })
 task('performance',async()=>{
   for(const [w,h] of [[1280,720],[390,844]]){
+    const target=document.createElement('canvas')
+    target.style.cssText=canvas.style.cssText
+    document.body.append(target)
+    const benchmark=createTreeRenderer(target,{compact:w<760})
+    await benchmark.ready
+    try{
+      await measureFrames(benchmark,target,w,h)
+    }finally{benchmark.dispose();target.remove()}
+  }
+})
+async function measureFrames(r:ReturnType<typeof createTreeRenderer>,canvas:HTMLCanvasElement,w:number,h:number){
     canvas.style.width=w+'px';canvas.style.height=h+'px';canvas.style.top=-h+'px'
-    for(const p of [...catalog.slice(0,5),catalog[19],catalog[20],catalog[29]]){
+    for(const p of [...catalog.slice(0,5),catalog[19],catalog[20],catalog[29],...catalog.filter(p=>['willow','cork','kentia','fiddle','coco','traveler'].includes(p.form))]){
       const m=generateTree({species:p.id})
       $('state').innerText=p.name+' · '+w
       const s=m.sample({maturity:1})
@@ -141,13 +152,11 @@ task('performance',async()=>{
       for(const changing of [true,false]){
         const t0=await tick()
         for(let n=0;n<45;n++){
-          r.draw(changing?m.sample({maturity:.8+.2*n/44}):s,{time:n/60,wind:1})
+          r.draw(changing?m.sample({maturity:.8+.2*n/44}):s,{time:n/60,wind:1,contactQuality:1})
           await tick()
         }
         times.push(Math.round(45000/(performance.now()-t0)))
       }
       log.innerText+=w+' '+p.name+' · '+times.join(' / ')+' FPS growing / mature\n'
     }
-  }
-  canvas.style.cssText=''
-})
+}

@@ -1,3 +1,4 @@
+import {Blade,Springs,prevailing,bladeBudget} from './wind.js'
 import * as T from 'three'
 import {ginkgoSpur} from './ginkgo.js'
 import {pineStudy} from './bakes.js'
@@ -7,15 +8,17 @@ import {thinSurface} from './fruit.js'
 import { leafTexture } from './textures.js'
 
 /** Isolated 3D shoot study at leaf scale. Only allocate it while the inspector is open. */
-export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean) {
-  const rng=randomSource(p.count)
+export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,seed=42,compact=false) {
+  const rng=randomSource(p.count),springs=new Springs(),direction=prevailing(seed)
+  const blades:Blade[]=[]
+  const limit=bladeBudget(compact)
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.003,60)
   const gpu=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
   const orbit=new OrbitControls(camera,canvas),group=new T.Group()
-  const f=p.form,pine=f==='pine',flat=f==='redwood'||f==='cypress'
-  const fan=f==='ginkgo',palm=f==='palm',scales=f==='araucaria'||f==='sequoia'
+  const f=p.form,pine=f==='pine'||f==='yakushima',flat=f==='redwood'||f==='cypress'
+  const fan=f==='ginkgo',palm=['palm','kentia','chonta'].includes(f),scales=['araucaria','sequoia','norfolk','bermuda','azores'].includes(f)
   const needles=pine||flat||scales||f==='spruce'||f==='larch'
-  const pair=['maple','mangrove','dogwood','horse','olive','pomegranate','coffee','spathodea'].includes(f)||palm||(f==='gum'&&juvenile)
+  const pair=['japanese','rainbow','ipe','sausage','ohia','jellyfish','jabuticaba','maple','mangrove','dogwood','horse','olive','pomegranate','coffee','spathodea'].includes(f)||palm||(f==='gum'&&juvenile)
   const key=new T.DirectionalLight(0xfff6d9,2.3)
   key.position.set(-3,5,4)
   scene.add(new T.HemisphereLight(0xf6fffa,0xd1dbaf,2.15),key,group)
@@ -24,7 +27,7 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean) 
   const blade=new T.MeshStandardMaterial({map:skin,alphaTest:.41,side:T.DoubleSide,roughness:.78,vertexColors:true})
   if(!fan){
     blade.bumpMap=skin;blade.bumpScale=needles?.00024:.00077
-    blade.roughness=['pear','cherry','coffee','magnolia'].includes(f)?.53:.7
+    blade.roughness=['rubber','fiddle','umbrella','pear','cherry','coffee','magnolia'].includes(f)?.53:.7
     thinSurface(blade,false)
   }
   const V=T.Vector3
@@ -39,19 +42,23 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean) 
   if(!fan)stick(new V(),new V(0,stemH,0),scales?.14:needles?.037:.021)
   const coords:number[]=[],uv:number[]=[],idx:number[]=[],colors:number[]=[]
   const shade=new T.Color(juvenile&&pine?'#507264':p.colors[1]),lit=new T.Color(p.colors[2])
-  const width=flat||scales?p.leafWidth/p.leafLength:needles?f==='larch'?.038:pine&&!juvenile?.013:.062:juvenile&&f==='gum'?.91:p.leafWidth/p.leafLength
+  const width=f==='horoeka'&&juvenile?.029:flat||scales?p.leafWidth/p.leafLength:needles?f==='larch'?.038:pine&&!juvenile?.013:.062:juvenile&&f==='gum'?.91:p.leafWidth/p.leafLength
   function lamina(origin:T.Vector3,az:number,elevation:number,len:number,roll:number) {
     const a=new V(Math.cos(az),0,Math.sin(az))
     const forward=a.clone().multiplyScalar(Math.cos(elevation)).add(new V(0,Math.sin(elevation),0))
     const side=new V(-a.z,0,a.x).applyAxisAngle(forward,roll)
     const normal=side.clone().cross(forward)
+    const i=blades.length
+    const spring=new Blade(i,az*4.7,p.foliage).orient(origin,forward.clone().multiplyScalar(len),side.clone().multiplyScalar(width*len))
+    if(i<limit)springs.blades.set(i,spring)
+    blades.push(spring)
     const green=shade.clone().lerp(lit,.16+.78*rng())
     const curve=rng()*.14-.07
     const warp=needles||palm?0:.029*len
     for(let j=0;j<=16;j++){
       const t=j/16
       const pivot=origin.clone().addScaledVector(forward,t*len)
-      pivot.y-=(palm?.46:scales?.01:.117)*t*t*len
+      pivot.y-=(scales?.01:p.foliage.droop)*t*t*len
       pivot.addScaledVector(normal,Math.sin(Math.PI*t)*curve*len)
       for(let k=0;k<=4;k++){
         const u=k*.25-.5, i=coords.length/3
@@ -65,7 +72,11 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean) 
       }
     }
   }
-  if(f==='larch'){
+  if(f==='horoeka'&&juvenile){
+    for(let j=0;j<15;j++)lamina(new V(0,.39+j*.05,0),j*2.4,-.94+randomSource(j)()*.23,.96,.08)
+  }else if(f==='coco'||f==='traveler'){
+    lamina(new V(0,stemH,0),.15,1.27,1.85,1.36)
+  }else if(f==='larch'){
     for(let j=0;j<7;j++){
       const az=j*2.4,base=new V(0,(.19+.13*j)*stemH,0)
       const tip=base.clone().add(new V(.105*Math.cos(az),.075,.105*Math.sin(az)))
@@ -74,6 +85,12 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean) 
         const a=i*2.4
         lamina(tip,az+.92*Math.sin(a),.75+.52*Math.cos(a)+.23*rng(),.39+.23*rng(),.89)
       }
+    }
+  }else if(['marginata','corn','ponytail','joshua','plumeria','cabbage'].includes(f)){
+    const count=f==='plumeria'?10:['corn'].includes(f)?16:34
+    for(let j=0;j<count;j++){
+      const t=j/count
+      lamina(new V(0,stemH*(.79+.21*t),0),2.4*j,t*1.54-.14,.84+.31*rng(),.14*rng())
     }
   }else if(needles||f==='dragon'){
     const n=f==='dragon'?36:scales?64:flat?48:pine&&!juvenile?25:88
@@ -85,7 +102,8 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean) 
         const end=origin.clone().add(new V(Math.cos(az)*.047,.045,Math.sin(az)*.047))
         stick(origin,end,.013)
         const elevation=.48+.75*j/n
-        for(const sign of [-1,1])lamina(end,az+sign*.099,elevation+sign*.038,.73+rng()*.27,.47)
+        for(const sign of f==='yakushima'?[-2,-1,0,1,2]:[-1,1])
+          lamina(end,az+sign*.099,elevation+sign*.038,.73+rng()*.27,.47)
       }else lamina(origin,az,.34+j/n*.95,.62+.31*rng(),.34)
     }
   }else if(fan){
@@ -97,6 +115,10 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean) 
       const az=pair?k*Math.PI+(palm?.06:j*.8-.45):j*2.4
       lamina(new V(0,(.3+.68*j/n)*stemH,0),az,palm?.4:.28+j*.15,.75+.28*rng(),1.23)
     }
+  }
+  if(f==='rubber'){
+    const sheath=new T.Mesh(new T.ConeGeometry(.076,.56,21),new T.MeshStandardMaterial({color:'#d47071',roughness:.46}))
+    sheath.name='Stipule';sheath.position.y=stemH+.25;group.add(sheath)
   }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(coords,3))
@@ -133,7 +155,7 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean) 
   const render=()=>gpu.render(scene,camera)
   const controller=new AbortController()
   const real=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.68})
-  if(pine&&!juvenile)pineStudy(controller.signal).then(mesh=>{
+  if(f==='pine'&&!juvenile)pineStudy(controller.signal).then(mesh=>{
     if(controller.signal.aborted){mesh.dispose();return}
     for(const old of group.children)(old as T.Mesh).geometry.dispose()
     group.clear()
@@ -159,10 +181,44 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean) 
   observer.observe(canvas)
   resize()
   orbit.addEventListener('change',render)
-  return ()=>{
+  const base=geo.getAttribute('position').array.slice(),v=new V(),pos=geo.getAttribute('position')
+  let previous=NaN,previousWind=NaN
+  function animate(time:number,wind:number){
+    if(previous===time&&previousWind===wind)return
+    if(time<previous||time-previous>.25||!wind){
+      springs.clear()
+      for(const leaf of blades.slice(0,limit)){
+        leaf.q.fill(0);leaf.v.fill(0);leaf.weight=0;springs.blades.set(leaf.index,leaf)
+      }
+    }
+    previous=time;previousWind=wind
+    springs.advance(time,wind,direction)
+    group.rotation.z=(fan?0:-.28)+wind*.022*Math.sin(1.63*time+direction.x)
+    if(!fan&&group.children.some(o=>(o as T.Mesh).geometry===geo)){
+      for(const leaf of blades){
+        const {q,normal,length,width,index,phase}=leaf
+        for(let j=0;j<=16;j++){
+          const t=j/16
+          const flutter=.076*p.foliage.flutter*wind*Math.sin(8*time+phase-3*t)
+          for(let k=0;k<=4;k++){
+            const id=index*85+j*5+k,u=k/4-.5
+            const motion=t*(length*(q[0]+(q[1]+flutter)*t+q[3]*u*u)+width*q[2]*u)
+            v.fromArray(base,3*id).addScaledVector(normal,motion)
+            pos.setXYZ(id,v.x,v.y,v.z)
+          }
+        }
+      }
+      pos.needsUpdate=true;geo.computeVertexNormals()
+    }
+    render()
+  }
+  function dispose(){
     controller.abort();disposeSpur?.();real.dispose()
     observer.disconnect();orbit.dispose()
     group.children.forEach(mesh=>(mesh as T.Mesh).geometry.dispose())
+    const sheath=group.getObjectByName('Stipule') as T.Mesh<T.BufferGeometry,T.Material>|undefined
+    sheath?.material.dispose()
     twig.dispose();skin.dispose();blade.dispose();gpu.dispose();gpu.forceContextLoss()
   }
+  return Object.assign(dispose,{animate})
 }

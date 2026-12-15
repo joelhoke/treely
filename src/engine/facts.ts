@@ -1,5 +1,5 @@
-import type {Form} from './catalog.js'
-
+import {additionFields} from './additions.js'
+import type {Form} from './registry.js'
 export interface FunFact {
   text:string
   sourceTitle:string
@@ -9,7 +9,8 @@ export interface FunFact {
 const fact=(text:string,sourceTitle:string,sourceUrl:string):FunFact=>({text,sourceTitle,sourceUrl})
 
 // The form key is unique to a species. Require a citation for every profile.
-export const funFacts:Record<Form,FunFact>={
+export const funFacts:Record<Form,FunFact>= {
+  ...additionFields('fact'),
   pine:fact(
     'A stone pine cone takes three years to mature, and fertilization happens about two years after pollination.',
     'EUFORGEN · Italian stone pine',

@@ -345,5 +345,167 @@ export const tallo:Record<string,Survey> = {
   },
   "Sequoia sempervirens": {
     "n": 3
+  },
+  "Plumeria rubra": {
+    "n": 15
+  },
+  "Dracaena reflexa var. angustifolia": {
+    "n": 0
+  },
+  "Ficus lyrata": {
+    "n": 0
+  },
+  "Howea forsteriana": {
+    "n": 0
+  },
+  "Lodoicea maldivica": {
+    "n": 0
+  },
+  "Myristica fragrans": {
+    "n": 0
+  },
+  "Plinia cauliflora": {
+    "n": 0
+  },
+  "Quercus suber": {
+    "n": 3256,
+    "bounds": [
+      2,
+      23.5
+    ],
+    "diameter": {
+      "intercept": -3.23297,
+      "exponent": 1.04369,
+      "logRmse": 0.367489
+    },
+    "crown": {
+      "intercept": -0.451535,
+      "exponent": 1.09432,
+      "logRmse": 0.426525
+    }
+  },
+  "Araucaria heterophylla": {
+    "n": 0
+  },
+  "Dracaena fragrans": {
+    "n": 0
+  },
+  "Ficus elastica": {
+    "n": 0
+  },
+  "Beaucarnea recurvata": {
+    "n": 0
+  },
+  "Pachira aquatica": {
+    "n": 0
+  },
+  "Ficus benjamina": {
+    "n": 6
+  },
+  "Heptapleurum actinophyllum": {
+    "n": 0
+  },
+  "Ficus carica": {
+    "n": 6
+  },
+  "Pinus amamiana": {
+    "n": 0
+  },
+  "Juania australis": {
+    "n": 0
+  },
+  "Sophora toromiro": {
+    "n": 0
+  },
+  "Medusagyne oppositifolia": {
+    "n": 0
+  },
+  "Elaeocarpus bojeri": {
+    "n": 0
+  },
+  "Dendrosicyos socotranus": {
+    "n": 0
+  },
+  "Juniperus bermudiana": {
+    "n": 0
+  },
+  "Juniperus brevifolia": {
+    "n": 0
+  },
+  "Metrosideros polymorpha": {
+    "n": 0
+  },
+  "Thespesia grandiflora": {
+    "n": 0
+  },
+  "Handroanthus impetiginosus": {
+    "n": 95,
+    "bounds": [
+      1.7,
+      46.8
+    ],
+    "diameter": {
+      "intercept": -5.02571,
+      "exponent": 1.37137,
+      "logRmse": 0.295313
+    },
+    "crown": {
+      "intercept": -0.15327,
+      "exponent": 0.72901,
+      "logRmse": 0.290398
+    }
+  },
+  "Bauhinia variegata": {
+    "n": 0
+  },
+  "Kigelia africana": {
+    "n": 4
+  },
+  "Anacardium occidentale": {
+    "n": 3
+  },
+  "Nephelium lappaceum": {
+    "n": 1
+  },
+  "Artocarpus heterophyllus": {
+    "n": 10
+  },
+  "Scalesia pedunculata": {
+    "n": 0
+  },
+  "Melanodendron integrifolium": {
+    "n": 0
+  },
+  "Acer palmatum": {
+    "n": 2
+  },
+  "Melaleuca viminalis": {
+    "n": 0
+  },
+  "Yucca brevifolia": {
+    "n": 0
+  },
+  "Eucalyptus deglupta": {
+    "n": 0
+  },
+  "Pseudopanax crassifolius": {
+    "n": 28,
+    "bounds": [
+      4.7,
+      11.4
+    ],
+    "diameter": {
+      "intercept": -6.95646,
+      "exponent": 2.20085,
+      "logRmse": 0.425866
+    },
+    "crown": {
+      "intercept": -3.01993,
+      "exponent": 1.80549,
+      "logRmse": 0.506315
+    }
+  },
+  "Ravenala madagascariensis": {
+    "n": 0
   }
 }

@@ -1,3 +1,4 @@
+import {shootStudy} from '../src/render/shoot.js'
 import {generateTree} from '../src/engine/index.js'
 import {createTreeRenderer,type DrawOptions} from '../src/render/index.js'
 
@@ -9,7 +10,7 @@ const canvas=document.querySelector('canvas')!, log=document.querySelector('pre'
 const button=document.querySelector('button')!
 const frame=()=>new Promise<number>(resolve=>requestAnimationFrame(resolve))
 const percentile=(xs:number[],p:number)=>xs.length?+xs.sort((a,b)=>a-b)[Math.ceil(p*xs.length)-1].toFixed(2):null
-const species=['pyrus-communis','prunus-avium']
+const species=['pyrus-communis','prunus-avium','ficus-lyrata','plumeria-rubra','lodoicea-maldivica','quercus-suber']
 async function run(){
   canvas.style.width=width+'px';canvas.style.height=height+'px'
   log.textContent=setting+' · '+width+' × '+height+' · fixed pixel ratio 1\n'
@@ -55,9 +56,19 @@ async function run(){
       const name=model.species.form,s=model.sample({maturity:1,season:.155})
       r.draw(s,base);await r.whenReady()
       for(let i=0;i<5;i++){r.draw(s,base);await frame()}
+      const shoot=document.createElement('canvas')
+      shoot.style.cssText='width:310px;height:210px;position:fixed;top:0;right:0'
+      document.body.append(shoot)
+      const study=shootStudy(shoot,model.species,false,model.seed,compact)
+      await sample(name+' animated shoot',90,t=>{
+        const time=t*89/60
+        study.animate(time,1)
+        r.draw(s,{...base,wind:1,time})
+      })
+      study();shoot.remove()
       const eye=r.camera.position.clone(),target=r.orbit!.target.clone()
       await sample(name+' travel',60,progress=>r.draw(s,{...focused,focusTravel:{progress,eye,target}}))
-      await sample(name+' bloom',36,()=>r.draw(s,focused))
+      await sample(name+' bloom',36,t=>r.draw(s,{...focused,time:t*35/60,wind:1}))
       const steps=Array.from({length:60},(_,i)=>model.sample({maturity:1,season:.155+.501*i/59}))
       await sample(name+' scrub',60,t=>r.draw(steps[Math.round(t*59)],focused))
       const ripe=steps.at(-1)!
@@ -75,7 +86,7 @@ async function run(){
     const trees=models.map(m=>m.sample({maturity:1,season:.39}))
     const switched:number[]=[]
     for(let i=0;i<8;i++){
-      const s=trees[i%2],start=await frame()
+      const s=trees[i%trees.length],start=await frame()
       r.draw(s,{...base,speciesTurn:{direction:1,progress:0}})
       await r.whenReady()
       r.draw(s,base)

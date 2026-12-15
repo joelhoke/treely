@@ -3,7 +3,8 @@ import {createServer} from 'vite'
 import {randomBytes} from 'node:crypto'
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 const key=randomBytes(20).toString('hex')
-const ids=[...readFileSync('src/engine/catalog.ts','utf8').matchAll(/profile\('([^']+)'/g)].map(m=>m[1].toLowerCase().replace(' ','-'))
+import {registry} from '../src/engine/registry.ts'
+const ids=registry.map(p=>p.id)
 const files=new Set(ids.flatMap(id=>[id,id+'-25',id+'-65',id+'-0',id+'-autumn',id+'-winter',id+'-bloom']))
 const server=await createServer({
   server:{host:'127.0.0.1',port:4213,strictPort:true,hmr:false,watch:{ignored:["**/.cache/**"]},cors:false},

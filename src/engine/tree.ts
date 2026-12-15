@@ -124,10 +124,10 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
   const rng=randomSource(seed), rand=(a:number,b:number)=>mix(a,b,rng())
   const axes:Branch[]=[]
   const H=p.height*rand(.93,1.065), R=p.width*.5*rand(.91,1.085), D=p.diameter*rand(.94,1.065)
-  const palm=f==='palm', pine=f==='pine', flat=pine||f==='thorn'||f==='flamboyant', tier=['spruce','larch','araucaria','sequoia','redwood','cypress'].includes(f)
-  const upright=tier||['tulip','pear','cherry','coffee','magnolia'].includes(f)||f==='ginkgo'||f==='birch'||f==='gum'
-  const opposed=['maple','mangrove','olive','dogwood','pomegranate','coffee','horse','spathodea'].includes(f)
-  const forked=f==='dragon', pendant=f==='willow'||f==='birch'
+  const palm=['palm','kentia','chonta','coco','traveler'].includes(f), pine=f==='pine', flat=pine||f==='azores'||f==='commonFig'||f==='thorn'||f==='flamboyant', tier=['norfolk','yakushima','spruce','larch','araucaria','sequoia','redwood','cypress'].includes(f)
+  const upright=tier||['bermuda','nutmeg','jabuticaba','rainbow','horoeka','daisy','tulip','pear','cherry','coffee','magnolia'].includes(f)||f==='ginkgo'||f==='birch'||f==='gum'
+  const opposed=['maple','jellyfish','jabuticaba','japanese','ipe','ohia','sausage','mangrove','olive','dogwood','pomegranate','coffee','horse','spathodea'].includes(f)
+  const forked=['dragon','marginata','corn','ponytail','plumeria','joshua','cabbage'].includes(f), pendant=['willow','birch','weeping','bottlebrush'].includes(f)
   const bend=rand(0,PI*2), twist=rand(0,PI*2)
   let points=0
 
@@ -149,13 +149,14 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
     points+=path.length;axes.push(b)
     return b
   }
-  const stemH=H*(palm?.774:upright?.99:forked?.54:f==='baobab'?.62:flat?.796:.82)
+  const cane=['marginata','corn','ponytail','joshua','horoeka','fiddle','rubber','umbrella','plumeria'].includes(f)
+  const stemH=H*(palm?(['coco','traveler'].includes(f)?.67:.774):upright?.99:forked?.54:f==='baobab'||f==='cucumber'?.62:flat?.796:.82)
   const N=palm?84:42
   const trunk:Point[]=[]
   for(let i=0;i<=N;i++) {
     const u=i/N
-    const wobble=palm?.126*sin(u*2.22):(.013+.035*(1-p.dominance))*u+(pine?.052*sin(u*6.7)*u:0)
-    const dist=H*wobble
+    const wobble=palm?(f==='palm'?.126:.016)*sin(u*2.22):(.013+.035*(1-p.dominance))*u+(pine?.052*sin(u*6.7)*u:0)
+    const dist=H*(f==='azores'?wobble+.114*sin(6.3*u)*u:wobble)
     trunk.push([dist*cos(bend)+H*(pine?.021:.007)*sin(u*10)*u,stemH*(palm?1-pow(1-u,3.4):u),dist*sin(bend)+H*.008*sin(u*14)*u])
   }
   const stem=axis(null,0,'stem',trunk,D/2,0,palm?.93:.757,1,2,.025)
@@ -163,6 +164,15 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
     const u=i/N
     stem.buds[i]=max(0,(i-1)/(N-1)*(palm?.84:.672))
     stem.radius[i]=D*.5*(palm?(.98-.16*u+ .2*Math.exp(-u*26)):pow(1-.986*u,f==='baobab'?.4:pine?.63:.74)*(1+.72*Math.exp(-u*46)))
+  }
+  if(f==='cucumber'){
+    stem.radius=stem.radius.map((_,i)=>D*.5*(.17+1.02/(1+Math.exp(13*(i/N-.64)))))
+  }
+  if(f==='ponytail'||f==='money'){
+    for(let j=0;j<stem.radius.length;j++){
+      const u=j/N
+      stem.radius[j]*=f==='ponytail'?1+2.7*Math.exp(-54*u*u):1+.59*Math.exp(-27*u)
+    }
   }
   // Normalize the fluted stem profile at the measurement plane (1.30 m).
   const lo=trunk.findIndex(v=>v[1]>1.3)-1
@@ -191,8 +201,8 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
   for(let i=0;i<rootCount;i++){
     const stilt=f==='mangrove', buttress=f==='kapok'||f==='cypress'
     const site=stilt?3+i%10:buttress?3+i%5:1
-    support(stem,site,i*turn+rand(-.2,.2),stilt?rand(.23,.55)*R:D*rand(.77,f==='baobab'?1.18:1.9),
-      D*(stilt?.15:buttress?.35:f==='baobab'?.136:.239),stilt?H*.064:-D*.06,nodeTime(stem,site)+rng()*.19)
+    support(stem,site,i*turn+rand(-.2,.2),stilt?rand(.23,.55)*R:D*rand(.77,f==='baobab'||f==='cucumber'?1.18:1.9),
+      D*(stilt?.15:buttress?.35:f==='baobab'||f==='cucumber'?.136:.239),stilt?H*.064:-D*.06,nodeTime(stem,site)+rng()*.19)
   }
 
   if(f==='mangrove'){
@@ -213,23 +223,26 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
   if(palm) {
     for(let i=0;i<N;i++){
       const site=i+1, start=stem.buds[site]+.022
-      const az=i*turn+twist, rank=clamp((N-1-i)/(p.count-1))
+      const az=f==='traveler'?(i%2?PI:0)+.29+.032*sin(twist+3*i):i*turn+twist
+      const rank=f!=='palm'&&i<N-p.count?.14+.78*((i*7)%13)/13:clamp((N-1-i)/(p.count-1))
       const origin=trunk[site]
       const path:Point[]=[]
-      const angle=(-.11+rank*1.75)*p.angle/81
+      const angle=f==='traveler'?.055+rank*1.37:(-.11+rank*1.75)*p.angle/81
       const len=R*rand(.96,1.15)*(.82+.18*rank)
+      const fan=['coco','traveler'].includes(f)
       for(let j=0;j<=20;j++){
         const v=j/20
-        const frond=plus(origin,len*v*sin(angle+.3*v),az+.06*v*v,len*v*cos(angle+v*.82))
+        const frond=fan?plus(origin,len*v*sin(angle),az,len*v*cos(angle+.26*v)):
+          plus(origin,len*v*sin(angle+.3*v),az+.06*v*v,len*v*cos(angle+v*.82))
         frond[1]=Math.max(.039*H,frond[1])
         if(j===0)frond[1]=origin[1]
         path.push(frond)
       }
-      axis(stem,site,'frond',path,.006*H,start,min(.105,.988-start),1,i<N-p.count?start+.31:2,.035)
+      axis(stem,site,'frond',path,.006*H,start,min(fan?.055:.105,.988-start),1,i<N-p.count?start+(f==='palm'?.31:.194):2,.035)
     }
   } else {
     // Transient juvenile layers. These are progressively lost as the crown rises.
-    for(let i=1;i<=Math.floor(N*p.base*H/stemH);i++){
+    for(let i=1;!cane&&i<=Math.floor(N*p.base*H/stemH);i++){
       const site=i, born=stem.buds[i]+(pine?.036:.012)
       for(let j=0;j<(tier||pine?3:2);j++){
         const az=i*turn+j*PI*.67+twist, distance=R*rand(.095,.24)
@@ -246,7 +259,7 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
     for(let i=0;i<p.count;i++){
       const group=opposed?2:tier?(f==='araucaria'?6:5):1
       const level=Math.floor(i/group)/Math.ceil(p.count/group)
-      const site=clamp(first+Math.round(level*(N-first))+(tier&&f!=='araucaria'?Math.round(rand(-2,2)):0),first,N)
+      const site=clamp(first+Math.round(level*(N-first))+(tier&&f!=='araucaria'&&f!=='norfolk'?Math.round(rand(-2,2)):0),first,N)
       const a=twist+Math.floor(i/group)*turn+(i%group)*PI*2/group+rand(-.15,.15)
       const v=trunk[site], shape=tier?(f==='araucaria'?1-.5*level:pow(1-level,.76)):upright?pow(1-level,.46):1-.64*pow(level,1.7)
       const d=R*shape*rand(.55,pine?.95:.81)*(tier?1.12:1)
@@ -254,6 +267,16 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
       let rise=tier?d*(Math.tan(incline)-.22+.40*level):
         (H-v[1])*(upright?.63:flat?.53:.56)*rand(.68,1.11)*(.72+.45*sin(incline))
       if(forked)rise=(.105+.037*level)*H
+      if(cane&&forked)rise=H*rand(.18,.31)
+      if(f==='japanese')rise*=.33+.56*level
+      if(f==='joshua')rise+=H*rand(-.093,.06)
+      if(f==='azores')rise*=.5+.37*level
+      if(f==='bermuda')rise*=.63+.42*level
+      if(f==='nutmeg')rise*=.58+.37*level
+      if(f==='cashew'||f==='sausage')rise*=.61+.33*level
+      if(f==='ohia')rise*=.58+.61*level
+      if(f==='commonFig')rise*=.57+.54*level
+      if(f==='cork')rise*=.39+.73*level
       if(f==='baobab')rise*=.81+.33*level
       if(f==='oak')rise*=.39+.74*level
       if(f==='banyan')rise*=.65
@@ -273,11 +296,11 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
       }
       if(f==='ginkgo'||f==='maple')rise*=.54+.43*level
       if(f==='maple')rise*=.97+.3*sin(PI*level)
-      const end=plus(v,forked?d*.55:d,a,rise)
+      const end=plus(v,forked?d*(cane?.81:.55):d,a,rise)
       const radius=min(stem.radius[site]*.84,D*(tier?.073:f==='baobab'?.102:forked?.218:pine?.299:f==='oak'?.225:.166)*rand(.7,1.25)*(1-.56*level))
       const born=nodeTime(stem,site)-.025
       const limb=axis(stem,site,'branch',pathBetween(v,end,9,
-        tier?-d*.11:f==='willow'?d*.12:pine?d*.026*sin(a*7):rand(-.08,.1)*d,tier?.037:pine?.068:f==='oak'?.139:f==='baobab'?.109:.087),radius,born,min(.274,.82-born),1,2,tier?.068:pine?.245:forked?.76:f==='baobab'?.34:.22)
+        cane&&forked?-.14*d:f==='norfolk'?d*.018:tier?-d*.11:f==='willow'?d*.12:pine?d*.026*sin(a*7):rand(-.08,.1)*d,tier?.037:pine?.068:f==='oak'?.139:f==='baobab'?.109:.087),radius,born,min(.274,.82-born),1,2,tier?.068:pine?.245:forked?.76:f==='baobab'?.34:.22)
       primaries.push(limb)
       ceiling[limb.id]=H*(pine?rand(.942,1.033):!tier&&!flat&&!forked?
         ((f==='maple'||f==='ginkgo'?.56+.494*level:f==='oak'?.47+.59*level:f==='baobab'?.84+.22*level:.726+.32*level)+rand(-.085,.087)):1)
@@ -285,6 +308,7 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
         const k=3+i%3
         support(limb,k,a+.33,R*rand(.28,.52),D*rand(.07,.145),H*.026,nodeTime(limb,k)+.071)
       }
+      if(f==='rubber'&&i<4)support(limb,6+i%3,a,R*.018,D*.035,0,nodeTime(limb,7)+.06)
       if(f==='banyan'&&i<12) support(limb,5+i%4,a,R*.033,D*rand(.06,.14),0,nodeTime(limb,8)+.03)
     }
     let generation=primaries
@@ -334,8 +358,13 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
             if(f==='magnolia')dy+=.14*d*cos(theta*2+turn*j)
           }
           if(f==='flamboyant'&&order>=3)d*=.86
+          if(f==='japanese')dy*=.51
+          if(f==='joshua')dy+=.061*H
+          if(f==='orchid'&&order>2)dy-=.32*d
+          if(f==='ipe'&&terminal)dy+=.38*d
           if(f==='cassia'&&order===p.orders)dy-=.54*d
-          if(tier)dy=d*rand(-.46,.4)+(f==='araucaria'?d*.77:0)
+          if(f==='norfolk')dy=.15*d*sin(a*4+order)
+          else if(tier)dy=d*rand(-.46,.4)+(f==='araucaria'?d*.77:0)
           if(f==='redwood'||f==='cypress'){
             const tuft=f==='redwood'?.043:.03
             dy+=H*tuft*(.23+.77*sin(theta*5+j*turn+order))*pow(.68,order-2)
@@ -347,11 +376,11 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
             if(order===3)dy-=H*(.011+.02*(.5+.5*sin(j*8)))*(.36+radial)
           }
           if(f==='baobab'&&order>=3)dy+=d*(.13+.68*sin(a*2+theta+j))
-          if(f==='oak'&&order>=2)dy+=d*(.17+.63*sin(a+theta+turn*j))
+          if((f==='oak'||f==='azores')&&order>=2)dy+=d*(.17+.63*sin(a+theta+turn*j))
           if(forked)dy=Math.max(H*.014,dy*.86+H*(.014-.035*radial))
-          if(pendant&&order>=(f==='birch'?4:3)) {
+          if(pendant&&order>=(f==='birch'||f==='weeping'?4:3)) {
             d*=f==='willow'?.35:.57
-            dy=-H*rand(.08,f==='willow'?.33:.147)
+            dy=f==='bottlebrush'?-H*rand(.038,.136):f==='weeping'?-H*rand(.023,.083):-H*rand(.08,f==='willow'?.33:.147)
           }
           const test=(angle:number)=>plus(start,d,angle,max(-start[1]+H*.025,dy))
           let end=test(a), light=exposure(end)
@@ -396,7 +425,7 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
   }
   // Estimate conducting area at each fork from the surviving distal shoots.
   // Blend the pipe rule with the species taper and retain the measured DBH plane.
-  if(!palm&&f!=='dragon'){
+  if(!palm&&!forked){
     const loads=axes.map(b=>new Float64Array(b.radius.length))
     for(let k=axes.length-1;k>0;k--){
       const b=axes[k]
@@ -448,7 +477,7 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
   }
   // All dragon-tree rosettes are terminal. Reserve time after bifurcation
   // for blades to unfold at the tips, including the last generation.
-  if(forked)finish/=.941
+  if(forked)finish/=f==='dragon'?.941:.824
   for(const b of axes){
     b.duration/=finish
     for(let j=0;j<b.buds.length;j++)b.buds[j]/=finish

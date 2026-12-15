@@ -1,3 +1,4 @@
+import {enclosedFlowers} from './traits.js'
 import {mix,smooth,type Specimen} from './tree.js'
 import type {Species} from './catalog.js'
 import {reproductiveState} from './reproduction.js'
@@ -38,7 +39,8 @@ export function fruitDevelopment(p:Species,season:number){
     buds*(1-ramp(season,.705,.866))
   const swell=drupe?.44*ramp(season,.2,.346)+.56*ramp(season,.422,.607):ramp(season,.197,.558)
   const ripe=ramp(season,.4,.647)
-  const phase=cone?'Cones':!size?'Rest':season<.18?'Bloom':season<.255?'Petal fall':
+  const enclosed=enclosedFlowers(f)
+  const phase=cone?'Cones':!size?'Rest':season<.18?(enclosed?'Enclosed flowers':'Bloom'):season<.255?(enclosed?'Pollination':'Petal fall'):
     drupe&&season>=.346&&season<.422?'Pit hardening':season<.451?'Fruit set':season<.624?'Ripening':'Mature fruit'
   let note=season<.18?'Follow a single flower through successful pollination and fruit set.':
     season<.255?'After fertilization, the floral parts wither and the ovary begins to swell.':
@@ -53,7 +55,25 @@ export function fruitDevelopment(p:Species,season:number){
     'The ovary develops into a fruit while the ovules develop into seeds.'
   if(phase==='Pit hardening')note='Growth slows while the inner wall hardens. The flesh expands again before ripening.'
   if(f==='dogwood')note='Four showy bracts surround a cluster of tiny flowers. Individual flowers can set red drupes.'
-  if(cone)note='Seeds develop on the scales of the cone.'
+  if(enclosed)note=season<.255?
+    'Cutaway · The fig’s flowers face inward. A tiny opening called the ostiole connects the cavity to the outside.':
+    'The fleshy receptacle enlarges around many small, one-seeded fruits.'
+  if(f==='japanese'&&season>.255)note='Two winged fruits develop side by side. Each separates and spins away with one seed.'
+  if(f==='nutmeg'&&season>.27)note='The yellow wall splits around a dark seed. The red net is the aril, the spice called mace.'
+  if(f==='plumeria'&&season>.27)note='Two follicles develop from one flower. Each splits along one seam to free winged seeds.'
+  if(f==='cork')note=season<.255?'Small male flowers hang in catkins. Female flowers develop separately.':'A scaly cup encloses the base of the acorn.'
+  if(f==='jabuticaba')note='Older wood bears both the white flowers and the purple berries that follow them.'
+  if(cone)note=['azores','bermuda'].includes(f)?'The fleshy, fused scales form a berry-like seed cone.':'Seeds develop on the scales of the cone.'
+  if(f==='traveler')note='The boat-shaped bract protects the flowers. The capsule opens to reveal seeds wrapped in blue arils.'
+  if(f==='bottlebrush')note='Scarlet filaments surround the axis. The leafy shoot grows beyond the flower cluster.'
+  if(f==='daisy'||f==='cabbage')note='A ring of ray florets surrounds the tiny disc florets of a single flower head.'
+  if(f==='jackfruit')note='Tiny flowers share a dense spike. Many of their structures fuse to form one multiple fruit.'
+  if(f==='cashew'&&season>.21)note='The green hook is the true fruit. The red cashew apple develops from its swollen stalk.'
+  if(f==='rambutan'&&season>.3)note='Soft spines cover the ripening rind. A fleshy coating surrounds the single seed.'
+  if(f==='ipe'&&season<.21)note='Pink trumpets open in clusters while the branches are still bare.'
+  if(f==='sausage')note='Dark flowers open at night. Long, strong stalks suspend woody fruit below the spreading branches.'
+  if(f==='jellyfish'&&season>.27)note='The capsule spreads into a parasol of narrow valves around a central column.'
+  if(f==='toromiro')note=season<.255?'Reconstruction from cultivated trees. The broad upper petal forms a banner.':'The growing pod holds a row of hard seeds.'
   return {size,shed,swell,ripe,phase,note,core,drupe}
 }
 
@@ -63,7 +83,10 @@ export function replayParent(s:Specimen,t:number):Specimen{
   const p=s.model.species
   if(!p.display||s.season>=.647&&s.season<=.705)return s
   const next=s.season>.705?1.656:.656
-  const season=mix(s.season,next,ramp(t,.005,.39))%1
+  // When starting at fruit set, let the lens reach the woody capsule
+  // before it opens. An earlier start still needs the full bloom cycle.
+  const open=p.form==='traveler'&&s.season>=.31&&s.season<.52
+  const season=mix(s.season,next,open?ramp(t,.16,.43):ramp(t,.005,.39))%1
   return {...s,season,reproduction:reproductiveState(p.display,1,season),seasonName:seasonName(p,season)}
 }
 
@@ -79,8 +102,10 @@ export function releaseStage(s:Specimen,t:number,timing:ReplayTiming){
     if(f==='mangrove')return phase('Vivipary','The young plant grows while still attached to its parent.')
     if(f==='ginkgo')return phase('Seed coat','The soft outer layer belongs to the seed itself.')
     if(f==='palm')return phase('Coconut','The seed and its fibrous husk descend together.')
+    if(f==='traveler')return phase('Open capsule','Three woody sections spread apart, revealing rows of blue arils.')
+    if(d?.bloom==='cone'&&d.whole)return phase('Fleshy cone','A whole seed cone leaves the juniper shoot.')
     if(f==='pine'||d?.bloom==='cone')return phase('Cone','A seed is released from between the scales.')
-    if(f==='oak')return phase('Acorn','A shallow cup holds the base of the acorn.')
+    if(f==='oak'||f==='cork')return phase('Acorn','A shallow cup holds the base of the acorn.')
     if(f==='dragon')return phase('Dispersal','A single round seed comes free of the orange fruit.')
     if(f==='brazil')return phase('Dispersal','The heavy, woody fruit carries a whole cluster of seeds.')
     if(f==='maple')return phase('Dispersal','A single wing extends from one side of the fruit.')
@@ -102,12 +127,13 @@ export function releaseStage(s:Specimen,t:number,timing:ReplayTiming){
     if(timing.wing)return phase('Falling','The thin wing catches the air and slows the falling seed.')
     if(f==='mangrove')return phase('Falling','A living propagule falls toward the water.')
     if(f==='palm')return phase('Falling','The thick husk cushions the seed.')
-    if(f==='oak')return phase('Falling','The acorn falls clear of its cup.')
+    if(f==='traveler')return phase('Falling','A dark seed slips from the lower section, still wrapped in its blue aril.')
+    if(f==='oak'||f==='cork')return phase('Falling','The acorn falls clear of its cup.')
     return phase('Falling','The seed drops away from the branch.')
   }
   if(f==='mangrove')return phase('Floating','The buoyant propagule can drift before it tips upright and anchors in mud.')
   if(f==='palm')return phase('Intact husk','The embryo draws on endosperm inside the coconut as the first shoot emerges.')
-  if(f==='oak')return phase('Acorn','The shell protects the embryo. The root emerges first.')
+  if(f==='oak'||f==='cork')return phase('Acorn','The shell protects the embryo. The root emerges first.')
   if(o.kind==='samara')return phase('Landing','The wing comes to rest beside the seed.')
   if(o.kind==='cotton')return phase('Landing','The seed settles among its silky fibers.')
   if(f==='dragon')return phase('Landing','The seed rests on the soil. Its first shoot will be a narrow green spear.')

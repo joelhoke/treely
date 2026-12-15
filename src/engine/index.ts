@@ -1,5 +1,6 @@
 export * from './catalog.js'
 export * from './tree.js'
+export {enclosedFlowers} from './traits.js'
 export * from './records.js'
 export { origins, type Origin } from './origins.js'
 export {development,leafSeason,shedsLeaves,phenology,fullLeaf,seasonStops,seasonIndex,seasonTransition,seasonName,type SeasonKind,type Debris} from './development.js'

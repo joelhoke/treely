@@ -1,10 +1,12 @@
 import './style.css'
-import { catalog, generateTree, releaseStage, fruitDevelopment, bloomTransition, replayTiming, type ReplayTiming, reproductiveState, fullLeaf, shedsLeaves, seasonTransition, seasonStops, seasonIndex, seasonName, measure, specimenAttribution, toJSON, toCSV, type Model, type Specimen, type Species } from './engine/index.js'
+import {coordinates,normalize,searchText,statusLabel} from './geography.js'
+import type {botanicalGlobe} from './globe.js'
+import { enclosedFlowers, catalog, generateTree, releaseStage, fruitDevelopment, bloomTransition, replayTiming, type ReplayTiming, reproductiveState, fullLeaf, shedsLeaves, seasonTransition, seasonStops, seasonIndex, seasonName, measure, specimenAttribution, toJSON, toCSV, type Model, type Specimen, type Species } from './engine/index.js'
 import { createTreeRenderer, lights, type DrawOptions, type Lighting, type Setting, type TreeRenderer } from './render/index.js'
 import { surfaces } from './render/bark.js'
 import { shootStudy } from './render/shoot.js'
 import { icon } from './icons.js'
-import { floweringStage } from './lifecycle.js'
+import { floweringStage, playbackProgress, playbackSeconds } from './lifecycle.js'
 import { growthNote } from './narrative.js'
 
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
@@ -47,7 +49,8 @@ let explicitLight=Object.hasOwn(lights,args.get('light')||'')
 let lighting:Lighting=explicitLight?args.get('light') as Lighting:presets[setting]
 let azimuth=lights[lighting].angle,selected=-1,reproductive=true,open=''
 let r:TreeRenderer,model:Model,s:Specimen
-let disposeDetail:(()=>void)|undefined,detailPhase:boolean|undefined
+let breeze=!reduce.matches,contacts=1
+let disposeDetail:ReturnType<typeof shootStudy>|undefined,detailPhase:boolean|undefined
 let last=0, anim=0, exportBusy=false, toast=0, lastAction=0,dirty=true
 let panelShift=0,panelLift=0,frameBudget=0,frames=0,quality=1, lastStats=-1
 const show=(id:string,content:string)=>{if($(id).innerHTML!==content)$(id).innerHTML=content}
@@ -243,7 +246,11 @@ function clearInspection(restore=false){
   disposeDetail=undefined
   detailPhase=undefined
 }
+let globe:ReturnType<typeof botanicalGlobe>|undefined
 function close(keepLayers=false){
+  if(open==='atlas'){
+    globe?.dispose();globe=undefined;last=0;dirty=true
+  }
   if(!keepLayers&&(open==='inspect'||open==='export')){reproductive=true;dirty=true}
   if(open==='inspect'){
     if(tracking&&keepLayers)pinView()
@@ -270,32 +277,42 @@ function atlas(bloom=false){
     {label:'Flowers & fruit',symbol:'flower',match:(p:Species)=>p.display&&p.display.bloom!=='cone'},
     {label:'Seasonal foliage',symbol:'leaf',match:(p:Species)=>shedsLeaves(p.form)},
     {label:'Evergreens',symbol:'evergreen',match:(p:Species)=>!shedsLeaves(p.form)},
+    {label:'Island endemics',symbol:'pin',match:(p:Species)=>p.islandEndemic},
+    {label:'Houseplants',symbol:'case',match:(p:Species)=>p.houseplant},
     {label:'Conifers',symbol:'conifer',match:(p:Species)=>['Pinaceae','Cupressaceae','Araucariaceae'].includes(p.family)}
   ]
-  const controls=`<label class="search">${icon('search')}<input type="search" autocomplete="off" id="search" aria-label="Search species" placeholder="Search by name, family or region"></label>
+  const controls=`<div class="atlas-header">
+    <div class="atlas-view" role="group" aria-label="Species view">
+      <button id="gridView" aria-pressed="true" aria-controls="cards">${icon('grid',15)}Grid</button>
+      <button id="globeView" aria-pressed="false" aria-controls="globe">${icon('globe',16)}Globe</button>
+    </div><label class="search">${icon('search')}<input type="search" autocomplete="off" id="search" aria-label="Search species" placeholder="${mobile()?'Search':'Search by name, family, island or region'}"></label></div>
     <div class="atlas-filters" role="toolbar" aria-label="Filter species">
-      ${filters.map(f=>`<button aria-controls="cards">${icon(f.symbol,16)}${f.label}</button>`).join('')}
+      ${filters.map(f=>`<button aria-controls="cards globe">${icon(f.symbol,16)}${f.label}</button>`).join('')}
       <span id="resultCount" class="mono" role="status"></span>
     </div>`
   menu('atlas','Species atlas',`<div id="cards">${catalog.map((p,i)=>`<button class="card" aria-current="${i===index}" title="${p.scientific}">
       <span class="thumb"><img alt="" src="/atlas/${p.id}.webp"></span><span>${p.name}</span></button>`).join('')}
-      <p hidden id="empty" role="status">No trees match this search.</p></div>`,controls)
+      <p hidden id="empty" role="status">No trees match this search.</p></div><div id="globe" hidden></div>`,controls)
   const q=$<HTMLInputElement>('search')
   const buttons=[...panel.querySelectorAll<HTMLButtonElement>('.atlas-filters button')]
   let filter=bloom?1:0
   const cards=[...panel.querySelectorAll<HTMLButtonElement>('.card')]
   cards.forEach((card,i)=>card.onclick=()=>choose(i,{phase:filter===1?seasonStops[0]:fullLeaf}))
+  const labels=catalog.map(searchText)
+  const map=$('globe'),grid=$('cards')
+  let shown:number[]=[]
   function search(){
-    const query=q.value.trim().toLowerCase()
+    const query=normalize(q.value)
     const collection=filters[filter]
-    let matches=0
+    shown=[]
     cards.forEach((card,i)=>{
       const p=catalog[i]
-      card.hidden=!collection.match(p)||![p.scientific,p.region,p.family,p.name,p.description].join(' ').toLowerCase().includes(query)
-      if(!card.hidden)matches++
+      card.hidden=!collection.match(p)||!query.split(' ').every(term=>labels[i].includes(term))
+      if(!card.hidden)shown.push(i)
     })
-    $('empty').hidden=matches!==0
-    $('resultCount').textContent=matches+' species'
+    $('empty').hidden=shown.length!==0
+    $('resultCount').textContent=shown.length+' species'
+    globe?.filter(shown,!!query)
     panel.scrollTop=0
   }
   function applyFilter(next:number){
@@ -320,6 +337,25 @@ function atlas(bloom=false){
       applyFilter(next);buttons[next].focus()
     }
   })
+  async function view(on:boolean){
+    grid.hidden=on;map.hidden=!on
+    $('gridView').setAttribute('aria-pressed',String(!on))
+    $('globeView').setAttribute('aria-pressed',String(on))
+    panel.scrollTop=0
+    if(!on){globe?.dispose();globe=undefined;return}
+    if(globe)return
+    map.innerHTML='<p role="status">Loading globe…</p>'
+    try{
+      const {botanicalGlobe}=await import('./globe.js')
+      if(!map.isConnected||map.hidden||globe)return
+      globe=botanicalGlobe(map,index,i=>cards[i].click())
+      globe.filter(shown,!!normalize(q.value))
+    }catch(err){
+      if(map.isConnected)map.innerHTML='<p role="alert">Globe unavailable. Choose Grid to browse the collection.</p>'
+      console.error(err)
+    }
+  }
+  bind('gridView',()=>view(false));bind('globeView',()=>view(true))
   q.oninput=search
   applyFilter(filter)
   q.onkeydown=e=>{if(e.key==='Enter')cards.find(v=>!v.hidden)?.click()}
@@ -445,6 +481,9 @@ function sources(){
     p.display.bloom==='cone'?'Foliage is enlarged for visibility. Cone sizes follow the species profile.':
     'Foliage and flowers are enlarged for visibility. Fruit sizes follow the species profile.'
   menu('sources','Sources',`<h3>${p.name} · ${p.family}</h3><p>${p.description}</p>
+    <h3>${statusLabel[p.location.status]}</h3>
+    <p>${p.location.label} · ${coordinates(p)} (approximate)</p>
+    <a href="${p.location.source}" target="_blank" rel="noopener noreferrer">Range source ${icon('external',14)}</a>
     <h3>${p.origin.habitat}</h3><p>${p.origin.description}</p>
     ${factCallout(p,true)}
     ${s.seasonName==='Evergreen'?'':'<p class="note">Compare seasons at a fixed growth stage to see changes in foliage. Timing and colors are estimates.</p>'}
@@ -483,6 +522,7 @@ function updateStudy(){
   const label=renewal?.phase??phase.phase
   input.setAttribute('aria-valuetext',label)
   show('fruitPhase',label)
+  $('figKey')?.toggleAttribute('hidden',!!renewal||s.season>=.255)
   show('fruitNote',renewal?'The fruit falls away. In the next flowering season, a new bud opens on this shoot.':phase.note)
 }
 function inspector(initial?:Study){
@@ -496,6 +536,7 @@ function inspector(initial?:Study){
       <div id="shoot"></div>
       <span>${icon('orbit',16)}3D shoot</span>
     </div>
+    <button id="breeze" class="pill" aria-pressed="${breeze}"></button>
     ${factCallout(p)}
     <section id="leafDetail"><h3>${p.leaf}</h3><p id="leafNotes"></p></section>
     <div class="line">
@@ -508,6 +549,13 @@ function inspector(initial?:Study){
       ${p.display?`<div id="fruitStudy" hidden>
         <div class="stage-head"><strong id="fruitPhase"></strong><span>Time-lapse</span></div>
         <input type="range" min="0" max="1000" id="fruitTime" aria-label="Reproductive stage" ${p.display.bloom==='cone'?'hidden':''}>
+        ${enclosedFlowers(p.form)?`<svg id="figKey" role="img" viewBox="0 0 276 90" aria-label="Fig cutaway. A small ostiole leads to the cavity in the receptacle. Tiny flowers line its inner surface.">
+          <circle cx="48" cy="45" r="38" fill="#748a41" stroke="#e8bd88" stroke-width="4"/>
+          <circle cx="48" cy="45" r="28" fill="#493e25" stroke="#ed9484" stroke-width="10" stroke-dasharray="4 3"/>
+          <circle cx="48" cy="78" r="5" fill="#773429" stroke="#e3ab86"/>
+          <path d="M67 12H118 M75 45H118 M53 78H118" stroke="currentColor" fill="none" opacity=".76"/>
+          <text x="125" y="17">Receptacle wall</text><text x="125" y="49">Enclosed flowers</text><text x="125" y="82">Ostiole</text>
+        </svg>`:''}
         <p id="fruitNote" class="note"></p>
       </div>
       <label class="setting">Show ${p.display.bloom==='cone'?'cones':'flowers & fruit'}<input type="checkbox" id="reproductive" checked></label>`:''}
@@ -520,6 +568,12 @@ function inspector(initial?:Study){
     <p class="note">Crown spread is the mean horizontal span. DBH is stem diameter at 1.3 m.</p>
     <div id="branch" class="line"></div>
     <div class="line wide"><button class="pill" id="home">${icon('reset')}Recenter</button><button class="pill" id="read">${icon('sources')}Sources</button></div>`,heading)
+  function refreshBreeze(){
+    $('breeze').innerHTML=icon(breeze?'pause':'play',16)+(breeze?'Pause breeze':'Resume breeze')
+    $('breeze').setAttribute('aria-pressed',String(breeze))
+  }
+  refreshBreeze()
+  bind('breeze',()=>{breeze=!breeze;last=0;dirty=true;refreshBreeze()})
   function clearLayers(){
     selected=-1;reproductive=true
     reset()
@@ -597,7 +651,7 @@ function inspector(initial?:Study){
 }
 function refreshDetail(){
   const p=model.species
-  const juvenile=(p.form==='pine'||p.form==='gum')&&maturity<.5
+  const juvenile=['pine','gum','horoeka'].includes(p.form)&&maturity<.5
   if(detailPhase===juvenile)return
   disposeDetail?.()
   detailPhase=juvenile
@@ -606,13 +660,15 @@ function refreshDetail(){
   view.setAttribute('aria-label',p.name+' 3D shoot. Drag to rotate, scroll or pinch to zoom.')
   view.title='Drag to rotate · Scroll or pinch to zoom'
   $('shoot').replaceChildren(view)
-  disposeDetail=shootStudy(view,p,juvenile)
+  disposeDetail=shootStudy(view,p,juvenile,seed,mobile())
   const unit=p.leafWidth<.01?'mm':'cm',scale=unit==='mm'?1000:100
   const dims=[p.leafLength,p.leafWidth].map(n=>Number((n*scale).toFixed(1))).join(' × ')+' '+unit
-  $('leafDetail').querySelector('h3')!.textContent=juvenile?(p.form==='pine'?'Single juvenile needles':'Paired, rounded juvenile leaves'):p.leaf
-  $('leafNotes').textContent=p.form==='pine'?(juvenile?'Short needles grow singly, 1.5–4 cm long.':'Two needles share a sheath. Each is typically 10–18 cm long.'):
+  $('leafDetail').querySelector('h3')!.textContent=juvenile?(p.form==='horoeka'?'Descending juvenile blades':p.form==='pine'?'Single juvenile needles':'Paired, rounded juvenile leaves'):p.leaf
+  $('leafNotes').textContent=p.form==='horoeka'&&juvenile?'Long bronze blades point downward before the crown branches.':
+    p.form==='yakushima'?'Five needles share each bundle. A seed has only a vestige of a wing.':
+    p.form==='pine'?(juvenile?'Short needles grow singly, 1.5–4 cm long.':'Two needles share a sheath. Each is typically 10–18 cm long.'):
     p.form==='ginkgo'?'Five leaves on a short shoot. Blades are typically 5–8 cm wide, with 5–8 cm stalks.':
-    (p.form==='palm'?'Leaflet':juvenile?'Adult leaf':'Leaf')+' reference · '+dims+' (length × width)'
+    (['palm','kentia','chonta'].includes(p.form)?'Leaflet':juvenile?'Adult leaf':'Leaf')+' reference · '+dims+' (length × width)'
 }
 const metric=(name:string,v:string)=>`<div><small>${name}</small><strong>${v}</strong></div>`
 function updateInspector(){
@@ -706,7 +762,7 @@ function attach(){
     turn=undefined
     const t=+range.value/1000
     if(replay){
-      elapsedReplay=t*replay.duration;flight=replay.progress(elapsedReplay)
+      elapsedReplay=t*replay.duration;flight=playbackProgress(replay,elapsedReplay)
       setPlay(false);updateTimeline();return
     }
     leaveStudy(true);stopTransition(true);cycling=false;maturity=t;setPlay(false);dirty=true
@@ -737,7 +793,7 @@ function attach(){
       if(open){const id=open;close();$(id).focus()}
       app.classList.remove('cinema');return
     }
-    if(e.metaKey||e.ctrlKey||e.altKey||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return
+    if(open==='atlas'||e.metaKey||e.ctrlKey||e.altKey||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return
     const key=e.key.toLowerCase()
     if(key===' '&&!(e.target instanceof HTMLButtonElement||e.target instanceof HTMLElement&&e.target.tagName==='SUMMARY')){e.preventDefault();togglePlay()}
     if((key==='arrowright'||key==='arrowleft')&&!(e.repeat&&turn))stepSpecies(key==='arrowright'?1:-1)
@@ -756,6 +812,11 @@ function attach(){
   window.onresize=()=>{positionSeasons();dirty=true}
   document.onvisibilitychange=()=>{last=0;dirty=true}
   reduce.onchange=()=>{
+    breeze=!reduce.matches;dirty=true
+    if($('breeze')){
+      $('breeze').innerHTML=icon(breeze?'pause':'play',16)+(breeze?'Pause breeze':'Resume breeze')
+      $('breeze').setAttribute('aria-pressed',String(breeze))
+    }
     if(!reduce.matches)return
     if(flight!==undefined){endFlight();maturity=0}
     stopTransition(true);cycling=false;setPlay(false)
@@ -767,7 +828,7 @@ function attach(){
 }
 function frame(ms:number){
   anim=requestAnimationFrame(frame)
-  if(exportBusy||document.hidden)return
+  if(exportBusy||document.hidden||open==='atlas'){last=0;return}
   const dt=last?ms-last:0
   last=ms
   if(playing){
@@ -776,7 +837,7 @@ function frame(ms:number){
     const elapsed=dt*speeds[speed]
     if(flight!==undefined){
       elapsedReplay+=elapsed*.001
-      flight=replay!.progress(elapsedReplay)
+      flight=playbackProgress(replay!,elapsedReplay)
       if(flight>=1){
         const overrun=Math.max(0,elapsedReplay-replay!.duration)
         endFlight();maturity=Math.min(1,overrun/20)
@@ -787,7 +848,10 @@ function frame(ms:number){
     dirty=true
   }
   if(followBloom&&flight===undefined)season=floweringStage(model.species,maturity)?.season??season
-  if(!reduce.matches&&open!=='inspect')windTime+=dt*.001
+  const moving=flight===undefined&&(open==='inspect'?breeze:!reduce.matches)
+  if(moving)windTime+=dt*.001
+  const wind=flight!==undefined||reduce.matches&&!(open==='inspect'&&breeze)?0:1
+  if(open==='inspect')disposeDetail?.animate(windTime,wind)
   if(cycling){season=(s.season+Math.min(dt,120)/12000*speeds[speed])%1;dirty=true}
   if(transition){
     transitionTime+=Math.min(dt,80)
@@ -821,19 +885,22 @@ function frame(ms:number){
     panelLift=ease(panelLift,lift)
     dirty=true
   }
-  if(!dirty&&(reduce.matches||open==='inspect')&&!playing&&ms-lastAction>1250)return
+  if(!dirty&&!moving&&!playing&&ms-lastAction>1250)return
   if(s.maturity!==maturity||s.season!==(season??fullLeaf)){
     const v=season??fullLeaf
     s=s.maturity===maturity?{...s,season:v,reproduction:reproductiveState(model.species.display,maturity,v),seasonName:seasonName(model.species,v)}:model.sample({maturity,season})
     updateTimeline()
   }
-  const active=playing||ms-lastAction<380
+  const active=playing||moving||ms-lastAction<380
   const compact=mobile()
   if(dt&&dt<180&&active){
     frameBudget+=dt
     if(++frames===30) {
       const average=frameBudget/frames
-      quality=Math.max(.68,Math.min(compact?1.24:1.35,quality+(average>(compact?37:22)?-.13:average<19?.08:0)))
+      const slow=average>(compact?37:22)
+      if(slow&&contacts>.25)contacts-=.25
+      else if(average<18&&contacts<1)contacts+=.25
+      else quality=Math.max(.68,Math.min(compact?1.24:1.35,quality+(average>(compact?37:22)?-.13:average<19?.08:0)))
       frames=frameBudget=0
     }
   }
@@ -841,7 +908,7 @@ function frame(ms:number){
   r.draw(s,{setting,lighting,azimuth,panelShift,panelLift,dispersal:flight,autoFrame:!pinned||tracking,
     reproductiveFocus:tracking&&study!=='bark',barkFocus:tracking&&study==='bark',focusTravel,
     renewal:transition?.renewal?.(transitionTime)??heldRenewal,speciesTurn:turn,
-    time:windTime,wind:reduce.matches||open==='inspect'||flight!==undefined?0:1,reproductive,selected,
+    time:windTime,wind,contactQuality:contacts,reproductive,selected,
     litter:open!=='inspect',quality:active?quality:ms-lastAction<880?Math.max(1.2,quality):Math.min(compact?1.67:1.96,Math.max(1.46,window.devicePixelRatio))})
   if(focusTravel?.progress===1)focusTravel=undefined
   if(turn?.progress===1)turn=undefined
@@ -865,11 +932,12 @@ try {
     if(args.has('flight')&&maturity===1&&!reduce.matches){
       beginFlight()
       flight=Math.max(0,Math.min(1,Number(args.get('flight'))||0))
-      elapsedReplay=replay!.secondsAt(flight)
+      elapsedReplay=playbackSeconds(replay!,flight)
       setPlay(false);updateTimeline()
     }
     if(view)requestAnimationFrame(()=>{
       if(view==='flowers')atlas(true)
+      if(view==='globe'){atlas();$('globeView').click()}
       if(view==='seasons'&&!$('season').hidden)seasonMenu()
       if(['shoot','bark','propagule','bloom','fruit'].includes(view)){
         if(view==='propagule'&&model.species.form==='mangrove'&&!args.has('t')){

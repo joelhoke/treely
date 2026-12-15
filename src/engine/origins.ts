@@ -1,15 +1,11 @@
-// Each reference scene represents one plausible habitat within the native range.
-// Dimensions in mm describe the structure in view, including the husk for coconut.
-type Route='lift'|'retained'|'palm'|'propagule'|'spear'
-type Kind='nut'|'acorn'|'husk'|'samara'|'wing'|'double'|'grain'|'cotton'|'pod'|'pencil'
-type Biome='coast'|'deciduous'|'montane'|'beach'|'boreal'|'river'|'dry'|'island'|'rainforest'|'subtropical'|'eucalypt'|'tidal'
-export type Origin={biome:Biome,habitat:string,kind:Kind,route:Route,mm:number,width:number,cotyledons:number,description:string,refs:string[][]}
-function origin(biome:Biome,habitat:string,kind:Kind,route:Route,mm:number,width:number,cotyledons:number,description:string,...refs:string[][]):Origin {
-  return {biome,habitat,kind,route,mm,width,cotyledons,description,refs}
-}
+import {additionFields} from './additions.js'
+import type {Form} from './registry.js'
+import {origin,type Origin} from './traits.js'
+export {origin,type Origin} from './traits.js'
 const atlas='https://ies-ows.jrc.ec.europa.eu/efdac/download/Atlas/pdf/'
 const usfs='https://research.fs.usda.gov/'
-export const origins:Record<string,Origin>={
+export const origins:Record<Form,Origin>= {
+  ...additionFields('origin'),
   pine:origin('coast','Mediterranean coastal dunes','nut','lift',17.5,.51,10,
     'A radicle anchors the seed. The curved stem raises the shell and a whorl of seed leaves opens. The first needles grow above it.',
     ['European Atlas · Seed and habitat',atlas+'Pinus_pinea.pdf'],

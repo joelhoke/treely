@@ -14,11 +14,18 @@ export function plantingBed(model:Model,compact:boolean,grain:T.DataTexture,dept
   const warm=dry||beach
   const seed=rng()*6.28
   const {sin,cos,PI}=Math
+  // Low groundcover along the camera's arc from soil to sapling. Keep
+  // the planting fixed so a scrub or orbit never makes scenery pop in.
+  function clearance(x:number,z:number){
+    const r=Math.hypot(x,z)
+    const facing=(.435*x+.9*z)/Math.max(.001,r)
+    return smooth((facing-.69)/.21)
+  }
   function height(x:number,z:number){
     // Leave a continuous, level landing patch around the seed.
     const clear=smooth((Math.hypot(x,z)-.085)/.126)
     const bank=.5+.24*sin(13*x+7*z+seed)+.17*cos(21*z-14*x)+.09*cos(43*z+25*x)
-    return clear*(.002+bank**2*(tidal?.028:warm?.04:.065))*(.68-.6*z)
+    return clear*(.002+bank**2*(tidal?.028:warm?.04:.065))*(.68-.6*z)*(1-.67*clearance(x,z))
   }
   // Local occlusion and the damp halo around each cushion are fixed in
   // bed coordinates. Bake them once instead of sampling a second shadow map.
@@ -118,6 +125,8 @@ export function plantingBed(model:Model,compact:boolean,grain:T.DataTexture,dept
     mesh.castShadow=detail>0;mesh.receiveShadow=true;group.add(mesh)
     mesh.count=0
     return (x:number,z:number,r:number,h:number,tint:string,value:number)=>{
+      const scale=1-clearance(x,z)*Math.max(0,1-.081*Math.hypot(x,z)/h)
+      h*=scale;r*=Math.sqrt(scale)
       if(detail)footprint(x,z,r,moss)
       const k=mesh.count++
       stamp.position.set(x,height(x,z)-h*.08,z)
@@ -176,7 +185,7 @@ export function plantingBed(model:Model,compact:boolean,grain:T.DataTexture,dept
   const patches=warm?17:wet?35:24
   for(let i=0;i<patches;i++){
     const [x,z]=site(i,.24),y=height(x,z),fern=!warm&&i<8
-    const span=(.036+rng()*.051)*(wet?1.25:1)
+    const span=(.036+rng()*.051)*(wet?1.25:1)*(1-.88*clearance(x,z))
     for(let j=0;j<(fern?6:15);j++){
       const a=j*2.4+i,h=span*(.48+.64*rng()),l=span*(.23+.42*rng())
       color.set(warm?'#b0974d':j%2?'#7d9839':'#54752b').multiplyScalar(.55+.7*rng())

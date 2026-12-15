@@ -1,9 +1,14 @@
-import type { Form, Species } from './engine/index.js'
+import {enclosedFlowers,type Form,type Species} from './engine/index.js'
 
 // These describe the forms in the atlas, in the order they appear on screen.
 // Keep the shorter cues for the brief stages near germination and fruit set.
 type CrownStage='Sapling'|'Juvenile'|'Growing'|'Maturing'|'Mature'
-const crowns:Record<Form,Record<CrownStage,string>>={
+import {additions} from './engine/additions.js'
+const crowns:Record<string,Record<CrownStage,string>>={
+  ...Object.fromEntries(additions.map(p=>[p.form,{
+    Sapling:p.young,Juvenile:p.leaf+' emerge along the growing shoot.',
+    Growing:p.description.split('. ')[0]+'.',Maturing:p.description.split('. ').at(-1)!,Mature:p.fact.text
+  }])),
   pine:{
     Sapling:'Short blue-green needles grow singly along the young shoots.',
     Juvenile:'The first side branches spread out around the stem.',
@@ -419,25 +424,47 @@ export function growthNote(p:Species,stage:string):string{
       return 'A curved stem lifts the seed coat.'
     case 'Seedling':
       if(o.route==='propagule')return 'The first leaves unfold above the water.'
-      if(o.route==='palm')return 'The coconut feeds the unfolding shoot.'
+      if(o.route==='palm')return 'The seed feeds the unfolding shoot.'
       if(o.route==='spear')return 'The first blade opens close to the ground.'
       if(o.route==='retained')return 'Food stored in the seed fuels the first leaves.'
       if(o.cotyledons>2)return `A ring of ${o.cotyledons} seed leaves opens around the shoot.`
       return 'Two seed leaves unfold and begin to catch light.'
     case 'Sapling':case 'Juvenile':case 'Growing':case 'Maturing':case 'Mature':
       return crowns[form][stage]
+    case 'Pollination':return 'A tiny wasp can carry pollen through the fig’s narrow opening.'
     case 'Budding':
+      if(enclosedFlowers(form))return 'A hollow receptacle takes shape beside a leaf.'
+      if(form==='jabuticaba'||form==='jackfruit')return 'Buds form on the trunk and heavy branches.'
       if(form==='cacao')return 'Buds appear on the older wood.'
       if(form==='coffee')return 'Buds gather at the bases of the leaves.'
       return p.display?.site==='terminal'?'Flower buds swell at the shoot tips.':'Flower buds swell along the branches.'
-    case 'Bloom':return flower?.bloom??'The first flowers open.'
+    case 'Bloom':
+      if(enclosedFlowers(form))return 'Tiny flowers open on the inner wall of the fig.'
+      if(form==='ipe')return 'Pink trumpets open before the leaves emerge.'
+      if(form==='bottlebrush')return 'A cylinder of red filaments wraps around the shoot.'
+      if(form==='plumeria')return 'The petals overlap like the vanes of a pinwheel.'
+      if(form==='cork')return 'Small female flowers open near the young leaves.'
+      if(form==='jabuticaba')return 'Tufts of white stamens cover patches of bark.'
+      if(form==='dentelle')return 'White petals open into narrow, lace-like fringes.'
+      return flower?.bloom??'The first flowers open.'
     case 'Petal fall':
       if(form==='dogwood')return 'The white bracts fade.'
       if(form==='magnolia'||form==='tulip')return 'The flower sheds its outer parts.'
       return 'The petals fall away.'
-    case 'Fruit set':return flower?.set??'The flower gives way to a young fruit.'
+    case 'Fruit set':
+      if(enclosedFlowers(form))return 'Many little fruits develop together within each fig.'
+      if(form==='cashew')return 'The stalk swells behind the hooked fruit.'
+      if(form==='japanese')return 'Two wings extend from the paired fruit.'
+      if(form==='jackfruit')return 'Fruits from many flowers fuse together.'
+      if(form==='plumeria')return 'Two long follicles begin to separate.'
+      return flower?.set??'The flower gives way to a young fruit.'
     case 'Ripening':return flower?.ripening??'The fruit begins to ripen.'
-    case 'Ripe fruit':return flower?.ripe??'The fruit is ripe.'
+    case 'Ripe fruit':
+      if(form==='nutmeg')return 'The fruit opens to reveal a bright red aril around the seed.'
+      if(form==='traveler')return 'The capsule opens around seeds with blue arils.'
+      if(form==='jellyfish')return 'The dry valves spread out like spokes.'
+      if(form==='rambutan')return 'The soft hairs on the red rind bend outward.'
+      return flower?.ripe??'The fruit is ripe.'
     default:return ''
   }
 }

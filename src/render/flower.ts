@@ -1,5 +1,7 @@
 import * as T from 'three'
-import {fruitDevelopment,mix,smooth,type BloomRenewal,type Display,type Species} from '../engine/index.js'
+import {enclosedFlowers,fruitDevelopment,mix,smooth,type BloomRenewal,type Display,type Species} from '../engine/index.js'
+import {structures} from './structures.js'
+import {travelerCapsule} from './traveler.js'
 import {corolla,petalGrid} from './bloom.js'
 import {thinSurface,type OrganTextures} from './fruit.js'
 
@@ -12,7 +14,7 @@ const ramp=(v:number,a:number,b:number)=>smooth((v-a)/(b-a))
  * the stalk, with remnants of the calyx at the far end of a pome. */
 export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,insertion:number,assets:OrganTextures){
   const f=p.form,cone=d.bloom==='cone'
-  const cluster=d.bloom==='spray'||d.bloom==='candle'||d.bloom==='hanging'
+  const cluster=f!=='bottlebrush'&&(d.bloom==='spray'||d.bloom==='candle'||d.bloom==='hanging')
   const diameter=cluster?Math.min(.052,d.diameter*.24):d.diameter
   const upright=f==='magnolia'||f==='tulip'||f==='spathodea'
   const group=new T.Group(),head=new T.Group()
@@ -28,6 +30,8 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
   const petals=new T.Mesh(geometry,petalMat)
   petals.frustumCulled=false
   head.add(petals)
+  const details=structures(f,head,body,petals)
+  const capsule=f==='traveler'?travelerCapsule(body,d,p.origin.mm*.001,p.origin.width):undefined
   const calyx=new T.Group(),sepal=new T.SphereGeometry(1,12,8)
   const sepals=new T.MeshStandardMaterial({color:'#739237',roughness:.86})
   const distal=f==='apple'||f==='pear'||f==='pomegranate'
@@ -51,6 +55,8 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
   let span=diameter
   function update(season:number){
     const {swell,shed,ripe,size}=fruitDevelopment(p,season)
+    details.update(ripe,shed)
+    capsule?.update(ripe)
     const flower=ramp(season,.04,.143)
     const hang=cone?1:ramp(season,.235,.459)
     axis.set(.08*(1-hang),mix(.22,upright?1:-1,hang),1-hang).normalize()
@@ -63,6 +69,9 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
     body.material.color.copy(green).lerp(red,ripe)
     head.position.copy(anchor).addScaledVector(axis,distal?insertion*factor-l*calyx.position.y:0)
     head.quaternion.setFromUnitVectors(up,axis)
+    if(f==='bottlebrush')head.quaternion.setFromUnitVectors(up,out.set(.47,-.89,.17).normalize())
+    // A longitudinal section meets the pedicel at its upper edge.
+    if(enclosedFlowers(f))head.position.addScaledVector(out.set(0,0,1).applyQuaternion(head.quaternion),.426*diameter*flower)
     head.scale.setScalar(diameter*flower)
     head.visible=!cone&&shed<1&&flower>0
     if(head.visible&&lastPose!==season){
@@ -94,7 +103,7 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
     }
     // Keep the sepals behind the corolla, then let them recede on drupes.
     const width=diameter*mix(.68,d.kind==='drupe'?.23:.52,shed)*size*(distal?shed:1)
-    calyx.visible=!cone&&width>0
+    calyx.visible=!cone&&width>0&&!enclosedFlowers(f)&&!['bottlebrush','cork'].includes(f)
     if(distal)calyx.scale.set(width/w,width/l,width/w)
     else{
       calyx.position.copy(head.position).addScaledVector(axis,-.097*diameter*(1-shed))
@@ -106,6 +115,14 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
     aim.copy(body.position).lerp(head.position,petalsInView)
     span=mix(Math.max(l,w,diameter*.36),diameter*1.15,petalsInView)
     aim.y+=span*(upright?-.07:.083)
+    if(f==='bottlebrush')span=mix(Math.max(l,w,.006),diameter*1.15,petalsInView)
+    if(f==='bottlebrush')aim.addScaledVector(out.set(.47,-.89,.17),.46*diameter*petalsInView)
+    if(f==='japanese')span*=1+.52*(1-petalsInView)
+    if(capsule){
+      const open=ramp(ripe,.52,.98)
+      aim.y+=.135*l*open
+      span*=1+.16*open
+    }
   }
   function dropFruit({from,drop,refocus}:BloomRenewal){
     // Keep the original fruit at full size on release. Reconstruct its pose
@@ -126,6 +143,6 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
     aim.y+=refocus*span*(upright?-.07:.083)
   }
   const outColor=new T.Color('#75512f')
-  function dispose(){geometry.dispose();sepal.dispose();sepals.dispose();petalMat.dispose()}
-  return {group,update,dropFruit,aim,get span(){return span},dispose}
+  function dispose(){details.dispose();capsule?.dispose();geometry.dispose();sepal.dispose();sepals.dispose();petalMat.dispose()}
+  return {group,update,dropFruit,detach:details.detach,aim,get span(){return span},dispose}
 }

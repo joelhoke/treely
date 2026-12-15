@@ -3,12 +3,18 @@ import {replayParent,replayTiming,releaseMotion,smooth,mix,type Specimen} from '
 import {gravity,contactAt,releaseAt,type DispersalPacing} from '../engine/dispersal.js'
 import type {Plant} from './plants.js'
 const V=T.Vector3,pi=Math.PI
+// Keep a moving target at the same relative position in the picture as
+// the lens travels through several orders of magnitude.
+function travel(from:number,to:number,t:number){
+  const zoom=Math.log(to/from)
+  return Math.abs(zoom)<1e-5?t:Math.expm1(t*zoom)/Math.expm1(zoom)
+}
 
 /** Detach the plant's own fruit or seed. Reversing the clock returns
  * that same object to the supporting wood. Coordinates are metres. */
 export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:DispersalPacing='physical'){
-  const p=s.model.species,o=p.origin,prop=p.form==='mangrove',pine=p.form==='pine'
-  const {unit,fruit,seed,from,rest,end,start,subject,coating}=plant.organ
+  const p=s.model.species,o=p.origin,prop=p.form==='mangrove'
+  const {unit,fruit,seed,from,rest,end,start,subject,coating,releaseSpan,releaseOffset}=plant.organ
   const timing=replayTiming(s,pacing)
   const {size,carrier,wing,contactHeight,fall,airborneSeconds}=timing
   const group=new T.Group(),fruitShadow=new T.Vector4(0,0,1,0)
@@ -20,6 +26,11 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
   const center=new V(),direction=new V(),delta=new V(),focus=new T.Vector2()
   const adjust=new T.Quaternion(),tilt=new T.Quaternion()
   const spin=wing?Math.max(1,Math.round(airborneSeconds*(o.kind==='cotton'?.58:2.3))):1
+  const flyingSpan=carrier?releaseSpan:size
+  // Let the seed fall clear of the wall before following it into macro.
+  // A larger change of scale needs a longer pull, even on a short drop.
+  const clear=Math.min(.12*airborneSeconds,Math.sqrt(releaseSpan/gravity))
+  const follow=Math.min(.8*airborneSeconds-clear,.52+.32*Math.log(releaseSpan/flyingSpan))
   const reboundSpeed=Math.min(fall.at(fall.seconds).speed*(carrier?.085:.13),Math.sqrt(2*gravity*size*.17))
   function rebound(seconds:number){
     if(prop)return -.056*size*Math.sin(seconds*17)*Math.exp(-seconds*5)
@@ -37,7 +48,8 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
     plant.group.visible=show
   }
   function move(t:number,camera:T.PerspectiveCamera,target:T.Vector3,landingEye:T.Vector3,landingAim:T.Vector3,close=false){
-    const {approach:u,flight:v,elapsed,settle:w,sinceContact,exposure,remaining:q,parentOpacity}=releaseMotion(t,timing)
+    const {flight:v,elapsed,settle:w,sinceContact,exposure,remaining:q,parentOpacity}=releaseMotion(t,timing)
+    const u=smooth(t/(releaseAt*(1-.14/timing.approachSeconds)))
     const away=smooth((u-.15)/.72)
     worldOffset.copy(offset).multiplyScalar(-away)
     plant.group.position.copy(worldOffset)
@@ -49,6 +61,7 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
       plant.organ.update(replayParent(s,t),true,0,0,-1)
     }
     if(!attached&&unit.parent!==group){
+      plant.organ.detach()
       group.add(unit)
       if(fruit)group.add(fruit)
     }
@@ -69,12 +82,20 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
       // Gravity acts on the center of mass. Spin and tilt evolve separately.
       const opening=wing?smooth(elapsed/.36):smooth((v-.09)/.91)
       unit.quaternion.slerpQuaternions(from,rest,opening)
-      if(!prop){
-        adjust.setFromAxisAngle(up,2*pi*spin*v)
+      if(fruit){
+        // Until the pulp opens the kernel shares the fruit’s orientation.
+        unit.quaternion.slerpQuaternions(from,rest,decay)
+        unit.quaternion.premultiply(tilt.setFromAxisAngle(direction.set(0,0,1),.32*Math.sin(v*pi)))
+      }else if(!prop){
+        const turn=wing?v-.026*Math.sin(2*pi*v):smooth(v)
+        adjust.setFromAxisAngle(up,2*pi*spin*turn)
         unit.quaternion.premultiply(adjust)
         if(wing){
           tilt.setFromAxisAngle(direction.set(1,0,0),.39*Math.sin(6*elapsed)*Math.sin(pi*v))
           unit.quaternion.premultiply(tilt)
+        }else{
+          const rock=.37*Math.sin(2*pi*v+.59)*Math.sin(pi*v)**2
+          unit.quaternion.premultiply(tilt.setFromAxisAngle(direction.set(1,0,0),rock))
         }
       }
       if(fruit&&carrier){
@@ -91,35 +112,38 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
         fruitShadow.set(fruit.position.x,fruit.position.z,.56*carrier.fruitWidth,
           (1-smooth((exposure-.55)/.38))*(1-smooth((fruit.position.y-contactHeight)/size)))
       }
-    }else{
-      dropped.copy(plant.organ.aim).lerp(start,smooth((t-.35)/.11)).add(worldOffset)
-      fruitShadow.w=0
-    }
+    }else fruitShadow.w=0
 
-    // Follow the moving body through contact. The seedling camera takes
-    // over once the subject is on the ground.
+    // Hold the whole vessel in frame through the handoff to the free seed.
     const ratio=Math.max(1,1/camera.aspect)
-    const bodySize=attached&&p.display?mix(Math.max(plant.organ.span,size*.4),size,smooth((t-.35)/.11)):size
-    const near=(pine?mix(.39,.108,smooth(v*2.15)):bodySize*(wing?5.37:4.45))*ratio
+    const ripe=p.display?smooth((t-.29)/.14):1
+    const track=smooth((elapsed-clear)/follow)
+    const held=mix(Math.max(plant.organ.span,releaseSpan*.67),releaseSpan,ripe)
+    const bodySize=held*Math.pow(flyingSpan/held,track)
+    const near=bodySize*(wing?5.37:4.45)*ratio
     const far=camera.position.distanceTo(target)
-    const distance=Math.exp(mix(Math.log(far),Math.log(near),u))
-    const dolly=close?1:far>near?1-(distance-near)/(far-near):u
+    const distance=far*Math.pow(near/far,u)
+    const dolly=close?1:travel(far,near,u)
     const eye=cam.subVectors(camera.position,target).normalize()
     eye.lerp(direction.set(.15,.073,1),u)
-    eye.y+=.27*(1-q)+.06*Math.sin(pi*v)
+    eye.y+=.27*(1-q)+.06*Math.sin(pi*v)**2
     eye.normalize()
     const pull=1+(wing?.36:.2)*Math.sin(pi*v)**2
-    const height=2*near*pull*Math.tan(camera.fov*pi/360)
+    const height=2*near*pull*Math.tan(camera.fov*pi/360)/ratio
     center.copy(subject.center).applyQuaternion(unit.quaternion).add(dropped)
     // Keep the nutlet steady while the wing rotates around it.
-    look.copy(dropped)
+    look.copy(dropped).addScaledVector(releaseOffset,.76*(1-track)*bodySize/releaseSpan)
+    if(ripe<1)look.lerp(delta.copy(plant.organ.aim).add(worldOffset),1-ripe)
     look.y-=lift
-    const departure=(pine?.032:wing?0:-.068*height)*(close?u:1)
-    look.y+=departure*(1-smooth(v*2.45))+height*.118*(1-q)
+    // Let gravity lead the camera by a fraction of the frame as the
+    // seed breaks free. Rebounds happen independently of the lens.
+    const lag=-Math.expm1(-fall.height*(1-q)/(.15*height))*(1-smooth(elapsed/Math.min(.62,.58*airborneSeconds)))
+    look.y+=height*((wing?0:-.065)*u*(1-smooth(v*2.45))+.118*smooth(1-q)+(wing?.083:.15)*lag)
+    look.x-=height*.067*Math.sin(pi*v)**2
     target.lerp(look,dolly)
     const settle=carrier?smooth((exposure-.51)/.49):smooth((sinceContact-.085)/(timing.settleSeconds-.085))
     const landingDistance=arrival.subVectors(landingEye,landingAim).length()
-    target.lerp(landingAim,settle)
+    target.lerp(landingAim,travel(distance*pull,landingDistance,settle))
     eye.lerp(arrival.normalize(),settle).normalize()
     const zoom=Math.exp(mix(Math.log(distance*pull),Math.log(landingDistance),settle))
     camera.position.copy(target).addScaledVector(eye,zoom)
@@ -130,15 +154,19 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
     camera.getWorldDirection(direction)
     const depth=delta.subVectors(center,camera.position).dot(direction)
     focus.set(depth-subject.radius,depth+subject.radius)
-    if(attached){
-      const at=delta.subVectors(dropped,camera.position).dot(direction)
-      const radius=.68*Math.max(size,bodySize)
-      focus.set(at-radius,at+radius)
-    }else if(carrier&&fruit?.visible){
+    if(attached||track<1){
+      const at=delta.subVectors(look,camera.position).dot(direction)
+      const radius=.79*bodySize
+      focus.x=mix(Math.min(focus.x,at-radius),focus.x,track)
+      focus.y=mix(Math.max(focus.y,at+radius),focus.y,track)
+    }
+    if(carrier&&fruit?.visible&&!attached){
       const bound=fruit.geometry.boundingSphere!
       delta.copy(bound.center).multiply(fruit.scale).applyQuaternion(fruit.quaternion).add(fruit.position)
       const fruitDepth=delta.sub(camera.position).dot(direction)
-      const radius=bound.radius*Math.max(carrier.fruitLength,carrier.fruitWidth)
+      // The enclosing skin excludes outgrowths and accessory fruits.
+      const extent=p.form==='rambutan'?.67:p.form==='cashew'?1.02:0
+      const radius=Math.max(bound.radius,extent)*Math.max(carrier.fruitLength,carrier.fruitWidth)
       const hold=1-smooth((exposure-.58)/.32)
       focus.x=mix(focus.x,Math.min(focus.x,fruitDepth-radius),hold)
       focus.y=mix(focus.y,Math.max(focus.y,fruitDepth+radius),hold)

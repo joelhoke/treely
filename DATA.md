@@ -14,7 +14,7 @@ The source is [Tallo v1.0.0, Jucker et al. (2022)](https://doi.org/10.5281/zenod
 4. Clamp the profile height to that species’ observed interval before evaluating `exp(intercept) × height^exponent`. The prediction is on the geometric scale. There is no retransformation correction, spatial weighting, stand classification or held-out error estimate.
 5. Set the target to 70% of an estimated open-grown reference dimension plus 30% of this fit. With insufficient data use the reference alone. The blend, reference dimensions and random variation are modeling choices. Mature measurements are calculated from the resulting geometry and can differ from those targets.
 
-Sixteen species meet the criterion. A zero count means no qualifying exact matches in this release. Treat species with very few observations, especially the single giant sequoia, with particular caution. The independent morphology papers below inform structural traits. They do not fill in missing population fits.
+Nineteen of 80 species meet the criterion. Cork oak (3,256 pairs), purple ipê (95) and horoeka (28) are the three additions with fits. Plumeria has 15 pairs and uses the reference estimate alone. A zero count means no qualifying exact matches in this release. Treat species with very few observations, especially the single giant sequoia, with particular caution. The independent morphology papers below inform structural traits. They do not fill in missing population fits.
 
 | Common name | Taxon | Records | Fitted height domain (m) | Botanical sources |
 | --- | --- | ---: | ---: | --- |
@@ -58,6 +58,46 @@ Sixteen species meet the criterion. A zero count means no qualifying exact match
 | African tulip tree | *Spathodea campanulata* | 5 | — | [NParks Flora & Fauna Web · Spathodea campanulata](https://www.nparks.gov.sg/florafaunaweb/flora/3/1/3132) |
 | Bald cypress | *Taxodium distichum* | 5 | — | [NC State Extension · Taxodium distichum](https://plants.ces.ncsu.edu/plants/taxodium-distichum/) |
 | Coast redwood | *Sequoia sempervirens* | 3 | — | [NC State Extension · Sequoia sempervirens](https://plants.ces.ncsu.edu/plants/sequoia-sempervirens/) |
+| Plumeria | *Plumeria rubra* | 15 | — | [powo.science.kew.org · Plumeria rubra](https://powo.science.kew.org/taxon/81275-1) · [hort.extension.wisc.edu · Plumeria rubra](https://hort.extension.wisc.edu/articles/plumeria/) |
+| Madagascar dragon tree | *Dracaena reflexa var. angustifolia* | 0 | — | [powo.science.kew.org · Dracaena reflexa var. angustifolia](https://powo.science.kew.org/taxon/534283-1) · [plants.ces.ncsu.edu · Dracaena reflexa var. angustifolia](https://plants.ces.ncsu.edu/plants/dracaena-reflexa-var-angustifolia/) |
+| Fiddle-leaf fig | *Ficus lyrata* | 0 | — | [plants.ces.ncsu.edu · Ficus lyrata](https://plants.ces.ncsu.edu/plants/ficus-lyrata/) |
+| Kentia palm | *Howea forsteriana* | 0 | — | [plants.ces.ncsu.edu · Howea forsteriana](https://plants.ces.ncsu.edu/plants/howea-forsteriana/) · [hortflora.rbg.vic.gov.au · Howea forsteriana](https://hortflora.rbg.vic.gov.au/taxon/adad49c0-5340-11e7-b82b-005056b0018f) |
+| Coco de mer | *Lodoicea maldivica* | 0 | — | [sif.sc · Lodoicea maldivica](https://sif.sc/node/26) · [kew.org · Lodoicea maldivica](https://www.kew.org/read-and-watch/double-coconut-largest-seed-in-the-world) |
+| Nutmeg | *Myristica fragrans* | 0 | — | [powo.science.kew.org · Myristica fragrans](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A586076-1) · [heritagetrees.nparks.gov.sg · Myristica fragrans](https://heritagetrees.nparks.gov.sg/heritagetrees/ht-2015-271/) |
+| Jabuticaba | *Plinia cauliflora* | 0 | — | [ask.ifas.ufl.edu · Plinia cauliflora](https://ask.ifas.ufl.edu/publication/HS1519) · [powo.science.kew.org · Plinia cauliflora](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A203847-2) |
+| Cork oak | *Quercus suber* | 3,256 | 2–23.5 | [selectree.calpoly.edu · Quercus suber](https://selectree.calpoly.edu/tree-detail/quercus-suber) · [landscapeplants.oregonstate.edu · Quercus suber](https://landscapeplants.oregonstate.edu/plants/quercus-suber) |
+| Norfolk Island pine | *Araucaria heterophylla* | 0 | — | [threatenedconifers.rbge.org.uk · Araucaria heterophylla](https://threatenedconifers.rbge.org.uk/conifers/araucaria-heterophylla) · [plants.ces.ncsu.edu · Araucaria heterophylla](https://plants.ces.ncsu.edu/plants/araucaria-heterophylla/) |
+| Corn plant | *Dracaena fragrans* | 0 | — | [plants.ces.ncsu.edu · Dracaena fragrans](https://plants.ces.ncsu.edu/plants/dracaena-fragrans/) |
+| Rubber tree | *Ficus elastica* | 0 | — | [plants.ces.ncsu.edu · Ficus elastica](https://plants.ces.ncsu.edu/plants/ficus-elastica/) · [powo.science.kew.org · Ficus elastica](https://powo.science.kew.org/taxon/60458499-2) |
+| Ponytail palm | *Beaucarnea recurvata* | 0 | — | [plants.ces.ncsu.edu · Beaucarnea recurvata](https://plants.ces.ncsu.edu/plants/beaucarnea-recurvata/) |
+| Money tree | *Pachira aquatica* | 0 | — | [plants.ces.ncsu.edu · Pachira aquatica](https://plants.ces.ncsu.edu/plants/pachira-aquatica/) |
+| Weeping fig | *Ficus benjamina* | 6 | — | [plants.ces.ncsu.edu · Ficus benjamina](https://plants.ces.ncsu.edu/plants/ficus-benjamina/) |
+| Australian umbrella tree | *Heptapleurum actinophyllum* | 0 | — | [nparks.gov.sg · Heptapleurum actinophyllum](https://www.nparks.gov.sg/florafaunaweb/flora/3/1/3115) · [ask.ifas.ufl.edu · Heptapleurum actinophyllum](https://ask.ifas.ufl.edu/publication/ST585) |
+| Common fig | *Ficus carica* | 6 | — | [plants.ces.ncsu.edu · Ficus carica](https://plants.ces.ncsu.edu/plants/ficus-carica/) |
+| Yakushima white pine | *Pinus amamiana* | 0 | — | [conifers.org · Pinus amamiana](https://www.conifers.org/pi/Pinus_amamiana.php) |
+| Chonta palm | *Juania australis* | 0 | — | [clasificacionespecies.mma.gob.cl · Juania australis](https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2019/10/Juania_australis.pdf#page=1) · [clasificacionespecies.mma.gob.cl · Juania australis](https://clasificacionespecies.mma.gob.cl/wp-content/uploads/2025/11/Juania_australis_20RCE_FINAL.pdf#page=4) |
+| Toromiro | *Sophora toromiro* | 0 | — | [nationalarboretum.act.gov.au · Sophora toromiro](https://www.nationalarboretum.act.gov.au/living-collections/forests-and-trees/forest-77) · [tandfonline.com · Sophora toromiro](https://www.tandfonline.com/doi/full/10.1080/0028825X.2021.2007957) |
+| Jellyfish tree | *Medusagyne oppositifolia* | 0 | — | [powo.science.kew.org · Medusagyne oppositifolia](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A829118-1/general-information) · [portals.iucn.org · Medusagyne oppositifolia](https://portals.iucn.org/library/sites/library/files/documents/RD-1970-001.pdf#page=46) |
+| Bois dentelle | *Elaeocarpus bojeri* | 0 | — | [powo.science.kew.org · Elaeocarpus bojeri](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A324001-1/general-information) · [npcs.govmu.org · Elaeocarpus bojeri](https://npcs.govmu.org/Documents/NPCS%20Units/Flora.pdf#page=4) |
+| Socotran cucumber tree | *Dendrosicyos socotranus* | 0 | — | [powo.science.kew.org · Dendrosicyos socotranus](https://powo.science.kew.org/taxon/292552-1) · [bcmapp.dev.i3.uconn.edu · Dendrosicyos socotranus](https://bcmapp.dev.i3.uconn.edu/plants/info/199700044) |
+| Bermuda cedar | *Juniperus bermudiana* | 0 | — | [environment.bm · Juniperus bermudiana](https://environment.bm/bermuda-cedar) |
+| Azores juniper | *Juniperus brevifolia* | 0 | — | [siaram.azores.gov.pt · Juniperus brevifolia](https://siaram.azores.gov.pt/flora/flora-vascular/cedro-do-mato/3.html) |
+| ʻŌhiʻa lehua | *Metrosideros polymorpha* | 0 | — | [nps.gov · Metrosideros polymorpha](https://www.nps.gov/articles/000/ohia.htm) · [nps.gov · Metrosideros polymorpha](https://www.nps.gov/havo/learn/education/upload/The_Ever-Changing_Landscape_508.pdf#page=24) |
+| Maga | *Thespesia grandiflora* | 0 | — | [powo.science.kew.org · Thespesia grandiflora](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A564704-1/general-information) · [uprm.edu · Thespesia grandiflora](https://www.uprm.edu/sea/maga/) |
+| Purple ipê | *Handroanthus impetiginosus* | 95 | 1.7–46.8 | [ctahr.hawaii.edu · Handroanthus impetiginosus](https://www.ctahr.hawaii.edu/oc/freepubs/pdf/L-53.pdf#page=1) |
+| Orchid tree | *Bauhinia variegata* | 0 | — | [ask.ifas.ufl.edu · Bauhinia variegata](https://ask.ifas.ufl.edu/publication/ST092) · [plant-directory.ifas.ufl.edu · Bauhinia variegata](https://plant-directory.ifas.ufl.edu/plant-directory/bauhinia-variegata/) |
+| Sausage tree | *Kigelia africana* | 4 | — | [nparks.gov.sg · Kigelia africana](https://www.nparks.gov.sg/florafaunaweb/flora/2/9/2980) |
+| Cashew | *Anacardium occidentale* | 3 | — | [nparks.gov.sg · Anacardium occidentale](https://www.nparks.gov.sg/florafaunaweb/flora/2/7/2709) |
+| Rambutan | *Nephelium lappaceum* | 1 | — | [nparks.gov.sg · Nephelium lappaceum](https://www.nparks.gov.sg/florafaunaweb/flora/3/0/3042) · [powo.science.kew.org · Nephelium lappaceum](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A783833-1) |
+| Jackfruit | *Artocarpus heterophyllus* | 10 | — | [www3.ctahr.hawaii.edu · Artocarpus heterophyllus](https://www3.ctahr.hawaii.edu/oc/freepubs/pdf/f_n-19.pdf#page=1) · [powo.science.kew.org · Artocarpus heterophyllus](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A850389-1) |
+| Giant daisy tree | *Scalesia pedunculata* | 0 | — | [datazone.darwinfoundation.org · Scalesia pedunculata](https://datazone.darwinfoundation.org/en/checklist/?species=353) · [galapagosconservation.org.uk · Scalesia pedunculata](https://galapagosconservation.org.uk/species/scalesia/) |
+| Black cabbage tree | *Melanodendron integrifolium* | 0 | — | [powo.science.kew.org · Melanodendron integrifolium](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A232159-1/general-information) · [sthelena.se · Melanodendron integrifolium](https://sthelena.se/index/flora-2/) |
+| Japanese maple | *Acer palmatum* | 2 | — | [plants.ces.ncsu.edu · Acer palmatum](https://plants.ces.ncsu.edu/plants/acer-palmatum/) · [woodyplants.nres.uiuc.edu · Acer palmatum](https://woodyplants.nres.uiuc.edu/plant/acepa03) |
+| Weeping bottlebrush | *Melaleuca viminalis* | 0 | — | [plants.ces.ncsu.edu · Melaleuca viminalis](https://plants.ces.ncsu.edu/plants/melaleuca-viminalis/) · [nparks.gov.sg · Melaleuca viminalis](https://www.nparks.gov.sg/florafaunaweb/flora/2/7/2773) |
+| Joshua tree | *Yucca brevifolia* | 0 | — | [nps.gov · Yucca brevifolia](https://www.nps.gov/jotr/learn/nature/jtrees.htm) |
+| Rainbow eucalyptus | *Eucalyptus deglupta* | 0 | — | [heritagetrees.nparks.gov.sg · Eucalyptus deglupta](https://heritagetrees.nparks.gov.sg/heritagetrees/ht-2003-53/) |
+| Horoeka | *Pseudopanax crassifolius* | 28 | 4.7–11.4 | [nzpcn.org.nz · Pseudopanax crassifolius](https://www.nzpcn.org.nz/flora/species/pseudopanax-crassifolius/) · [bts.nzpcn.org.nz · Pseudopanax crassifolius](https://bts.nzpcn.org.nz/site/assets/files/23052/wbs52-14-27-lperrie_shepherd.pdf#page=9) |
+| Traveler’s tree | *Ravenala madagascariensis* | 0 | — | [UF/IFAS · Ravenala madagascariensis](https://ask.ifas.ufl.edu/publication/st565) · [NParks · Ravenala madagascariensis](https://www.nparks.gov.sg/florafaunaweb/flora/3/1/3100) |
 
 Sweet orange uses the lookup key *Citrus sinensis*. NC State lists the hybrid as *Citrus × sinensis*. Counts for that key do not combine synonyms or cultivars.
 
@@ -68,6 +108,40 @@ mkdir -p .cache
 curl -fL 'https://zenodo.org/records/6637599/files/Tallo.csv?download=1' -o .cache/Tallo.csv
 npm run data
 ```
+
+## Species and geography
+
+The [typed registry](src/engine/registry.ts) retains the original order and recipe identifiers. The [next 40 profiles](src/engine/additions.ts) each declare the juvenile habit, adult proportions, bark material, reproductive structures, establishment route, references and map data together. The [earlier localities](src/engine/places.ts) use the same schema. Growth model 1.1.0 still controls seeded branch placement. Foliage and reproductive details can change visually between renderer releases.
+
+Each `location` contains a descriptive label, signed latitude and longitude in degrees, a status, a range source and `approximate: true`. Coordinates are editorial examples within published ranges. The linked source supports the geographic interpretation. A pin does not report a surveyed individual, a type locality or a full range boundary. Introductions, plantation ranges and houseplant sales are excluded. The 10 houseplants grow into outdoor specimens on the same maturity scale. The 18 island endemics include 16 additions. Having an island in a range alone does not qualify a tree for this filter.
+
+Toromiro is marked historical on Rapa Nui, with a reconstruction from cultivated descendants. See the [Australian National Arboretum account](https://www.nationalarboretum.act.gov.au/living-collections/forests-and-trees/forest-77). Stone pine, ginkgo, coconut and other trees with contested or cultivation-obscured ranges carry an uncertain label. Apple, peach, pear and sweet orange illustrate domestication regions. Inspect each location’s source in the globe list or in Sources. The geography test checks coordinate bounds, citations and nearby mapped land. The source accounts remain necessary to assess the botanical interpretation.
+
+### Local globe relief
+
+The web atlas uses a 4,096 × 2,048 equirectangular texture made from [Natural Earth land](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-land/) at 1:10 million (5.1.1), [minor islands](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-minor-islands/) at 1:10 million (4.1.0) and Gray Earth shaded relief at 1:50 million (2.0.0). See [Natural Earth’s public domain terms](https://www.naturalearthdata.com/about/terms-of-use/). The offline script tints relief, simplifies water color and expands isolated subpixel islands to a minimum symbol. Pin positions retain their original coordinates. The texture and the globe code load only when someone opens Globe.
+
+To regenerate the texture on macOS, run these commands at the project root. Other systems can convert the TIFF to a 4,096 × 2,048 PNG with an equivalent raster converter.
+
+```sh
+mkdir -p .cache
+curl -fL https://naturalearth.s3.amazonaws.com/10m_physical/ne_10m_land.zip -o .cache/ne_10m_land.zip
+curl -fL https://naturalearth.s3.amazonaws.com/10m_physical/ne_10m_minor_islands.zip -o .cache/ne_10m_minor_islands.zip
+curl -fL https://naturalearth.s3.amazonaws.com/50m_raster/GRAY_50M_SR.zip -o .cache/GRAY_50M_SR.zip
+unzip -p .cache/GRAY_50M_SR.zip GRAY_50M_SR.tif > .cache/relief.tif
+sips -s format png -Z 4096 .cache/relief.tif --out .cache/relief.png
+npm run earth
+```
+
+## Wind and leaf contact
+
+[Living Trees](https://github.com/lovisdotio/living-trees) inspired the division between canopy-wide motion and local contact. Treely implements its own [TypeScript and GLSL](src/render/wind.ts) and [leaf placement](src/render/plants.ts). No reference solver code or assets are included.
+
+The tree seed selects a prevailing direction. Two traveling waves interact with each blade’s orientation, dimensions and the density of neighboring and upwind foliage. The placement pass tests adjacent tips and stalks for overlap and adjusts their angles without consuming any randomness from tree generation. Each profile has dimensionless stiffness, damping, droop, torsion and flutter controls. Their values are visual estimates. They describe flap, curvature and twist relative to the twig. They cannot predict wind speed, drag, stress or damage.
+
+The visible and shadow passes share an anchored surface. Normals follow its derivatives. The interactive renderer ranks visible cohorts near the camera target. Up to 72 blades on desktop or 24 in compact mode integrate angular springs at 60 Hz. Each tests its tip and two margins for soft contact, with limited tangential friction. New and retiring blades fade between the two levels of motion over a quarter second. Sampled contact can miss an intersection between probes. Broad fans use a ribbed surface and needle sprays represent many individual needles.
+
+A pause holds the time coordinate. A reverse time jump, long gap, large stage change or new model clears transient spring state. Zero wind returns the undeformed pose. Replay uses a stable parent, and static PNG and GLB exports use the resting tree. Neither rendering nor contact changes branch measurements, Tallo estimates or CSV columns. For close-ups the renderer clears obstructing foliage near the focal organ, and can suppress enlarged neighboring palm flowers. These display adjustments leave the underlying tree intact.
 
 ## How the model grows
 
@@ -85,23 +159,23 @@ Spur leaves in [Flora of China’s ginkgo account](https://www.iplant.cn/foc/pdf
 
 The annual phase is independent of woody development. Default growth stays in full foliage. A seasonal cycle at a fixed maturity changes pigments, leaf expansion, detachment, light and habitat colors. Leaf release is staggered from 0.659 to 0.842 of this cycle. Only a subsample of falling leaves is drawn. Colors, timings, partial retention and the 12-second cycle are illustrative. Switching from winter to a green canopy passes through bud break. A season change preserves every branch center and measurement.
 
-- Ginkgo, maple, birch, willow, English oak, apple, sweet cherry, peach, pear, pomegranate, tulip tree, flowering dogwood, horse chestnut, bald cypress and [European larch](https://www.rhs.org.uk/plants/9835/larix-decidua/details) have temperate seasonal displays. Compare [Archetti et al. on autumn colors](https://www.fs.usda.gov/nrs/pubs/jrnl/2009/nrs_2009_archetti_001.pdf). The winter preset shows a bare canopy and omits individual variation such as retained dry oak leaves.
-- Baobab, kapok, umbrella thorn, royal poinciana, golden shower tree and jacaranda have a wet and dry cycle. Site and rainfall affect how completely foliage is shed. The dry preset illustrates strong loss.
+- Ginkgo, sugar maple, Japanese maple, common fig, birch, willow, English oak, apple, sweet cherry, peach, pear, pomegranate, tulip tree, flowering dogwood, horse chestnut, bald cypress and [European larch](https://www.rhs.org.uk/plants/9835/larix-decidua/details) have temperate seasonal displays. Compare [Archetti et al. on autumn colors](https://www.fs.usda.gov/nrs/pubs/jrnl/2009/nrs_2009_archetti_001.pdf). The winter preset shows a bare canopy and omits individual variation such as retained dry oak leaves.
+- Baobab, kapok, umbrella thorn, royal poinciana, golden shower tree, jacaranda, plumeria, Socotran cucumber tree, purple ipê, orchid tree and sausage tree have a wet and dry cycle. Site and rainfall affect how completely foliage is shed. The dry preset illustrates strong loss.
 - Brazil nut uses a partial leaf exchange. [Field observations from Roraima](https://doi.org/10.1590/S0104-77602011000100015) describe variable flushing and seasonal concentrations of leaf fall. Retaining 43% of sites is a visualization choice. The remaining species keep their leaves through the cycle, with gradual turnover.
 
 ## Botanical facts
 
-Each species has one independently cited observation in [the fact catalog](src/engine/facts.ts). The library and JSON export preserve the statement, source title and URL in `profile.funFact`. Inspect and Sources use this same record. The observations provide context for the living species and do not set model parameters.
+Each species has one independently cited observation in [the fact catalog](src/engine/facts.ts) and [the additional profiles](src/engine/additions.ts). The library and JSON export preserve the statement, source title and URL in `profile.funFact`. Inspect and Sources use this same record. The observations provide context for the living species and do not set model parameters.
 
 ## Flowering and seed dispersal
 
-The second collection adds eighteen flowering species and two conifers. Each profile links to a botanical account in the table. Descriptions and leaf forms use those sources. Flower and fruit dimensions, colors, numbers, attachment sites, enlargement, and normalized event timings are illustrative. They vary in nature by cultivar, climate, pollination and the individual. A flower display can represent a single flower, a cluster, or petal-like bracts, as in flowering dogwood. Upright horse chestnut panicles and hanging golden shower racemes have opposite orientations. Cacao bears flowers and ridged pods directly on its trunk. Tulip tree and magnolia have cone-shaped aggregate fruits. Bald cypress and coast redwood carry true cones.
+Sixty trees have reproductive studies. Fifty-four show flowers and fruit, and six show seed cones. The 40 additions include four figs whose internal flowers appear in a labeled cutaway. Compare [Kew’s fig account](https://www.kew.org/plants/fig). In the cutaway the view looks into the receptacle toward the ostiole. The external fruit replaces the section as development progresses. The transition and the size of the florets are illustrative. Each profile links to a botanical account in the table. Descriptions and leaf forms use those sources. Flower and fruit dimensions, colors, numbers, attachment sites, enlargement, and normalized event timings are illustrative. They vary in nature by cultivar, climate, pollination and the individual. A flower display can represent a single flower, a cluster, or petal-like bracts, as in flowering dogwood. Upright horse chestnut panicles and hanging golden shower racemes have opposite orientations. Cacao bears flowers and ridged pods directly on its trunk. Tulip tree and magnolia have cone-shaped aggregate fruits. Bald cypress and coast redwood carry true cones.
 
-The reproductive model begins at a normalized maturity of 0.55 and reaches full display at 0.84. The four comparison phases show bloom, developing fruit, ripe fruit and rest. Several early flowering species delay leaf expansion near bloom. Evergreen fruit trees retain green leaves. For the eight fruiting evergreens, the four labels identify the display phase regardless of maturity. Seedlings stay vegetative. A simplified annual cycle compresses possible multiple flushes and asynchronous fruiting. The model does not simulate a pollinator, genetic inheritance, time to bearing, fruit count or yield.
+The reproductive model begins at a normalized maturity of 0.55 and reaches full display at 0.84. The four comparison phases show bloom, developing fruit, ripe fruit and rest. Several early flowering species delay leaf expansion near bloom. Evergreen fruit trees retain green leaves. For the 37 fruiting evergreens, the four labels identify the display phase regardless of maturity. Seedlings stay vegetative. A simplified annual cycle compresses possible multiple flushes and asynchronous fruiting. The model does not simulate a pollinator, genetic inheritance, time to bearing, fruit count or yield.
 
 ### Following one flower
 
-The renderer samples up to 1,110 sites from the persistent branch graph, or 73 stem sites for cacao. Each canopy stalk joins a tapered woody support that follows the live nodes in wind. Apple and pear use short fruiting shoots, informed by [University of Maine Extension](https://extension.umaine.edu/fruit/growing-fruit-trees-in-maine/pruning/). The supports extend the rendered branches and are excluded from centerline measurements and axis counts. Their thickness and bending are visual estimates. Treely does not solve stresses or load limits.
+The renderer samples up to 1,110 sites from the persistent branch graph, or a smaller set of stem sites for trunk fruit and palms. For example, cacao uses 73 and jabuticaba uses 234. Each canopy stalk joins a tapered woody support that follows the live nodes in wind. Apple and pear use short fruiting shoots, informed by [University of Maine Extension](https://extension.umaine.edu/fruit/growing-fruit-trees-in-maine/pruning/). The supports extend the rendered branches and are excluded from centerline measurements and axis counts. Their thickness and bending are visual estimates. Treely does not solve stresses or load limits.
 
 The tracked site is an exposed member of the fruiting cohort chosen for visibility. At maturity it uses the species reference length and width. Other ripe fruit and cones vary from 77% to 119% of those dimensions by site, preserving their proportions as they grow. Crown width affects the size of flower clusters for visibility. Small fruit can be hard to see at full-tree scale. Use Inspect for a close-up.
 
@@ -118,7 +192,11 @@ Replay follows a dispersal unit from an outward branch, palm crown or cacao trun
 
 For a vertical drop from rest Treely uses [quadratic drag](https://hyperphysics.phy-astr.gsu.edu/hbase/Mechanics/fallq.html). Downward distance in metres is `v²/g × ln(cosh(gt/v))`, where `g = 9.80665 m/s²`, `v` is terminal speed in m/s and `t` is seconds since release. The clock solves for the time at which the unit reaches the surface. The drop continues accelerating toward terminal speed through the last airborne frame.
 
-The library defaults to physical time. The atlas uses cinematic time, capping the airborne interval at three seconds at 1×. For longer falls, a quintic easing curve maps the middle two seconds of screen time to the longer physical interval. The first 0.35 seconds and last 0.65 seconds run at physical speed. Rotation, flutter and camera motion follow the display clock. The physical model, shorter falls, approach, impact and subsequent growth retain their original timing. With seed 42, Kapok completes the cinematic lifecycle in 26.8 seconds.
+The library defaults to physical time. Its cinematic clock caps the airborne interval at three seconds at 1×. For longer falls, a quintic curve compresses the middle of the trajectory and keeps the first 0.35 and last 0.65 seconds of that clock at physical speed.
+
+The atlas eases playback through release, touchdown and the first rebound. It spends more frames on the ends of the fall and fewer in the middle. The release and contact times stay fixed. A paused link, a scrub and playback at the same point show the same pose. With seed 42, Kapok completes the cinematic lifecycle in 26.8 seconds.
+
+The camera frames the ripe capsule or cone until the seed separates. It follows the seed into the landing view, where the same geometry begins germination. Early growth framing uses a smooth curve through sampled plant outlines. The first leaves unfold in proportion to their supporting shoot. Horoeka's long juvenile blades need space to the sides as they grow downward. These visual choices leave the measured branch coordinates unchanged.
 
 **All terminal speeds are estimates.** The model uses 0.7 m/s for tufted seeds, 1.22 m/s for samaras, 1.58 m/s for single wings and 1.48 m/s for paired wings. For other forms it uses `sqrt(k × diameter)` with diameter in metres and `k` set to 11,500 m/s² for the mangrove propagule and 23,500 m/s² for compact seeds and fruits. See [Acer drop trials](https://academic.oup.com/botlinnean/article/209/4/396/8111491) for examples of variation in winged seed descent. These parameters have no species-level fit. The animation simplifies rotation, drift, impact, seed separation and dormancy. Some fruits open on the parent, others fall intact, and some seeds require animal transport. Growth restarts with the same numeric seed and profile. Reduced motion skips the shot.
 
@@ -136,17 +214,17 @@ The color and OpenGL normal maps below come from [Poly Haven’s CC0 library](ht
 
 | Scan | Artist | Display species |
 | --- | --- | --- |
-| [Pine Bark](https://polyhaven.com/a/pine_bark) | Dimitrios Savva | Stone pine, Monkey puzzle |
-| [Bark Brown 01](https://polyhaven.com/a/bark_brown_01) | Rob Tuytel | Ginkgo, Umbrella thorn, Blue jacaranda, Apple, Avocado, Golden shower tree |
-| [Trident Maple Bark](https://polyhaven.com/a/trident_maple_bark) | Charlotte Baglioni | Sugar maple, Brazil nut, Mango, Tulip tree, Horse chestnut |
-| [Metasequoia Bark](https://polyhaven.com/a/metasequoia_bark) | Charlotte Baglioni | Giant sequoia, European larch, Bald cypress, Coast redwood |
-| [Palm Tree Bark](https://polyhaven.com/a/palm_tree_bark) | Dimitrios Savva, Rico Cilliers | Coconut palm |
-| [Chinese Cedar Bark](https://polyhaven.com/a/chinese_cedar_bark) | Charlotte Baglioni | Norway spruce |
-| [Jolcham Oak Bark 01](https://polyhaven.com/a/jolcham_oak_bark_01) | Charlotte Baglioni | English oak, European pear, Flowering dogwood |
-| [Sakura Bark](https://polyhaven.com/a/sakura_bark) | Charlotte Baglioni | Silver birch, Sweet cherry, Peach |
-| [Bark Willow](https://polyhaven.com/a/bark_willow) | Dario Barresi, Dimitrios Savva | Weeping willow, Olive |
-| [Bark Blue gum](https://polyhaven.com/a/bark_bluegum) | Dimitrios Savva | African baobab, Tasmanian blue gum, Indian banyan, Arabica coffee, Royal poinciana |
-| [Japanese Hackberry Bark](https://polyhaven.com/a/japanese_hackberry_bark) | Charlotte Baglioni | Dragon’s blood tree, Kapok, Red mangrove, Pomegranate, Sweet orange, Cacao, Southern magnolia, African tulip tree |
+| [Pine Bark](https://polyhaven.com/a/pine_bark) | Dimitrios Savva | Stone pine, Monkey puzzle, Yakushima white pine |
+| [Bark Brown 01](https://polyhaven.com/a/bark_brown_01) | Rob Tuytel | Ginkgo, Umbrella thorn, Blue jacaranda, Apple, Avocado, Golden shower tree, Nutmeg, Ponytail palm, ʻŌhiʻa lehua, Purple ipê, Rambutan, Giant daisy tree, Black cabbage tree |
+| [Trident Maple Bark](https://polyhaven.com/a/trident_maple_bark) | Charlotte Baglioni | Sugar maple, Brazil nut, Mango, Tulip tree, Horse chestnut, Jellyfish tree, Maga, Japanese maple |
+| [Metasequoia Bark](https://polyhaven.com/a/metasequoia_bark) | Charlotte Baglioni | Giant sequoia, European larch, Bald cypress, Coast redwood, Bermuda cedar, Joshua tree |
+| [Palm Tree Bark](https://polyhaven.com/a/palm_tree_bark) | Dimitrios Savva, Rico Cilliers | Coconut palm, Madagascar dragon tree, Kentia palm, Coco de mer, Corn plant, Chonta palm, Traveler’s tree |
+| [Chinese Cedar Bark](https://polyhaven.com/a/chinese_cedar_bark) | Charlotte Baglioni | Norway spruce, Norfolk Island pine |
+| [Jolcham Oak Bark 01](https://polyhaven.com/a/jolcham_oak_bark_01) | Charlotte Baglioni | English oak, European pear, Flowering dogwood, Cork oak, Sausage tree |
+| [Sakura Bark](https://polyhaven.com/a/sakura_bark) | Charlotte Baglioni | Silver birch, Sweet cherry, Peach, Jabuticaba |
+| [Bark Willow](https://polyhaven.com/a/bark_willow) | Dario Barresi, Dimitrios Savva | Weeping willow, Olive, Toromiro, Azores juniper, Cashew, Weeping bottlebrush |
+| [Bark Blue gum](https://polyhaven.com/a/bark_bluegum) | Dimitrios Savva | African baobab, Tasmanian blue gum, Indian banyan, Arabica coffee, Royal poinciana, Fiddle-leaf fig, Rubber tree, Weeping fig, Australian umbrella tree, Socotran cucumber tree, Rainbow eucalyptus |
+| [Japanese Hackberry Bark](https://polyhaven.com/a/japanese_hackberry_bark) | Charlotte Baglioni | Dragon’s blood tree, Kapok, Red mangrove, Pomegranate, Sweet orange, Cacao, Southern magnolia, African tulip tree, Plumeria, Money tree, Common fig, Bois dentelle, Orchid tree, Jackfruit, Horoeka |
 
 ## Reading the numbers
 

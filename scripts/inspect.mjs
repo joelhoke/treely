@@ -115,6 +115,8 @@ try{
         document.body.append(canvas)
         const dispose=shootStudy(canvas,species,false)
         if(species.form==='pine'||species.form==='ginkgo')await new Promise(resolve=>setTimeout(resolve,500))
+        dispose.animate(0,1)
+        dispose.animate(1/60,1)
         const gl=canvas.getContext('webgl2')
         if(canvas.width!==720||canvas.height!==448||gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('Shoot failed for '+species.id)
         dispose();canvas.remove()
@@ -122,7 +124,7 @@ try{
       return catalog.length
     })
     console.log(checked,'shoots rendered')
-    assert.equal(checked,40)
+    assert.equal(checked,await page.evaluate(async()=>(await import('/src/engine/index.ts')).registry.length))
     await page.close()
   }
   if(mode==='checks'||mode==='terrarium'){
@@ -194,6 +196,72 @@ try{
     console.log('Terrarium settings, assets, replay, seasons, transparency, PNG and GLB passed')
     await page.close()
   }
+  if(mode==='botany'){
+    // Keep the organs side by side with their attachment and the released unit.
+    // Capture in the same frame as draw() because WebGL clears the back buffer.
+    const page=await open(960,720)
+    await page.goto('/tests/inspect.html')
+    for(let start=40;start<80;start+=8){
+      const url=await page.evaluate(async start=>{
+        const {catalog,generateTree}=await import('/src/engine/index.ts')
+        const {createTreeRenderer}=await import('/src/render/index.ts')
+        const {shootStudy}=await import('/src/render/shoot.ts')
+        const canvas=document.querySelector('canvas')
+        const w=226,h=164
+        canvas.style.cssText='width:'+w+'px;height:'+h+'px'
+        const sheet=document.createElement('canvas')
+        sheet.width=w*5;sheet.height=(h+22)*8
+        const ctx=sheet.getContext('2d')
+        ctx.fillStyle='#283735';ctx.fillRect(0,0,sheet.width,sheet.height)
+        ctx.font='14px system-ui'
+        const r=createTreeRenderer(canvas,{interactive:true})
+        try{
+          await r.ready
+          for(const [j,p] of catalog.slice(start,start+8).entries()){
+            const model=generateTree({species:p.id,seed:42})
+            const y=j*(h+22)+22
+            ctx.fillStyle='#f3ede2'
+            ctx.fillText(p.name+'   /   '+p.scientific,6,y-6)
+            const shoot=document.createElement('canvas')
+            shoot.style.cssText=canvas.style.cssText
+            document.body.append(shoot)
+            const study=shootStudy(shoot,p,false,model.seed)
+            study.animate(0,1);study.animate(1/60,1)
+            ctx.fillRect(0,y,w,h)
+            ctx.drawImage(shoot,0,y,w,h)
+            study();shoot.remove()
+            for(const [i,opts] of [{reproductiveFocus:true},{reproductiveFocus:true},{barkFocus:true},{dispersal:.66}].entries()){
+              const sample=model.sample({maturity:1,season:i?.656:.155})
+              const draw=()=>r.draw(sample,{setting:'habitat',lighting:'daylight',litter:false,wind:0,time:0,quality:1.6,...opts})
+              draw();await r.whenReady();draw()
+              if(opts.reproductiveFocus){
+                const distance=r.camera.position.distanceTo(r.orbit.target)
+                if(distance<=r.camera.near||distance>r.camera.far)throw Error('Clipped organ on '+p.id)
+                if(i===1&&distance>12*Math.max(p.display.fruitWidth,p.display.fruitLength,p.display.diameter*.36))
+                  throw Error('Distant fruit on '+p.id)
+              }
+              ctx.drawImage(canvas,(i+1)*w,y,w,h)
+            }
+          }
+        }finally{r.dispose()}
+        return sheet.toDataURL('image/jpeg',.94)
+      },start)
+      writeFileSync(output+'/studies-'+(start+8)+'.jpg',Buffer.from(url.split(',')[1],'base64'))
+      console.log('Reviewed views ready at',start+8)
+    }
+    await page.close()
+  }
+  if(mode==='performance'){
+    const page=await open(1280,800)
+    await page.goto('/tests/visual.html')
+    await page.click('#performance')
+    await page.waitForFunction(()=>/Passed|Failed/.test(document.querySelector('#state').innerText),null,{timeout:600000})
+    const log=await page.locator('pre').innerText()
+    console.log(log)
+    writeFileSync(output+'/performance.txt',log)
+    assert.match(await page.locator('#state').innerText(),/^Passed/)
+    await page.close()
+  }
   if(mode==='checks'){
     const page=await open(1280,800)
     await page.goto('/tests/visual.html')
@@ -206,7 +274,11 @@ try{
       console.log(id,status,frames,log.slice(0,500))
       writeFileSync(output+'/'+id+'.json',JSON.stringify({status,frames,log},null,2))
       assert(status.startsWith('Passed'))
-      if(id==='compare')assert.equal(frames,205)
+      if(id==='compare')assert.equal(frames,await page.evaluate(async()=>{
+        const {catalog,phenology}=await import('/src/engine/index.ts')
+        return catalog.reduce((n,p,i)=>n+3+Number(i>=40||['pine','oak','ginkgo','sequoia','palm','maple','mangrove'].includes(p.form))+
+          Number(!!p.display&&p.display.bloom!=='cone')+2*Number(phenology(p.form)!=='evergreen'),0)
+      }))
     }
     await page.close()
   }

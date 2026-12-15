@@ -1,4 +1,5 @@
 import {restingShell} from '../engine/dispersal.js'
+import {blueAril} from './traveler.js'
 import * as T from 'three'
 import {randomSource,clamp,smooth,type Specimen,type Species} from '../engine/index.js'
 const {cos,sin,PI}=Math
@@ -65,7 +66,10 @@ export function germination(p:Species,seed:number){
     const x=a.getX(i),y=a.getY(i),z=a.getZ(i),ph=Math.atan2(z,x)
     const furrow=p.form==='peach'?.054*sin(ph*17+4*sin(11*y+2*ph))+.04*cos(27*ph+22*y)-.15*Math.exp(-Math.abs(x)*115):0
     const riffle=1+furrow+(palm?.063* cos(ph*3):p.form==='ginkgo'?.057*cos(ph*2):.012*cos(7*ph))+.009*sin(13*ph+7*y)
-    a.setXYZ(i,x*riffle,y,z*riffle*(o.kind==='double'?.64:.99))
+    if(p.form==='coco'){
+      const groove=Math.exp(-180*x*x)
+      a.setXYZ(i,x*riffle,y+.17*groove*Math.max(0,-2*y-1),z*(.77-.39*groove))
+    }else a.setXYZ(i,x*riffle,y,z*riffle*(o.kind==='double'?.64:.99))
   }
   coat.computeVertexNormals()
   const body=mesh(shell,coat,skin)
@@ -95,8 +99,14 @@ export function germination(p:Species,seed:number){
     const bud=mesh(shell,new T.SphereGeometry(1,16,12),new T.MeshStandardMaterial({color:0x87ac36}))
     bud.position.x=.014;bud.scale.set(.048,.017,.019)
   }
+  if(p.form==='traveler'){
+    skin.color.set('#24191a');skin.roughness=.4
+    const aril=blueAril(o.width)
+    aril.castShadow=aril.receiveShadow=true
+    shell.add(aril)
+  }
   body.rotation.z=-PI/2
-  if(acorn||palm||o.kind==='nut'){
+  if(acorn||palm||o.kind==='nut'&&p.form!=='traveler'){
     const cap=mesh(shell,new T.SphereGeometry(1,24,12),scar)
     cap.position.x=-.974;cap.scale.set(.035,o.width*(acorn?.369:.18),o.width*(acorn?.369:.18))
   }
@@ -121,8 +131,9 @@ export function germination(p:Species,seed:number){
   const green=new T.MeshStandardMaterial({color:0x95ad4c,roughness:.82})
   const ivory=new T.MeshStandardMaterial({color:0xf5d8a2})
   const bladeMat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.83})
-  const n=o.cotyledons||(palm?3:2)
-  const thin=n>3||p.form==='maple'||o.route==='spear'
+  const traveler=p.form==='traveler'
+  const n=o.cotyledons||(traveler?1:palm?3:2)
+  const thin=n>3||p.form==='maple'||o.route==='spear'&&!traveler
   const sheet=blade(thin)
   const leaves=Array.from({length:n},()=>mesh(group,sheet,bladeMat))
   const normal=new V(),side=new V(),tangent=new V()
@@ -158,22 +169,31 @@ export function germination(p:Species,seed:number){
   }
   const stem=tube(green),root=tube(ivory)
   const roots=Array.from({length:prop?7:0},()=>tube(ivory))
+  const lean=.73+.42*rnd(),curl=rnd()-.5
+  const unfurl=leaves.map(()=>({delay:.013*rnd(),roll:.38*(rnd()-.5)}))
   function update(s:Specimen,foliage:boolean){
     const m=s.maturity,v=s.seedling
     group.visible=v.visible
     if(!group.visible)return
     const e=v.extension/L,base=prop?0:rest.base
-    const hook=lift?sin(PI*v.rise):0
-    const tip=new V(.18*hook,Math.max(base,e),0)
+    const arch=sin(PI*v.rise)*lean,hook=lift?arch:.34*arch
+    const tip=new V(.23*hook,Math.max(base,e),.39*curl*hook)
     const drop=pit?0:v.release
     if(upper){
       const split=smooth((m-.012)/.059)*(p.form==='avocado'?.54:.36)
       upper.rotation.z=-PI/2+split
       upper.position.set(cos(split)-1,sin(split),0)
     }
-    shell.visible=m<.307
-    shell.position.set(prop?v.drift/L:tip.x+drop*.68,prop?Math.max(e,.82*v.rise):base+(lift?(tip.y-base)*(1-drop*drop)+.24*sin(PI*drop):0),.37*drop)
-    shell.rotation.z=prop?v.pitch:rest.angle+(lift?-1.36*v.rise+drop*1.59:0)
+    const buried=smooth((m-.218)/.089)
+    shell.visible=buried<1
+    // The empty coat peels off to one side before falling past the
+    // cotyledons. A short roll decays on the ground beside the stem.
+    const tumble=sin(PI*drop),slip=lift?1-smooth((drop-.07)/.86):0
+    const roll=lift?smooth((m-.14)/.022):0
+    shell.position.set(prop?v.drift/L:tip.x*slip+1.35*drop+.18*roll,
+      prop?Math.max(e,.82*v.rise):base+(lift?(tip.y-base)*(1-drop*drop)+.22*tumble:0),
+      tip.z*slip-drop*(.32+.27*curl))
+    shell.rotation.set(.28*tumble,drop*(.31+.41*curl)+.27*roll,prop?v.pitch:rest.angle+(lift?-1.36*v.rise+drop*1.36+.27*tumble:0))
     if(prop){
       tip.copy(shell.position)
       for(const [i,grow] of roots.entries()){
@@ -183,20 +203,30 @@ export function germination(p:Species,seed:number){
         grow(new T.CubicBezierCurve3(q,q.clone().lerp(b,.4),b,b.clone().add(new V(0,-.23*v.root,0))),.007*v.root,v.root>0)
       }
     }
+    shell.position.y-=buried*(prop?1.1:o.width*.91)
     const r=clamp(.0013/L,.028,.126)
     const h=tip.y
-    stem(new T.CubicBezierCurve3(new V(),new V(-.18*hook,h*.53,0),new V(-.49*hook,h*.78+.76*hook,0),tip),palm?.059:r,!prop&&m>.035&&m<.257)
-    root(new T.CubicBezierCurve3(new V(0,base,0),new V(.34*v.root,base,0),new V(.24*v.root,base-.43*v.root,.12*v.root),new V(.26*v.root,base-.89*v.root,.17*v.root)),r*.68,!prop&&!palm&&m>.009&&m<.26)
+    const shoot=smooth((m-.029)/.026)*(1-smooth((m-.19)/.067))
+    stem(new T.CubicBezierCurve3(new V(),new V(-.25*hook,h*.53,0),new V(-.66*hook,h*.78+.76*hook,.32*curl*hook),tip),
+      (palm?.059:r)*shoot,!prop&&shoot>0)
+    const baseY=base*(1-v.rise),radicle=smooth(v.root*4)*(1-smooth((m-.18)/.08))
+    root(new T.CubicBezierCurve3(new V(0,baseY,0),new V(.34*v.root,baseY,0),new V(.24*v.root,baseY-.43*v.root,.12*v.root),new V(.26*v.root,baseY-.89*v.root,.17*v.root)),
+      r*.68*radicle,!prop&&!palm&&radicle>0)
     const len=palm?.87:prop?.26:clamp(.043/L,.54,5.6)
     for(let i=0;i<n;i++){
       const leaf=leaves[i]
-      leaf.visible=foliage&&v.open>0&&m<.268+.019*(i%3)
+      const {delay,roll}=unfurl[i]
+      const opening=smooth((m-(prop?.096:.086)-delay)/.055)
+      const spent=smooth((m-.199-.019*(i%3))/.069)
+      leaf.visible=foliage&&opening>0&&spent<1
       if(!leaf.visible)continue
-      const spread=(palm?.45:prop?.92:n>3?1.32:1.04)*v.open
+      const spread=(traveler?.36:palm?.45:prop?.92:n>3?1.32:1.04)*smooth((opening-.08)/.92)
       leaf.rotation.order='YXZ'
-      leaf.rotation.set(spread*(1+.08*sin(i*51.3))+.22*smooth((m-.16)*12),i*2*PI/n+1.29,.05*sin(i))
+      leaf.rotation.set(spread*(1+.08*sin(i*51.3))+.22*smooth((m-.16)*12)+.69*spent,
+        i*2*PI/n+1.29+roll*(1-opening),.05*sin(i)+roll*sin(PI*opening))
       leaf.position.copy(tip)
-      leaf.scale.setScalar(len*(.86+.14*sin(i*8.6))*v.open)
+      const length=len*(.86+.14*sin(i*8.6))*opening*(1-spent)
+      leaf.scale.set(length*(.21+.79*opening),length,length)
     }
   }
   function dispose(){

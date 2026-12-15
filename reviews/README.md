@@ -40,16 +40,9 @@ Rebuilding the four shoot sheets requires `cwebp` on the executable path. The Bl
 
 ## Refresh browser references
 
-Run `node scripts/snapshots.mjs` and open the displayed loopback URL. Choose **Record** and wait for all 205 views. This writes only to `.cache`. After reviewing the changes, copy the thumbnails and early-stage frames into the project.
+Run `npm run snapshots` and open the displayed loopback URL. Choose **Record** and wait for all 473 views. The server writes only to `.cache`. After review, run `npm run plates` to promote the full set into the atlas, regression gallery and habitat bakes. The script verifies every input before copying. Only species with seasonal foliage contribute winter habitat textures.
 
-```sh
-cp .cache/atlas/*.webp .cache/baseline/*-bloom.webp public/atlas/
-cp .cache/baseline/*.webp tests/baseline/
-cp .cache/atlas/*.webp src/render/bakes/habitat/
-cp .cache/baseline/*-winter.webp src/render/bakes/habitat/
-```
-
-Stop the recording server and use **Compare frames** on the regular [verification page](http://127.0.0.1:5173/tests/visual.html). The gallery covers all 40 species at 25%, 65% and 100%, seven dispersal units, two extra seasonal states for 30 species and 18 bloom views. The test checks bounding coverage and mean absolute pixel-channel difference at 96 × 86. The tolerance is 4 on a scale of 0 to 255. Baseline checks detect code regressions. A passing result says nothing about botanical accuracy.
+Stop the recording server and use **Compare frames** on the regular [verification page](http://127.0.0.1:5173/tests/visual.html). The gallery covers all 80 species at 25%, 65% and 100%, 47 dispersal units, two extra seasonal states for 66 species and 54 bloom views. The test checks bounding coverage and mean absolute pixel-channel difference at 96 × 86. The tolerance is 4 on a scale of 0 to 255. Baseline checks detect code regressions. A passing result says nothing about botanical accuracy.
 
 ## Release 1.1.0 checks
 
@@ -59,7 +52,7 @@ The compact WebGL benchmark measured 60 FPS rounded to the nearest frame for the
 
 ## Inspect review
 
-For a manual run use [Benchmark Inspect](http://127.0.0.1:5173/tests/inspect.html) with the tab in front. The portrait canvas is 390 × 844 and the landscape canvas is 1440 × 900. Both use a fixed pixel ratio of 1. A run includes 60 frames each of travel, scrubbing and rotation, 36 each of bloom and bark, then eight switches between species. Frame p95 measures the interval between animation frames. The GPU columns use disjoint timer queries and stay empty on unsupported browsers. A phone-sized desktop canvas and a physical phone are separate measurements.
+For a manual run use [Benchmark Inspect](http://127.0.0.1:5173/tests/inspect.html) with the tab in front. The portrait canvas is 390 × 844 and the landscape canvas is 1440 × 900. Both use a fixed pixel ratio of 1. Each of six trees contributes 90 animated shoot frames, 60 frames each of travel, scrubbing and rotation, 36 each of bloom and bark, then eight switches between species. Frame p95 measures the interval between animation frames. The GPU columns use disjoint timer queries and stay empty on unsupported browsers. A phone-sized desktop canvas and a physical phone are separate measurements.
 
 The optional automated review requires Chrome and the `playwright` module. To install it outside the app dependencies and run the review, use the following commands.
 
@@ -69,9 +62,14 @@ export NODE_PATH="$PWD/.cache/review-tools/node_modules"
 node scripts/inspect.mjs current all
 node scripts/inspect-frames.mjs current
 node scripts/inspect.mjs current checks
+node scripts/inspect.mjs current performance
+node scripts/inspect.mjs current botany
+node scripts/atlas.mjs http://127.0.0.1:5173
 ```
 
-The first command after setup captures 16 full-size PNGs and times both canvas sizes. Use `views` or `bench` in place of `all` for a single stage. An optional third argument points at a comparison checkout containing the same benchmark page. The `checks` mode verifies deferred sheet loading on a pear-to-pine switch, renders all 40 shoot studies, and runs the original gallery and export suite. Use `assets` or `shoots` to isolate the first two checks. Each run writes to `.cache/inspect-review/<label>`.
+The first command after setup captures 16 full-size PNGs and times both canvas sizes. Use `views` or `bench` in place of `all` for a single stage. An optional third argument points at a comparison checkout containing the same benchmark page. The `checks` mode verifies deferred sheet loading on a pear-to-pine switch, renders all 80 shoot studies, and runs the original gallery and export suite. Use `assets` or `shoots` to isolate the first two checks. Each run writes to `.cache/inspect-review/<label>`.
+
+The `performance` mode measures the growth and wind benchmark at two canvas sizes. The `botany` mode captures a sheet per wave with isolated shoots, flowers or young cones, mature fruit or cones, bark and dispersal at seed 42. For the final command, start the dev server separately or supply the production preview URL. The [expansion review](expansion.md) records the checks and limitations.
 
 The automation defaults to Habitat to keep the original Inspect references comparable. Use `TREELY_SETTING=terrarium node scripts/inspect.mjs case all` for a separate set of captures and timings. The `checks` run also switches the atlas between environments, checks which images load, and exercises terrarium replay, season previews, transparency and exports. Run just those checks with `node scripts/inspect.mjs case terrarium`.
 

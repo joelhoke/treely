@@ -19,6 +19,15 @@ distribution. The atlas and exported JSON identify botanical references
 for each species. Please retain the dataset and paper citations, license
 link and a description of changes when sharing covered data.
 
+## Globe cartography
+
+The web globe uses [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/)
+public domain land polygons and minor islands at 1:10 million and Gray Earth
+shaded relief at 1:50 million. Treely combines these into a local tinted
+texture and enlarges very small islands at display resolution. Species
+locations are illustrative editorial selections with individual range
+sources. Natural Earth supplies the base map.
+
 ## Browser software and fonts
 
 The full notices are in `public/licenses/` in the repository and npm

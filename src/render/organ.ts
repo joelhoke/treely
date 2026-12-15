@@ -4,6 +4,7 @@ import {fruitGeometry,dressFruit,organTextures,thinSurface,type OrganTextures} f
 import {woodPoint} from './attachment.js'
 import {flowerStudy} from './flower.js'
 import {pericarp} from './pericarp.js'
+import {travelerSeat} from './traveler.js'
 import type {germination} from './germination.js'
 const V=T.Vector3,pi=Math.PI
 
@@ -41,14 +42,17 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,leafMap:T.Textur
   const start=base.clone()
   // Continue outward as well as forward so the twig has a natural
   // lateral run in the macro view. Cacao stays close to its trunk.
-  if(form!=='cacao')start.x+=.72*clearance
+  if(p.display?.site!=='stem')start.x+=.72*clearance
   start.z+=clearance
+  // Carry the open valves beyond the other capsules on the same stem.
+  if(form==='traveler')start.z+=1.76*p.display!.fruitLength
   start.y=releaseHeight
   // The tip enters the socket, including the cherry's recessed stem end.
   const insertion=carrier?.kind==='round'?.385*size:form==='cherry'?.408*size:carrier?.47*size:.445*L
   const joint=start.clone().add(new V(0,insertion,0))
   const d=p.display
-  const holder=d&&!carrier?part(borne,fruitGeometry(d.kind,true),d.fruitColor):null
+  const holder=d&&!carrier?part(borne,fruitGeometry(d.kind,true,form),d.fruitColor):null
+  let vessel:T.Object3D|null=holder
   if(holder){
     holder.name=d?.bloom==='cone'?'Cone':'Dry fruit'
     dressFruit(holder.material,form,assets)
@@ -58,19 +62,25 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,leafMap:T.Textur
   const dry=holder&&d
   const upright=['magnolia','tulip','spathodea'].includes(form)
   const attachment=pine?joint.clone().add(new V(-.018,.085,0)):joint.clone()
-  if(dry&&upright){
+  // A dispersal unit still enclosed by a fruit starts inside its wall.
+  // Retain the original attachment for the older open dry fruit studies.
+  const enclosed=d&&!['magnolia','tulip','spathodea','horse','cassia','flamboyant','cypress','redwood'].includes(form)
+  if(dry&&enclosed)attachment.y=start.y+insertionLength
+  else if(dry&&upright){
     attachment.y=start.y-.095*dry.fruitLength
     attachment.z-=dry.fruitWidth*.21
   }else if(dry)attachment.y+=dry.fruitLength*.90
+  if(form==='traveler'&&dry)attachment.addScaledVector(travelerSeat,-dry.fruitLength)
   const blossom=d?flowerStudy(p,d,attachment,(fruit??holder)!,insertionLength,assets):undefined
   if(blossom)borne.add(blossom.group)
   const coating=fruit?pericarp(fruit,p,s.model.seed):undefined
   // Build wood up to a short fruit stalk. The endpoints are shared in
   // tree coordinates, so neither resizing nor wind can open a gap.
   const leafy=!!(carrier||prop||o.kind==='acorn'||d)
-  const stemLength=form==='peach'?.009:form==='cherry'?.026:form==='pear'?.03:
+  const stemLength=form==='sausage'?1.04:form==='peach'?.009:form==='cherry'?.026:form==='pear'?.03:
     form==='apple'?.023:form==='cacao'?.016:Math.min(.053,Math.max(.008,size*.28))
   const fork=attachment.clone().add(new V(-.42*stemLength,(upright?-1:1)*stemLength,-.27*stemLength))
+  if(form==='sausage')fork.set(base.x,attachment.y+stemLength,base.z+.09)
   const control=fork.clone().lerp(attachment,.54)
   control.x+=stemLength*.068
   const petiole=new T.QuadraticBezierCurve3(fork,control,attachment)
@@ -131,7 +141,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,leafMap:T.Textur
     const collar=part(borne,new T.SphereGeometry(.49*woodRadius,12,9),p.colors[0])
     collar.position.copy(fork);collar.material.map=bark
     wood.name='Fruiting spur'
-    if(leafy&&form!=='cacao'&&form!=='palm'){
+    if(leafy&&p.display?.site!=='stem'&&form!=='palm'){
       for(const side of [-1,1]){
         const base=twig.getPoint(prop?.55:side<0?.64:.86)
         const length=Math.min(p.leafLength,size*1.71)
@@ -160,6 +170,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,leafMap:T.Textur
   if(pine){
     // A ripe pine nut slips out from beneath the scales of an open cone.
     const cone=new T.Group();borne.add(cone)
+    vessel=cone
     cone.position.copy(joint);cone.rotation.z=.22
     cone.position.y+=.009
     // Faceted, flared woody scales around a central spindle.
@@ -187,7 +198,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,leafMap:T.Textur
     }
     for(const mesh of layers){items.push(mesh);cone.add(mesh)}
   }
-  if(o.kind==='acorn'){
+  if(o.kind==='acorn'&&!d){
     const cap=part(borne,new T.SphereGeometry(1,24,12,0,2*pi,0,pi*.53),'#806330')
     cap.position.copy(joint);cap.position.y-=.12*L;cap.scale.set(.349*L,.226*L,.349*L)
   }
@@ -208,6 +219,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,leafMap:T.Textur
     if(shape){
       const [length,width,color]=shape
       const cone=part(borne,fruitGeometry(['spruce','larch','sequoia'].includes(form)?'cone':'capsule'),color)
+      vessel=cone
       cone.scale.set(width,length,form==='jacaranda'?width*.44:width)
       cone.position.copy(joint);cone.position.y+=length*.44
     }
@@ -220,6 +232,17 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,leafMap:T.Textur
   const offset=4*(s.model.axes[site.branch].offset+site.site)
   const keyOrder=s.model.axes[site.branch].order
   const aim=new V(),autumn=new T.Color('#b68031')
+  // Measure the ripe housing in tree space before wind or a replay moves
+  // the parent. The seed can sit well below the centre of a pod or cone.
+  const releaseOffset=new V()
+  let releaseSpan=Math.max(size,carrier?.fruitWidth??0)
+  if(vessel){
+    blossom?.update(.656)
+    const bounds=new T.Box3().setFromObject(vessel,true).expandByPoint(start)
+    const extent=bounds.getSize(new V())
+    releaseSpan=Math.max(releaseSpan,extent.x,extent.y,extent.z)
+    bounds.getCenter(releaseOffset).sub(start)
+  }
   let span=size
   function restore(){
     if(unit.parent!==group)group.add(unit)
@@ -238,7 +261,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,leafMap:T.Textur
     if(blossom)blossom.group.visible=carrying
     for(const leaf of supportLeaves){
       leaf.visible=leaves&&carrying
-      const flush=phase&&['cherry','peach','apple','pear'].includes(form)?smooth((sample.season-.12)/.18):1
+      const flush=phase&&['ipe','orchid'].includes(form)?smooth((sample.season-.18)/.13):phase&&['cherry','peach','apple','pear'].includes(form)?smooth((sample.season-.12)/.18):1
       const growth=smooth((flush-.14)/.86)
       leaf.visible=leaf.visible&&growth>0
       leaf.scale.setScalar(growth)
@@ -262,9 +285,15 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,leafMap:T.Textur
       upper.copy(lower)
     }
     if(unit.parent===group){
+      blossom?.detach(false)
       unit.position.copy(start);unit.quaternion.copy(from)
-      unit.visible=!phase||phase.size>=.999&&phase.swell>=.999&&phase.ripe>=.98
+      unit.visible=!phase||!enclosed&&phase.size>=.999&&phase.swell>=.999&&phase.ripe>=.98
       unit.scale.setScalar(phase?smooth((phase.ripe-.2)/.48):1)
+      if(form==='traveler'&&phase){
+        const reveal=smooth((phase.ripe-.735)/.21)
+        unit.visible=reveal>0&&phase.size===1
+        unit.scale.setScalar(reveal)
+      }
       if(fruit){
         fruit.visible=carrying
         fruit.rotation.set(0,0,0)
@@ -287,6 +316,6 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,leafMap:T.Textur
     group.removeFromParent()
   }
   update(s,true,0,0,-1)
-  return {group,unit,fruit,borne,seed,subject,start,rest,from,end,site,aim,get span(){return span},coating,update,restore,dispose}
+  return {group,unit,fruit,borne,detach:()=>blossom?.detach(true),seed,subject,start,rest,from,end,site,aim,releaseSpan,releaseOffset,get span(){return span},coating,update,restore,dispose}
 }
 export type Organ=ReturnType<typeof makeOrgan>

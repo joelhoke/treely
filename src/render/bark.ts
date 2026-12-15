@@ -1,10 +1,13 @@
+import {additionFields} from '../engine/additions.js'
+import type {Form} from '../engine/registry.js'
 import * as T from 'three'
 import type { Species } from '../engine/index.js'
 import { bark } from './textures.js'
 
 // The scan supplies surface structure. The species controls the colour,
 // longitudinal scale in metres, and relief strength. See DATA.md for donors.
-export const surfaces:Record<string,[string,number,number]>={
+export const surfaces:Record<Form,[string,number,number]>={
+  ...additionFields('bark'),
   pine:['pine_bark',1.92,1.04],ginkgo:['bark_brown_01',1.23,.82],
   maple:['trident_maple_bark',1.68,.84],sequoia:['metasequoia_bark',2.69,1.18],
   palm:['palm_tree_bark',1.21,.74],spruce:['chinese_cedar_bark',1.57,.73],
@@ -48,6 +51,22 @@ export function finishBark(canvas:HTMLCanvasElement,p:Species,source:CanvasImage
   const blend=['birch','gum','sequoia','ginkgo','baobab'].includes(p.form)?.89:.6
   for(let i=0;i<a.length;i+=4)for(let j=0;j<3;j++){
     a[i+j]*=1+blend*(ratio[j]-1)
+  }
+  if(p.form==='rainbow'){
+    // Overlapping strips shed at different times. The remnant scan
+    // supplies microrelief and luminance underneath each new patch.
+    const ages=['#87a153','#bbac67','#a16d3d','#78484b','#786382','#aa7651','#78a873']
+      .map(hex=>new T.Color(hex).convertLinearToSRGB().toArray())
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+      const u=x/n*2*Math.PI,v=y/n*2*Math.PI
+      const strip=19*u+.61*Math.sin(4*v+2*u)+.26*Math.cos(9*v+4*u)
+      const age=Math.floor((strip+2*Math.sin(3*u+v))/Math.PI)
+      const peel=v+.31*Math.sin(21*u+v)+.18*Math.cos(89*u-2*v)+.083*Math.sin(201*u+7*v)
+      const band=Math.floor(3+2*Math.sin(peel+7*age)+.74*Math.cos(2*peel+age))
+      const pigment=ages[((age*11+band*3)%ages.length+ages.length)%ages.length]
+      const i=(y*n+x)*4,light=.32+.77*(a[i]+a[i+1]+a[i+2])/480
+      for(let c=0;c<3;c++)a[i+c]=.26*a[i+c]+.74*255*pigment[c]*light
+    }
   }
   c.putImageData(img,0,0)
 }

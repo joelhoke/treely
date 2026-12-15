@@ -15,6 +15,14 @@ export function fruitGeometry(kind:FruitShape,detailed=false,form='',distant=fal
       kind==='capsule'?1+.073*Math.sin(7*az)*Math.cos(27*y):
       kind==='pod'?1.1+.039*Math.cos(61*y):kind==='round'?1+.16*y+.019*Math.sin(5*az):1+.015*Math.sin(5*az)
     const dent=cherry&&y>0?.078*Math.exp(-43*(x*x+z*z)):kind==='round'?.083*Math.exp(-36*(x*x+z*z))*Math.sign(y):0
+    if(form==='jackfruit'){
+      const scale=1+.055*Math.cos(32*az+3*y)*Math.cos(97*y)
+      a.setXYZ(i,x*scale,y,z*scale);continue
+    }
+    if(form==='sausage'){
+      const scale=1.19-.32*Math.pow(Math.abs(y)*2,7)
+      a.setXYZ(i,x*scale+.16*y*y,y,z*scale);continue
+    }
     a.setXYZ(i,x*r+(kind==='stone'?.36*y*y:kind==='pod'?.62*y*y:0),y-dent,z*r*(kind==='pod'?.39:1))
   }
   g.computeVertexNormals()

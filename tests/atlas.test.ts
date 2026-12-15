@@ -1,0 +1,69 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {createCanvas,loadImage} from '@napi-rs/canvas'
+import {catalog,registry,fruitDevelopment,generateTree} from '../src/engine/index.js'
+import {clusters,normalize,searchText,statusLabel} from '../src/geography.js'
+
+test('original recipe order and all five waves have stable, complete profiles',()=>{
+  assert.equal(registry.length,80)
+  const ids=registry.slice(0,40).map(p=>p.id+'\n').join('')
+  assert.equal(createHash('sha256').update(ids).digest('hex'),'4d9799700ebe59e7702be45f92c8e0e19d77cb8507e6ab86bbd51d773d2366a1')
+  const added=catalog.slice(40)
+  assert.deepEqual(added.filter(p=>p.survey.crown).map(p=>[p.form,p.survey.n]),[['cork',3256],['ipe',95],['horoeka',28]])
+  assert.equal(added.filter(p=>p.islandEndemic).length,16)
+  assert.equal(added.filter(p=>p.houseplant).length,10)
+  for(const p of added){
+    assert.ok(p.display&&p.display.fruitLength>0&&p.origin.mm>0,p.id)
+    assert.ok(p.origin.habitat&&p.origin.description&&p.description&&p.leaf)
+    assert.ok(Object.values(p.foliage).every(v=>v>0&&v<=1))
+    if(p.family==='Moraceae'&&p.scientific.startsWith('Ficus '))assert.match(fruitDevelopment(p,.155).note,/Cutaway/)
+  }
+})
+
+test('every pin has a range source and land in the local map near its representative coordinates',async()=>{
+  const img=await loadImage('public/globe/earth.webp')
+  const ctx=createCanvas(img.width,img.height).getContext('2d')
+  ctx.drawImage(img,0,0)
+  const seen=new Set<string>()
+  for(const p of catalog){
+    const {latitude,longitude,label,status,source}=p.location
+    assert.ok(label&&statusLabel[status]&&p.nativeRegion&&Math.abs(latitude)<=90&&Math.abs(longitude)<=180,p.id)
+    assert.equal(new URL(source).protocol,'https:',p.id)
+    if(p.islandEndemic)assert.ok(p.islands.length>0,p.id)
+    seen.add(latitude+','+longitude)
+    // Allow three texels for coastlines and sub-pixel islands. Water has red=43.
+    const x=Math.floor((180+longitude)*img.width/360),y=Math.floor((90-latitude)*img.height/180)
+    const pixels=ctx.getImageData(x-3,y-3,7,7).data
+    assert.ok(pixels.some((v,i)=>i%4===0&&v>75),p.id+' · '+label)
+  }
+  assert.equal(seen.size,80)
+  assert.equal(catalog.find(p=>p.form==='toromiro')!.location.status,'historical')
+})
+
+test('geographic search handles diacritics, aliases, islands and separated clusters',()=>{
+  for(const [query,form] of [['ohIa lehua','ohia'],['dracaena marginata','marginata'],['Lord Howe','kentia'],['Rapa Nui','toromiro'],['purple ipe','ipe']]){
+    assert.ok(searchText(catalog.find(p=>p.form===form)!).includes(normalize(query)),query)
+  }
+  const pins=catalog.map(({location:p},index)=>({x:p.longitude,y:p.latitude,index}))
+  const groups=clusters(pins,15)
+  assert.ok(groups.length>1&&groups.length<pins.length)
+  assert.deepEqual(groups.flatMap(g=>g.members).sort((a,b)=>a-b),pins.map(p=>p.index))
+  assert.equal(clusters(pins,.00001).length,pins.length)
+})
+
+test('traveler’s leaves rise in two ranks while the coco de mer crown radiates',()=>{
+  for(const seed of [1,42,284]){
+    for(const form of ['traveler','coco']){
+      const p=catalog.find(p=>p.form===form)!
+      const crown=generateTree({species:p.id,seed}).axes.filter(b=>b.kind==='frond'&&b.shed>1)
+      assert.equal(crown.length,p.count)
+      const offsets=crown.map(({path})=>{
+        const dx=path.at(-1)![0]-path[0][0],dz=path.at(-1)![2]-path[0][2]
+        return Math.abs(Math.sin(Math.atan2(dz,dx)-.29))
+      })
+      if(form==='traveler')assert.ok(Math.max(...offsets)<.04)
+      else assert.ok(Math.max(...offsets)>.9)
+    }
+  }
+})

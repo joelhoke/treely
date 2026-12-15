@@ -1,12 +1,9 @@
-// Dimensions in metres describe a representative flower or floral display
-// and one fruit, capsule or cone. They are illustrative display parameters.
-export type FruitShape='round'|'drupe'|'pear'|'ribbed'|'pod'|'cone'|'stone'|'capsule'
-type Bloom='single'|'spray'|'candle'|'hanging'|'trumpet'|'cup'|'cone'
-function display(bloom:Bloom,petals:number,color:string,diameter:number,kind:FruitShape,fruitColor:string,fruitLength:number,fruitWidth:number,site:'terminal'|'limb'|'stem'='terminal',whole=false){
-  return {bloom,petals,color,diameter,kind,fruitColor,fruitLength,fruitWidth,site,whole}
-}
-export type Display=ReturnType<typeof display>
-export const displays:Partial<Record<string,Display>>={
+import {additionFields} from './additions.js'
+import type {Form} from './registry.js'
+import {display,type Display,type FruitShape} from './traits.js'
+export {display,type Display,type FruitShape} from './traits.js'
+export const displays:Partial<Record<Form,Display>>= {
+  ...additionFields('display'),
   apple:display('single',5,'#fff1f3',.043,'round','#cb3028',.078,.082,'limb',true),
   cherry:display('single',5,'#fff5f5',.032,'drupe','#a50923',.024,.024,'limb',true),
   peach:display('single',5,'#f892b8',.042,'drupe','#f78848',.071,.072,'limb',true),

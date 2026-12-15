@@ -18,12 +18,17 @@ function checkFraming(object:T.Object3D,camera:T.PerspectiveCamera,focus:T.Vecto
     if(!(part instanceof T.Mesh))return
     const vertices=part.geometry.getAttribute('position')
     const view=new T.Matrix4().multiplyMatrices(camera.matrixWorldInverse,part.matrixWorld)
-    for(let i=0;i<vertices.count;i++){
-      point.fromBufferAttribute(vertices,i).applyMatrix4(view)
+    const instance=new T.Matrix4(),posed=new T.Matrix4()
+    for(let j=0;j<(part instanceof T.InstancedMesh?part.count:1);j++){
+      if(part instanceof T.InstancedMesh)part.getMatrixAt(j,instance)
+      posed.multiplyMatrices(view,instance)
+      for(let i=0;i<vertices.count;i++){
+      point.fromBufferAttribute(vertices,i).applyMatrix4(posed)
       nearest=Math.min(nearest,-point.z)
       farthest=Math.max(farthest,-point.z)
       point.applyMatrix4(camera.projectionMatrix)
       edge=Math.max(edge,Math.abs(point.x),Math.abs(point.y))
+      }
     }
   })
   assert.ok(nearest>camera.near&&farthest<camera.far&&edge<1,label+' projected edge '+edge)
@@ -86,7 +91,8 @@ for(const pacing of ['physical','cinematic'] as const)test(`all species stay fra
       for(const aspect of [.46,1.78]){
         camera.aspect=aspect
         camera.updateProjectionMatrix()
-        for(const time of [0,.32,releaseAt-.000001,releaseAt,.478,.55,.62,.7,.766,.808,.837,.8599,contactAt,.889,.943,1]){
+        const releaseEye=new T.Vector3(),releaseAim=new T.Vector3()
+        for(const time of [0,.32,.427,.447,releaseAt-.000001,releaseAt,.478,.55,.62,.7,.766,.808,.837,.8599,contactAt,.889,.943,1]){
           target.set(0,adult.height*.5,0)
           camera.position.set(.3,adult.height*.51,adult.height*3)
           organ.update(replayParent(adult,time),true,0,0,-1)
@@ -95,6 +101,29 @@ for(const pacing of ['physical','cinematic'] as const)test(`all species stay fra
           shot.group.updateMatrixWorld(true)
           const piece=fruit??organ.unit
           const reference=species.display??shot.timing.carrier
+          if(time>=.427&&time<=releaseAt){
+            const label=species.id+' at release, '+time+' aspect '+aspect
+            const body=fruit??organ.borne.getObjectByName(species.display?.bloom==='cone'?'Cone':'Dry fruit')
+            if(body)checkFraming(body,camera,pose.focus,label)
+            const distance=camera.position.distanceTo(target)
+            const shortSide=2*distance*Math.tan(camera.fov*Math.PI/360)*Math.min(aspect,1)
+            assert.ok(shortSide>=1.55*organ.releaseSpan,label+' cropped housing')
+            if(time<releaseAt){
+              releaseEye.copy(camera.position);releaseAim.copy(target)
+            }else{
+              assert.ok(camera.position.distanceTo(releaseEye)<distance*1e-6,label+' camera jump')
+              assert.ok(target.distanceTo(releaseAim)<distance*1e-6,label+' pivot jump')
+            }
+            if(species.form==='traveler'){
+              const valves=organ.borne.getObjectsByProperty('name','Capsule valve')
+              assert.equal(valves.length,3)
+              assert.ok(organ.unit.visible&&unit.getObjectByName('Blue aril'))
+              const seat=new T.Vector3(.044,-.73,.087)
+              const valve=valves.find(v=>v.getObjectByName('Seeds') instanceof T.InstancedMesh&&
+                (v.getObjectByName('Seeds') as T.InstancedMesh).count===13)!
+              assert.ok(valve.children[0].localToWorld(seat).distanceTo(organ.unit.getWorldPosition(new T.Vector3()))<1e-7)
+            }
+          }
           if(reference&&time===releaseAt){
             const body=fruit??organ.borne.getObjectByName(species.display?.bloom==='cone'?'Cone':'Dry fruit')!
             const {fruitWidth:w,fruitLength:l}=reference

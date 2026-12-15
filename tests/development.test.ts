@@ -44,7 +44,7 @@ test('season and developmental stage are independent and reproduce on import',()
       assert.equal(labels.size,kind==='evergreen'?1:4)
     }
   }
-  assert.deepEqual(counts,{evergreen:10,temperate:15,seasonal:6,exchange:1,flowering:8})
+  assert.deepEqual(counts,{evergreen:14,temperate:17,seasonal:11,exchange:1,flowering:37})
   const tree=generateTree({species:'quercus-robur',seed:31})
   const s=tree.sample({maturity:.567,season:.947})
   const recipe=JSON.parse(toJSON(s))
@@ -58,7 +58,7 @@ test('season changes are smooth, interruptible and pass through spring after win
     const t=seasonTransition(from,to)
     assert.equal(t.at(0),from)
     assert.equal(t.at(t.duration),to)
-    let prev=from
+    let prev:number=from
     for(let i=1;i<=120;i++){
       const v=t.at(t.duration*i/120)
       assert.ok(v>=0&&v<1)

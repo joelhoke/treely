@@ -5,11 +5,16 @@ const clamp=(x:number)=>Math.min(1,Math.max(0,x))
 const smooth=(v:number)=>{const t=clamp(v);return t*t*(3-2*t)}
 const ramp=(t:number,a:number,b:number)=>smooth((t-a)/(b-a))
 export type SeasonKind='evergreen'|'temperate'|'seasonal'|'exchange'|'flowering'
+import {additions} from './additions.js'
+const cycles=new Map<string,SeasonKind>(additions.map(p=>[p.form,
+  ['japanese','commonFig'].includes(p.form)?'temperate':
+  ['plumeria','cucumber','ipe','orchid','sausage'].includes(p.form)?'seasonal':
+  p.display.bloom==='cone'?'evergreen':'flowering']))
 export const phenology=(form:string):SeasonKind=>
-  form==='brazil'?'exchange':
+  cycles.get(form)??(form==='brazil'?'exchange':
   ['maple','ginkgo','birch','willow','oak','larch','apple','cherry','peach','pear','pomegranate','tulip','horse','dogwood','cypress'].includes(form)?'temperate':
   ['baobab','kapok','jacaranda','thorn','cassia','flamboyant'].includes(form)?'seasonal':
-  ['mango','orange','coffee','cacao','olive','magnolia','spathodea','avocado'].includes(form)?'flowering':'evergreen'
+  ['mango','orange','coffee','cacao','olive','magnolia','spathodea','avocado'].includes(form)?'flowering':'evergreen')
 export const shedsLeaves=(form:string)=>!['evergreen','flowering'].includes(phenology(form))
 /** Map display time to the leaf flush. On early-flowering trees,
  * flower opening precedes full leaf expansion. */
@@ -18,7 +23,7 @@ export function leafSeason(p:Species,t:number){
   return t-delay*ramp(t,0,.155)*(1-ramp(t,.155,.31))
 }
 export function flushDelay(form:string){
-  return ['cherry','peach'].includes(form)?.096:
+  return form==='ipe'?.155:form==='orchid'?.115:['cherry','peach'].includes(form)?.096:
     ['cassia','flamboyant','dogwood','pear'].includes(form)?.077:form==='apple'?.066:0
 }
 // Development and annual phenology are independent clocks. Grow in full

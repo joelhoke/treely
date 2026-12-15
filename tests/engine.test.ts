@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { catalog, generateTree, measure, measurements, toCSV, toJSON } from '../src/engine/index.js'
+import { catalog, registry, generateTree, measure, measurements, toCSV, toJSON } from '../src/engine/index.js'
 
-test('40 distinct taxa with sourced trait records and local data fits',()=>{
-  assert.equal(new Set(catalog.map(p=>p.id)).size,40)
+test('Registry contains distinct taxa with sourced trait records and local data fits',()=>{
+  assert.equal(new Set(catalog.map(p=>p.id)).size,registry.length)
   assert.equal(catalog[0].survey.n,3159)
   assert.equal(catalog[2].survey.n,4840)
   for(const p of catalog){

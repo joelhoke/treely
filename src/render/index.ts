@@ -1,9 +1,12 @@
 /// <reference types="@webgpu/types" preserve="true" />
 import * as T from 'three'
 import {dispersal,type ReplayFrame} from './dispersal.js'
+import {growthFrame} from './framing.js'
 import {macroLens} from './macro.js'
 import {preloadShoots} from './bakes.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import {woodPoint} from './attachment.js'
+import {bladeBudget} from './wind.js'
 import { plant, bakeWood, type Plant } from './plants.js'
 import {terrarium,casePose} from './terrarium.js'
 import { environment,meadowGeometry,lights,type Lighting } from './world.js'
@@ -20,6 +23,8 @@ export interface DrawOptions {
   azimuth?:number
   time?:number
   wind?:number
+  /** Fraction of the device contact budget. */
+  contactQuality?:number
   foliage?:boolean
   /** Show flowers, fruit and their supporting shoots independently of the leaves. */
   reproductive?:boolean
@@ -121,34 +126,10 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
   }
   const growingEye=new T.Vector3(),growingTarget=new T.Vector3()
   function setFrame(s:Specimen,shift=0,lift=0,angle=0) {
-    const h=s.height,w=s.spread
-    const {form,origin}=s.model.species
-    const m=s.maturity,l=s.seedling.length
-    const early=1-smooth((m-.145)/.14)
-    const span=l*(origin.kind==='samara'?4.3:origin.kind==='wing'?2.92:origin.kind==='cotton'?2.37:origin.kind==='double'?2.25:1.5)
-    const headroom=(form==='mangrove'?.49:1)*early*(s.seedling.open*Math.min(.047,5.9*l)+l*.96)
-    const edge=Math.max(-s.bounds[0][0],s.bounds[1][0])
-    const reach=Math.max(-s.bounds[0][2],s.bounds[1][2])
-    const top=Math.max(h+.025*(1-early),h*(form==='palm'?1.07:1.047),h*.99+reach*.21,h*.97+s.bounds[1][2]*.291,h+headroom)
-    const fill=.55-.177*smooth((m-.165)/.116)+.33*smooth((m-.23)/.75)
-    // A side panel shifts the projection and reduces usable horizontal
-    // space. Account for both when framing a broad or asymmetric crown.
-    const room=Math.max(.46,1-2*Math.abs(shift))
-    const ratio=(form==='flamboyant'?.732:compact?.84:.782)*room
-    const vertical=Math.max(.25,1-2*Math.abs(lift))
-    const shorter=Math.min(vertical,camera.aspect*room)
-    const radius=angle?Math.hypot(edge*Math.cos(angle),reach*Math.sin(angle)):edge
-    const visible=Math.max(top/(fill*vertical),Math.max(w,radius*1.87)/(camera.aspect*ratio*(.63+.37*smooth((m-.17)/.73))),
-      span*(1.57+early*.07)/shorter,
-      2.18*headroom/shorter)
-    const distance=visible/(2*Math.tan(camera.fov*Math.PI/360))
-    const sweep=angle+.52*(1-smooth(m/.93))-.32*Math.sin(m*Math.PI)
-    const tidal=origin.route==='propagule'
-    const elevation=mix(tidal?.32:.112,setting==='terrarium'?.084:-.092,smooth(m/.52))+.038*Math.sin(2*Math.PI*m)
-    const startX=origin.route==='propagule'?0:origin.kind==='samara'?-1.71:-.46
-    pivot.set(l*startX*(1-smooth(m/.12)),top*(compact?.45:.487),0)
-    if(tidal)pivot.y=mix(s.seedling.water+.009+.049*s.seedling.rise,pivot.y,smooth((m-.12)/.116))
-    camera.position.set(pivot.x+distance*Math.sin(sweep),pivot.y+distance*elevation,distance*Math.cos(sweep))
+    const m=s.maturity
+    const {x,y,distance,sweep,elevation}=growthFrame(s,camera.aspect,camera.fov,compact,setting==='terrarium',shift,lift,angle)
+    pivot.set(x,y,0)
+    camera.position.set(x+distance*Math.sin(sweep),y+distance*elevation,distance*Math.cos(sweep))
     if(setting==='terrarium'&&m>.4){
       // Start at soil level. Let the full, fixed case come into the frame
       // only as the sapling begins to occupy it.
@@ -258,7 +239,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
       old.lookAt(outgoing.target)
       outgoing.opacity=1-smooth((turn.progress-.12)/.76)
     }
-    if(changed||last!==s||opts.order!==options.order){
+    if(changed||last!==s||opts.order!==options.order||opts.wind!==options.wind||opts.time!==options.time){
       pickMesh?.geometry.dispose()
       pickMesh=undefined
     }
@@ -295,7 +276,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
       }
       else setFrame(s,0,0,bearing*(1-smooth(shot/.22)))
       passing=film.move(shot,camera,pivot,eye,aim,approach?.close)
-    }else if(opts.barkFocus&&s.active)frameBark(s,room)
+    }else if(opts.barkFocus&&s.active)frameBark(s,room,time,opts.wind??1)
     else if(opts.reproductiveFocus&&shape!.organ.group.visible)frameOrgan(room)
     else if(!manual && opts.autoFrame!==false)setFrame(s,opts.panelShift,opts.panelLift,angle)
     else if(manual&&last&&s!==last&&orbit) {
@@ -319,12 +300,37 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     // Keep its fitted distance available when the first pinch starts.
     const maxDistance=setting==='terrarium'&&shot===undefined&&orbit?
       Math.max(12*h,manual&&!changed&&!swapped?orbit.maxDistance:1.5*camera.position.distanceTo(orbit.target)):12*h
-    camera.near=Math.max(.000001,shot===undefined?h*.002:camera.position.distanceTo(pivot)*.0015)
+    // A 6 mm capsule on a 40 m tree can sit closer than the whole-tree
+    // near plane and orbit stop. Scale both to the current subject.
+    const eyeDistance=camera.position.distanceTo(manual&&orbit?orbit.target:pivot)
+    camera.near=Math.max(.000001,shot===undefined?Math.min(h*.002,eyeDistance*.05):eyeDistance*.0015)
+    // Resolve the focal organ even when a shoot crosses the sight line.
+    // Ease the near plane forward only on the final approach to a close-up.
+    if(shot===undefined&&(opts.reproductiveFocus||opts.barkFocus)){
+      const halfDepth=opts.barkFocus?1.76*barkRadius:1.09*shape!.organ.span
+      const progress=smooth(((opts.focusTravel?.progress??1)-.84)/.16)
+      camera.near=Math.max(camera.near,progress*(camera.position.distanceTo(pivot)-halfDepth))
+    }
     camera.far=Math.max(s.model.species.height*33,h*60,2*maxDistance)
     camera.updateProjectionMatrix()
     if(orbit&&shot===undefined) {
       orbit.maxPolarAngle=Math.acos(-Math.max(.01,Math.min(.98,orbit.target.y*.94/Math.max(camera.position.distanceTo(orbit.target),.01))))
-      orbit.minDistance=.005*h;orbit.maxDistance=maxDistance;orbit.update()
+      orbit.minDistance=manual&&shape!.organ.group.visible?Math.min(.005*h,.82*shape!.organ.span):.005*h
+      orbit.maxDistance=maxDistance;orbit.update()
+    }
+    const cap=Math.max(1,Math.round(bladeBudget(compact)*Math.min(1,opts.contactQuality??1)))
+    shape!.motion.update(parent,manual&&orbit?orbit.target:pivot,time,
+      shot===undefined&&opts.foliage!==false?opts.wind??1:0,opts.order??-1,cap)
+    const sight=shape!.sight
+    sight.w=0
+    if(shot===undefined&&(!opts.focusTravel||opts.focusTravel.progress>.96)){
+      if(opts.reproductiveFocus&&shape!.organ.group.visible){
+        const {aim,span}=shape!.organ
+        sight.set(aim.x,aim.y,aim.z,span*.92)
+        // A mass of enlarged proxy flowers on the same palm stem can
+        // subsume a full-scale floret. Keep its detailed stalk in view.
+        if(shape!.display&&s.model.species.origin.route==='palm')shape!.display.group.visible=false
+      }else if(opts.barkFocus&&s.active)sight.set(pivot.x,pivot.y,pivot.z,barkRadius*1.84)
     }
     const transition=film&&passing?{seed:film.seed,...passing}:undefined
     world.set(key,opts.azimuth??lights[key].angle,s,transition?mix(h,extent(transition.seed),transition.environment):h,time,transition,
@@ -336,7 +342,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
       })
     }
     world.sky.visible=world.terrain.visible=!opts.transparent
-    if(swapped||changed||last!==s||shot!==options.dispersal||opts.azimuth!==options.azimuth||key!==options.lighting||opts.order!==options.order||opts.foliage!==options.foliage||opts.reproductive!==options.reproductive||
+    if(swapped||changed||last!==s||opts.barkFocus!==options.barkFocus||opts.reproductiveFocus!==options.reproductiveFocus||shot!==options.dispersal||opts.azimuth!==options.azimuth||key!==options.lighting||opts.order!==options.order||opts.foliage!==options.foliage||opts.reproductive!==options.reproductive||
       opts.renewal!==options.renewal||opts.wind!==options.wind||Math.abs(time-currentShadow)>.22) {
       gpu.shadowMap.needsUpdate=true
       currentShadow=time
@@ -445,7 +451,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
   const hitMaterial=new T.MeshBasicMaterial({side:T.DoubleSide})
   function pick(x:number,y:number) {
     if(!shape||!last)return null
-    if(!pickMesh) pickMesh=new T.Mesh(bakeWood(shape.pieces[0].geometry,last,options.order),hitMaterial)
+    if(!pickMesh) pickMesh=new T.Mesh(bakeWood(shape.pieces[0].geometry,last,options.order,options.time,options.wind??1),hitMaterial)
     const ray=new T.Raycaster()
     ray.setFromCamera(new T.Vector2(x,y),camera)
     const hit=ray.intersectObject(pickMesh,false)[0]
@@ -460,7 +466,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
       for(let j=1;j<b.path.length;j++){
         const i=(b.offset+j)*4
         if(!c[i+3])continue
-        q.set(c[i],c[i+1],c[i+2]).project(camera)
+        woodPoint(q,last,i,options.time??0,options.wind??1).project(camera)
         const d=.5*Math.hypot((x-q.x)*w,(y-q.y)*h)
         if(q.z<1&&q.z>0&&d<best){best=d;id=b.id}
       }
@@ -473,7 +479,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     const c=last.centers,k=b.offset*4
     let j=b.path.length-1
     while(j>0&&!c[k+j*4+3])j--
-    const end=new T.Vector3().fromArray(c,k+4*j),base=new T.Vector3().fromArray(c,k)
+    const end=woodPoint(new T.Vector3(),last,k+4*j,options.time??0,options.wind??1),base=woodPoint(new T.Vector3(),last,k,options.time??0,options.wind??1)
     pivot.copy(base).lerp(end,.65)
     const dist=Math.max(scale*.052,base.distanceTo(end)*2.38)
     camera.position.sub(orbit?.target??new T.Vector3()).setLength(dist).add(pivot)
@@ -485,13 +491,13 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     frameBark(last,Math.min(1,camera.aspect))
     orbit?.update()
   }
-  function frameBark(tree:Specimen,room:number){
+  function frameBark(tree:Specimen,room:number,time=options.time??0,wind=options.wind??1){
     const c=tree.centers,stem=tree.model.axes[0]
     const y=Math.min(.24*tree.height,Math.max(1.3,.114*tree.height))
     let i=4
     while(i+4<stem.path.length*4&&c[i+1]<y&&c[i+7]>0)i+=4
     const f=Math.max(0,Math.min(1,(y-c[i-3])/Math.max(1e-6,c[i+1]-c[i-3])))
-    pivot.fromArray(c,i-4).lerp(new T.Vector3().fromArray(c,i),f)
+    woodPoint(pivot,tree,i-4,time,wind).lerp(woodPoint(new T.Vector3(),tree,i,time,wind),f)
     const r=barkRadius=mix(c[i-1],c[i+3],f)
     const distance=Math.max(.024*tree.height,r*(1+4.68/room))
     camera.position.set(distance*.17,distance*.082,distance).add(pivot)
@@ -515,15 +521,17 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
   }
   async function png(){
     await whenReady()
+    const saved=options,tree=last
     const ratio=camera.aspect
     const before=gpu.getSize(new T.Vector2()),old=gpu.getPixelRatio()
     const w=ratio>=1?3840:Math.round(3840*ratio),h=ratio>=1?Math.round(3840/ratio):3840
     try{
+      if(tree)draw(tree,{...saved,wind:0,time:0})
       resize(w,h)
       gpu.shadowMap.needsUpdate=true
       render()
       return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG encoding failed')),'image/png'))
-    } finally {resize(before.x,before.y,old)}
+    } finally {resize(before.x,before.y,old);if(tree)draw(tree,saved)}
   }
   return {draw,ready,whenReady,reset,orbit,camera,pick,focus,focusBark,focusDisplay,png,compareSeasons,
     async glb({instanced=false}={}){

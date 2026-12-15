@@ -14,7 +14,8 @@ export function caseSize(model:Model){
   if(existing)return existing
   const {height:h,bounds:[low,high]}=model.sample({maturity:1})
   const span=2*Math.max(-low[0],-low[2],high[0],high[2])
-  const margin=Math.max(h*.065,Math.min(.12*h,model.species.leafLength))
+  const margin=['coco','traveler'].includes(model.species.form)?model.species.leafLength*1.22:
+    Math.max(h*.065,Math.min(.12*h,model.species.leafLength))
   const width=Math.max(h*.69,span+2*margin)
   const size={width,top:h+Math.max(.158*h,margin*1.6),depth:Math.min(width*.126,h*.161)}
   dimensions.set(model,size)

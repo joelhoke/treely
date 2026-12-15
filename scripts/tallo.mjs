@@ -5,8 +5,9 @@ import { createHash } from 'node:crypto'
 const bytes = readFileSync(process.argv[2] ?? '.cache/Tallo.csv')
 if (createHash('md5').update(bytes).digest('hex') !== '39bc05164a8cafa237c9b5fea5d73544')
   throw new Error('Expected Tallo.csv v1.0.0, https://zenodo.org/records/6637599')
-const names = [...readFileSync('src/engine/catalog.ts','utf8').matchAll(/profile\('([^']+)'/g)].map(m=>m[1])
-if (names.length !== 40) throw Error('Expected 40 taxa')
+import {registry} from '../src/engine/registry.ts'
+const names=registry.map(p=>p.scientific)
+if(new Set(names).size!==names.length)throw Error('Duplicate scientific name')
 const groups = new Map(names.map(name => [name,[]]))
 // Tallo v1.0.0 stores numeric or quoted plain fields with no embedded separators.
 for (const line of bytes.toString().split(/\r?\n/).slice(1)) {

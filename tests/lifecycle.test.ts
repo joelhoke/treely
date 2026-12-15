@@ -51,7 +51,7 @@ test('flowering lifecycles open blossoms before fruit set and seek to the same s
       if(stage.label)labels.add(stage.label)
       if(i<=800)assert.equal(reproductiveState(p.display,i/1000,stage.season)!.fruit,0,p.name)
     }
-    assert.deepEqual([...labels],['Budding','Bloom','Petal fall','Fruit set','Ripening','Ripe fruit'],p.name)
+    assert.deepEqual([...labels],['Budding','Bloom',p.scientific.startsWith('Ficus ')?'Pollination':'Petal fall','Fruit set','Ripening','Ripe fruit'],p.name)
   }
 })
 
@@ -83,7 +83,7 @@ test('every replay releases a visible unit from a live parent attachment',()=>{
     const model=generateTree({species:p.id,seed:42})
     const tree=model.sample({maturity:1})
     const site=dispersalSite(tree),axis=model.axes[site.branch]
-    assert.equal(axis.kind,['palm','cacao'].includes(p.form)?'stem':'branch',p.name)
+    assert.equal(axis.kind,p.form==='palm'||p.display?.site==='stem'?'stem':'branch',p.name)
     assert.ok(site.point[1]>0&&site.radius>0)
     assert.deepEqual(site.point,pointAt(tree,axis,site.site))
     assert.deepEqual(site,dispersalSite(model.sample({maturity:1,season:.947})))
@@ -186,8 +186,8 @@ test('a red mangrove floats, takes root, and grows branching stilts into water',
 
 test('flower and fruit phases are repeatable and separate from leaf loss and growth',()=>{
   const added=catalog.slice(20)
-  assert.equal(added.filter(p=>p.display?.bloom==='cone').length,2)
-  assert.equal(added.filter(p=>p.survey.bounds).length,6)
+  assert.equal(added.slice(0,20).filter(p=>p.display?.bloom==='cone').length,2)
+  assert.equal(added.slice(0,20).filter(p=>p.survey.bounds).length,6)
   for(const p of added){
     assert.ok(p.display&&p.origin&&p.refs.length>0)
     const d=p.display

@@ -11,12 +11,14 @@ export type DispersalPacing='physical'|'cinematic'
 export function fruitSites(model:Model,d:Display){
   const rng=randomSource(model.seed+42547)
   const sites:{branch:number,site:number,offset:number,order:number,az:number,rand:number,rank:number}[]=[]
-  const stem=d.site==='stem'
+  const stem=d.site==='stem',p=model.species
+  const crown=p.origin.route==='palm'||['traveler'].includes(p.form)
+  const bunch=p.form==='jabuticaba'
   for(const b of model.axes){
     if(stem?b.kind!=='stem':b.kind!=='branch'||b.shed<1||b.order!==model.species.orders)continue
     const n=b.path.length-1
-    for(let j=0;j<(stem?73:1);j++){
-      const k=stem?Math.round(n*(.093+.405*(j<17?(j*7%17)/17:rng()))):d.site==='limb'&&rng()<.39?n-1:n
+    for(let j=0;j<(crown?14:bunch?234:stem?73:1);j++){
+      const k=crown?Math.round(n*(.54+.15*rng())):bunch?Math.round(n*(.079+.61*rng())):stem?Math.round(n*(.093+.405*(j<17?(j*7%17)/17:rng()))):d.site==='limb'&&rng()<.39?n-1:n
       const [x,,z]=b.path[k]
       sites.push({branch:b.id,site:k,offset:4*(b.offset+k),order:b.order,az:stem?j*2.4:Math.atan2(z,x)+2*rng()-1,rand:rng(),rank:stem&&j<17?2+rng():rng()*.83+.17*b.light})
     }
@@ -29,7 +31,7 @@ export function fruitSites(model:Model,d:Display){
   }
   sites.sort((a,b)=>b.rank-a.rank)
   sites.length=Math.min(sites.length,d.bloom==='cone'?177:d.bloom==='single'?1110:570)
-  const fruitCount=stem?Math.min(17,sites.length):Math.min(Math.ceil(sites.length*.37),['coffee','cherry'].includes(model.species.form)?270:155)
+  const fruitCount=stem?Math.min(crown?7:bunch?174:p.form==='jackfruit'?8:17,sites.length):Math.min(Math.ceil(sites.length*.37),['coffee','cherry'].includes(model.species.form)?270:155)
   return {sites,fruitCount}
 }
 
@@ -37,7 +39,7 @@ export function fruitSites(model:Model,d:Display){
  * Palms carry fruit at the crown, cacao on the trunk. */
 export function dispersalSite(s:Specimen){
   const {model,centers:c}=s,f:string=model.species.form
-  const trunk=f==='palm'||f==='cacao'
+  const trunk=f==='palm'||model.species.display?.site==='stem'
   let best=-Infinity,branch=0,site=0,index=-1
   // Choose within the very same cohort that sets fruit in the canopy.
   // Index is stable through the annual cycle, including winter dormancy.
@@ -108,12 +110,12 @@ export function replayTiming(s:Specimen,dispersalPacing:DispersalPacing='physica
   const wing=['wing','double','samara','cotton'].includes(o.kind)
   const carrier=carrierFor(p)
   const size=carrier?.fruitLength??L*(o.kind==='samara'?4.24:wing?2.9:1)
-  const clearance=p.form==='cacao'?site.radius+.64*carrier!.fruitWidth:
+  const clearance=p.display?.site==='stem'?site.radius+.64*p.display.fruitWidth:
     Math.max(size*.86,site.radius*1.85,p.leafLength*(p.form==='pine'?2.41:p.form==='palm'?.5:1.64),
     p.display?Math.min(.53,p.width*.046)+.52*size:0)
   const holder=p.display&&!carrier?p.display:undefined
   const hanging=holder?.kind==='pod'
-  const releaseHeight=site.point[1]-(p.form==='pine'?.132:
+  const releaseHeight=site.point[1]-(p.form==='sausage'?1.42:p.form==='jabuticaba'?.009:p.form==='pine'?.132:
     Math.min(.69,size*.91+clearance*.18+(hanging?holder.fruitLength:0)))
   const {angle,base}=restingShell(p)
   const seedling=development(p,0).seedling

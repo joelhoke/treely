@@ -1,6 +1,6 @@
 # Treely
 
-A living atlas of 40 tree species. The [local atlas](http://127.0.0.1:5173/) opens on a mature stone pine in a terrarium. Choose **Play lifecycle** to watch a seed fall, germinate and grow into the same tree. See the [Blender comparison](reviews/index.html) for the form studies.
+A living atlas of 80 tree species. The [local atlas](http://127.0.0.1:5173/) opens on a mature stone pine in a terrarium. Choose **Play lifecycle** to watch a seed fall, germinate and grow into the same tree. See the [Blender comparison](reviews/index.html) for the form studies.
 
 Treely is a visualization and exploratory morphology tool. The species, numeric seed and stage reproduce a branching graph within a model version. The season controls the foliage separately. Stages have no assigned age. See [data, sources and limitations](DATA.md) before using the outputs in research.
 
@@ -14,19 +14,20 @@ The original explanatory prose in this README, DATA.md and the Blender and reel 
 
 ## Run the atlas
 
-Use Node 22.12 or newer, npm and a WebGL 2 browser. Fonts, foliage textures and the shoot mesh are local. Blender and the raw Tallo file are optional development inputs.
+Use Node 22.12 or newer, npm and a WebGL 2 browser. Fonts, foliage textures, the shoot mesh and globe relief are local. Blender and the raw Tallo file are optional development inputs.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-`npm run build` type-checks the app and creates the static web app in `dist` and ES modules with declarations in `lib`. Serve `dist` at a web root with `npm run preview`. To install the library in another project, run `npm pack` after the build and install the resulting archive with `npm install /path/to/treely-1.2.0.tgz`. Package 1.2.0 retains the 1.1.0 growth model and its saved specimens.
+`npm run build` type-checks the app and creates the static web app in `dist` and ES modules with declarations in `lib`. Serve `dist` at a web root with `npm run preview`. To install the library in another project, run `npm pack` after the build and install the resulting archive with `npm install /path/to/treely-1.3.0.tgz`. Package 1.3.0 retains the 1.1.0 growth model and its saved specimens.
 
 ## Explore
 
 - **Terrarium** shows each tree in a glass case under studio light. Zoom through the glass or open a close-up to see the details. **[Habitat](http://127.0.0.1:5173/?setting=habitat)** opens the outdoor scene at golden hour. Switching preserves the individual, stage, season and any lighting you chose. Link to either with `?setting=terrarium` or `?setting=habitat`.
-- **Species** searches by common or scientific name, family and region. The toolbar beneath search filters by flowers and fruit, seasonal foliage, evergreens or conifers. The [flowering gallery](http://127.0.0.1:5173/?species=prunus-persica&view=flowers) previews 18 trees in bloom. Select a card to open the full-grown tree at that stage. Thumbnails use seed 42.
+- **Species** opens in Grid. Search by common name, scientific name, alias, family, region or island. Try “Dracaena marginata”, “Lord Howe” or “Rapa Nui”. The [flowering gallery](http://127.0.0.1:5173/?species=prunus-persica&view=flowers) previews 54 trees in bloom. Selecting a card opens a mature tree at the chosen phase. Thumbnails use seed 42.
+- Switch to [Globe](http://127.0.0.1:5173/?view=globe) to browse representative origins. Drag to rotate, pinch or scroll to zoom, and choose a numbered group to see nearby trees. The list offers a locator and a link to the range source. With the globe focused, use the arrow keys, **+**, **−**, **Home** and **Space**. Both views share the filters, including 18 island endemics and 10 houseplants. Selecting a species preserves your seed, lighting and environment. The globe loads on demand. Tree rendering pauses while you browse.
 - The left and right buttons and arrow keys turn the camera 90° as one tree fades into the next. If you adjusted the view, the trees share the turn and the new one arrives at your chosen angle. **Inspect** stays open and updates for the new tree.
 - **Play lifecycle** stays visible while you explore Seasons or Inspect. Start playback with the button or **Space** to reveal the timeline. It stays available while paused and after the tree reaches maturity. Direct links to a growth or dispersal stage also open the timeline. Scrub either way or choose a speed from 0.5× to 4×. At 1× the airborne portion takes at most three seconds. After landing and seed exposure, growth takes 20 seconds. Try [Kapok](http://127.0.0.1:5173/?species=ceiba-pentandra) or [a winged maple seed](http://127.0.0.1:5173/?species=acer-saccharum&light=daylight). Reduced motion stops wind and skips the flight and automatic camera moves.
 - Centered captions follow each stage as you play or scrub. Measurements start with the falling seed or fruit and its release height. As the tree grows, look for its height, crown spread and trunk diameter.
@@ -36,6 +37,7 @@ npm run dev
 - Drag to orbit, scroll or pinch to zoom, and right-drag to pan. Opening a panel keeps your framing. Your zoom and pan scale with the tree when you switch species. Starting a lifecycle or choosing a close-up moves the camera to the subject. Use **R** to recenter, **F** for fullscreen and **H** to hide controls.
 - Change the sun bearing or choose golden hour, daylight, overcast or studio lighting. Set an unsigned 32-bit seed to generate a different individual.
 - Use **I** to inspect. Rotate or zoom the **3D shoot**, read the cited fact and compare the leaf dimensions. The stone pine uses a Blender needle mesh and ginkgo has five independently curved fans. The scale bar measures distances at the camera’s focal plane. Select a branch for its measurements and **Focus** to move closer.
+- Inspect opens with a breeze. **Pause breeze** and **Resume breeze** control the canopy and isolated shoot together. Reduced motion starts them still and disables automatic globe rotation. Try [a fiddle-leaf fig cutaway](http://127.0.0.1:5173/?species=ficus-lyrata&view=bloom), [nutmeg and mace](http://127.0.0.1:5173/?species=myristica-fragrans&view=fruit) or [rainbow eucalyptus bark](http://127.0.0.1:5173/?species=eucalyptus-deglupta&view=bark).
 - **Bloom**, **Fruit** and **Bark** move the camera from the tree to the selected detail. Follow [a peach blossom](http://127.0.0.1:5173/?species=prunus-persica&view=bloom&light=daylight) through fruit set or scrub the reproductive stage. Return from [a ripe pear](http://127.0.0.1:5173/?species=pyrus-communis&view=fruit&light=daylight) to **Bloom** to watch it drop and a new flower open. **Bark** keeps the current season. **Recenter** restores the whole tree.
 - [Red mangrove](http://127.0.0.1:5173/?species=rhizophora-mangle&t=0&view=propagule&light=daylight) has four inspection stops. Choose **Drift**, **Anchor**, **Leaves** or **Stilts** to examine the transition from a floating propagule to an adult rooted in submerged sediment.
 - **Sources** includes the fact and its citation, species references, Tallo record count, parameters and evidence. **Export** pauses playback at the selected stage.
@@ -69,6 +71,8 @@ console.log(catalog.map(p => p.id), rows.length, image.size, asset.size)
 
 Use `renderer.draw(specimen, { setting: 'terrarium' })` for the atlas presentation. The rendering library defaults to `'habitat'` for existing callers. Pass the setting on every draw. The `transparent` flag hides the entire environment in either setting.
 
+Use a steady time in seconds to hold a breeze pose, or `wind: 0` for rest. The renderer keeps up to 72 nearby blades in the contact simulation, or 24 with `compact: true`. The app lowers this budget first on slow frames. The [motion notes](DATA.md#wind-and-leaf-contact) cover the independent implementation and its limitations.
+
 The host owns the frame loop. Call `draw` each frame for wind and interactive camera damping. Reuse the same specimen while the stage is fixed. Call `renderer.dispose()` when finished.
 
 ```ts
@@ -85,7 +89,7 @@ requestAnimationFrame(frame)
 
 | API | Contract |
 | --- | --- |
-| `catalog`, `getSpecies(id)` | Species definitions with dimensions, parameter evidence, references, survey fits and a typed `funFact` with `text`, `sourceTitle` and `sourceUrl` |
+| `registry`, `catalog`, `getSpecies(id)` | The registry preserves recipe order. Catalog profiles include `aliases`, `nativeRegion`, `islands`, `islandEndemic`, `houseplant`, `location`, `foliage`, dimensions, evidence, references, survey fits and a typed `funFact` with `text`, `sourceTitle` and `sourceUrl` |
 | `generateTree({species, seed})` | Persistent model. Unknown species and invalid seeds throw. The default seed is 42 |
 | `model.sample({maturity, season?})` | Stage from 0 to 1 inclusive, beginning with the dispersal unit. An optional independent season runs from 0 to 1, with 1 wrapping to 0 and full leaf at 0.39. Each sample owns its center buffer |
 | `specimen.seedling`, `phase`, `debris` | Opening stage and dimensions, internal growth time and detached axes with frozen radii, transformed points and elapsed time |
@@ -102,7 +106,7 @@ requestAnimationFrame(frame)
 | `pointAt(s,b,j)`, `measure(s,b)`, `measurements(s)` | Point, single-axis record and all active records |
 | `createTreeRenderer(canvas, options)` | `interactive` enables orbit controls. `compact` reduces grass density, shadow resolution and ginkgo mesh subdivisions. `dispersalPacing` sets the default replay clock mode. `preloadSpecies` accepts a catalog ID and limits the first foliage load to its sheet, if needed. Omitting it preloads all four conifer sheets |
 | `renderer.ready`, `await renderer.whenReady()` | The first promise covers the selected preload. After drawing, the method waits for the current tree’s foliage, bark and habitat. PNG and GLB exports await it automatically. Bark and foliage have procedural fallbacks |
-| `renderer.draw(s, options)` | `setting`, `lighting`, `azimuth` in degrees, `time` in seconds, `wind` factor, `foliage`, `reproductive` (defaults to the foliage setting), `order`, `selected`, `autoFrame`, `quality` as pixel ratio, `litter`, `panelShift`, `panelLift`, `reproductiveFocus`, `barkFocus`, `focusTravel`, `speciesTurn`, `renewal`, `dispersal`, `dispersalPacing` and `transparent` |
+| `renderer.draw(s, options)` | `setting`, `lighting`, `azimuth` in degrees, `time` in seconds, `wind` factor, `contactQuality` as a fraction of the device budget, `foliage`, `reproductive` (defaults to the foliage setting), `order`, `selected`, `autoFrame`, `quality` as pixel ratio, `litter`, `panelShift`, `panelLift`, `reproductiveFocus`, `barkFocus`, `focusTravel`, `speciesTurn`, `renewal`, `dispersal`, `dispersalPacing` and `transparent` |
 | `renderer.pick(x,y)` | Branch ID or null. Normalized device coordinates run from −1 to 1 with positive Y up |
 | `renderer.focus(id)`, `renderer.focusBark()`, `renderer.focusDisplay("fruit")`, `renderer.focusDisplay("bloom")`, `reset()` | Center an active branch, examine the trunk, frame visible fruit or flowers, or restore automatic framing |
 
@@ -110,7 +114,7 @@ requestAnimationFrame(frame)
 
 The Export panel offers a copy of the [export license](EXPORT_LICENSE.md). Sources links to the Tallo license, software terms and third-party notices. JSON and GLB files carry the same `attribution` object at the top level of the JSON and in the GLB tree node's `extras`. It identifies Treely's export terms and the Tallo dataset, paper, license and transformations for that species. PNGs stay watermark-free and CSVs retain their measurement columns.
 
-- **PNG** produces a clean image of the current camera and visible layers with a 3,840 pixel long edge.
+- **PNG** produces a still-air image of the current camera and visible layers with a 3,840 pixel long edge.
 - **GLB** contains the visible static tree with PBR base color, bark normal maps, seasonal foliage colors and visible reproductive structures. Detached litter is excluded. Standard core glTF meshes are the default. `renderer.glb({instanced:true})` produces a smaller file for viewers that support `EXT_mesh_gpu_instancing`. Neither variant includes animated wind, growth controls or scenery.
 - **JSON** includes provenance, the species profile including `profile.funFact`, version, stage, seed, season, dispersal unit, reproductive state, adult attachment branch and node in `reproductiveSite`, detached axis IDs, metrics and centerline samples for every active axis.
 - **CSV** includes the version, species, seed, stage, season and active axis IDs, parents, sites, lengths, diameters and insertion angles. A germinating seed with no active axes yields a header only. Blank angles indicate a degenerate direction. The stem angle uses vertical as its reference.
@@ -124,10 +128,10 @@ const restored = replay.sample(recipe)
 
 ## Verification and Blender
 
-`npm test` checks all species, seed determinism, fruit size through ripening and replay, fruit and twig attachment through wind, continuity at release, stage transitions, measurement replay, cited facts, fruit drop and rebloom, fall speeds, both dispersal clocks, fade continuity, camera framing and focus on portrait and landscape screens, landing transforms for every species, the Blender study mesh and the five review specimens. See [the rendering workflow](reviews/README.md) for the Blender commands, the photographic comparison and recording new baselines.
+`npm test` checks the 80 sourced locations, geographic search, contact and spring recovery, budget transitions, seed determinism, fruit size through ripening and replay, fruit and twig attachment through wind, continuity at release, stage transitions, measurement replay, cited facts, fruit drop and rebloom, fall speeds, both dispersal clocks, fade continuity, camera framing and focus on portrait and landscape screens, landing transforms for every species, the Blender study mesh and the five review specimens. See [the rendering workflow](reviews/README.md) for the Blender commands, the photographic comparison and recording new baselines.
 
-With the dev server running, open [the browser checks](http://127.0.0.1:5173/tests/visual.html). **Compare frames** checks 205 views. **Test exports** reloads 46 GLBs across seed, seedling, juvenile, mature and seasonal examples, plus one instanced GLB. It checks JSON and CSV records and verifies the PNG dimensions. **Benchmark** measures presentation intervals for 45 changing and 45 mature frames for each of the five favorites, red mangrove, apple and cacao at two canvas sizes. These are local browser timings with the compact renderer. They do not establish physical phone performance.
+With the dev server running, open [the browser checks](http://127.0.0.1:5173/tests/visual.html). **Compare frames** checks 473 views. **Test exports** reloads 76 static GLBs and one instanced GLB, checks JSON and CSV records and verifies PNG dimensions. **Benchmark** measures 45 growing and 45 mature frames for each of 14 trees, including weeping willow, cork oak, two palms with contrasting leaves, fiddle-leaf fig and traveler’s tree. Desktop uses 1280 × 720 and compact uses 390 × 844. A narrow desktop canvas cannot establish physical phone performance.
 
-[Benchmark Inspect](http://127.0.0.1:5173/tests/inspect.html) measures travel, bloom, reproductive scrubbing, fruit rotation, bark and species changes for European pear and sweet cherry at seed 42. Keep the tab in front. Use `?compact` for 390 × 844 or `?desktop` for 1440 × 900. Each uses a pixel ratio of 1. The page opens in Terrarium. Add `&setting=habitat` to compare the outdoor scene. The page reports frame intervals and CPU time in milliseconds, with GPU times where supported. The [review workflow](reviews/README.md) includes 16 full-size Inspect comparisons under two lighting conditions.
+[Benchmark Inspect](http://127.0.0.1:5173/tests/inspect.html) measures animated shoot studies, travel, bloom, reproductive scrubbing, fruit rotation, bark and species changes for European pear, sweet cherry, plumeria, fiddle-leaf fig, coco de mer and cork oak at seed 42. Keep the tab in front. Use `?compact` for 390 × 844 or `?desktop` for 1440 × 900. Each uses a pixel ratio of 1. The page opens in Terrarium. Add `&setting=habitat` to compare the outdoor scene. The page reports frame intervals and CPU time in milliseconds, with GPU times where supported. The [review workflow](reviews/README.md) includes 16 full-size Inspect comparisons under two lighting conditions.
 
 The visual references were [Cloud Lab](https://github.com/lovisdotio/cloud-lab), [Boxlapse’s stone pine](https://www.youtube.com/watch?v=nGdX13RR-B0) and [Semichenko’s headless Blender workflow](https://x.com/semichenkko/status/2125607927939551327).

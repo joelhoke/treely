@@ -13,18 +13,21 @@ export function corolla(d:Display,form:string,detail:'study'|'canopy'|'distant'=
   const points:number[]=[],colors:number[]=[],tex:number[]=[],indices:number[]=[]
   const tint=new T.Color(d.color),center=new T.Color(form==='dogwood'?'#9cbe38':'#ffb51f')
   const tone=new T.Color()
+  const brush=['money','ohia','bottlebrush','jabuticaba','rainbow'].includes(form)
   const cup=d.bloom==='cup',bell=d.bloom==='trumpet'
   const close=detail==='study',far=detail==='distant'
   const {steps,across}=close?petalGrid:far?{steps:3,across:2}:{steps:5,across:4}
   for(let k=0;k<d.petals;k++){
-    const a=k*2*PI/d.petals
+    const az=k*2*PI/d.petals
     const inner=form==='magnolia'&&k%3===0
     for(let j=0;j<=steps;j++)for(let i=0;i<=across;i++){
       const t=j/steps,u=i*2/across-1
+      const a=az+(form==='plumeria'?.88*t:form==='orchid'?.12*sin(t*6+k):0)
       const notch=form==='dogwood'&&i===across/2?.086:close&&form==='cherry'?.041*Math.exp(-u*u*57):0
-      const r=.047+t*(inner?.247:bell?.405:.453)-t**5*(.09*u*u+notch)
-      const width=(bell?.29:form==='dogwood'?.236:.178)*Math.pow(sin(PI*t*.79),.77)*u
-      const h=t*(inner?.55:cup?.356:bell?.61:.092)+.069*u*u*t+.036*sin(k*23+t*4)*t
+      let r=.047+t*(inner?.247:bell?.405:.453)-t**5*(.09*u*u+notch)
+      if(form==='dentelle'&&j===steps&&i%2===1)r*=.54
+      const width=(form==='toromiro'&&k===0?.34:form==='plumeria'?.214:bell?.29:form==='dogwood'?.236:.178)*Math.pow(sin(PI*t*.79),.77)*u
+      const h=t*(form==='toromiro'?(k===0?.12:.51):form==='dentelle'?.46:inner?.55:cup?.356:bell?.61:.092)+.069*u*u*t+.036*sin(k*23+t*4)*t
       // Bake the overlap shadow into each unfurling petal.
       const tip=close?r*(1+.039*sin(9*k)+t*t*(.012*cos(8*u+k)+.023*u*sin(k*17))):r
       const bend=close?t*(.04*u*sin(k*31)+.017*sin(u*6+t*3+k)+.025*u*u*cos(t*7+k)):0
@@ -32,6 +35,8 @@ export function corolla(d:Display,form:string,detail:'study'|'canopy'|'distant'=
       points.push(tip*cos(a)-span*sin(a),h+bend,tip*sin(a)+span*cos(a))
       const light=close?(.67+.33*t+.042*sin(k*21+2*t))*(1-.22*(1-t)*Math.max(0,-u)):.81+.19*t+.079*sin(i+k)
       tone.copy(tint).lerp(center,(1-t)**3*(close?.42:.67)).multiplyScalar(light)
+      if(form==='orchid'&&k===0)tone.lerp(new T.Color('#84235d'),.64)
+      if(form==='ipe'&&t<.29)tone.set('#eab838')
       if(form==='tulip'&&j===Math.round(steps*.4))tone.set('#ff7a20')
       colors.push(tone.r,tone.g,tone.b);tex.push(i/across,t)
       const n=points.length/3-1
@@ -56,18 +61,22 @@ export function corolla(d:Display,form:string,detail:'study'|'canopy'|'distant'=
     if(j&&i)indices.push(n-14,n-1,n,n-14,n,n-13)
   }
   // Rounded anthers and fine filaments only need their full profile in Inspect.
-  if(!far&&(d.bloom==='single'||cup))for(let i=0;i<(close?21:11);i++){
-    const a=i*2.4,h=.112+.041*cos(i*1.94),sides=close?6:3
+  if(!far&&(d.bloom==='single'||cup))for(let i=0;i<(brush?(close?98:21):close?21:11);i++){
+    const a=i*2.4,h=(brush?.34:.112)+(brush?.13:.041)*cos(i*1.94),sides=close?6:3
     const reach=close?.91+.24*sin(i*7):1
     const radii=close?[.006,.004,.005,.015,.013,.002]:[.009,.006,.019,.006]
     const offsets=close?[.024,.061,.119,.126,.129,.129]:[.026,.085,.1,.104]
     const levels=close?[.035,h*.63,h,h+.005,h+.016,h+.021]:[.035,h*.8,h,h+.018]
     for(let j=0;j<radii.length;j++)for(let k=0;k<sides;k++){
-      const off=offsets[j]*reach,angle=2*PI*k/sides+a,n=points.length/3
+      const off=offsets[j]*reach*(brush?3.2:1),angle=2*PI*k/sides+a,n=points.length/3
       const radius=radii[j]*(close&&j>=3?1+.19*sin(2*angle+i):1)
       points.push(off*cos(a)+radius*cos(angle),levels[j],off*sin(a)+radius*sin(angle))
       const pollen=close&&j>=3
       colors.push(pollen?.84+.16*cos(i*13):1,pollen?.31+.16*sin(angle*3+i):j<2?.77:.39,j<2?.39:.022)
+      if(brush){
+        tone.set(form==='money'?(j>=3?'#ec4143':'#fffadc'):form==='jabuticaba'||form==='rainbow'?'#fffdeb':'#ed1923')
+        colors.splice(colors.length-3,3,tone.r,tone.g,tone.b)
+      }
       tex.push(.5,.5)
       if(j){
         const neighbor=k===sides-1?n-sides+1:n+1
@@ -91,7 +100,7 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
   const cone=d.bloom==='cone'
   const cluster=cone?0:panicle?11:d.bloom==='spray'?6:d.bloom==='cup'||f==='dogwood'?1:d.bloom==='single'?3:4
   const stem=d.site==='stem'
-  const flowerSize=Math.max(d.diameter,p.width*(panicle?.062:stem?.012:f==='cherry'||f==='peach'?.03:d.bloom==='single'?.023:.037))
+  const flowerSize=Math.max(d.diameter,p.width*(f==='ipe'?.041:f==='ohia'?.027:f==='plumeria'?.051:panicle?.062:stem?.012:f==='cherry'||f==='peach'?.03:d.bloom==='single'?.023:.037))
   // Each fruit uses the same dimensions in metres as Inspect and dispersal.
   // Only the flower clusters scale with crown width.
   const {fruitLength:length,fruitWidth:width}=d
@@ -106,7 +115,7 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
     return mesh
   }
   const flowers=batch(cone?new T.SphereGeometry(.01):corolla(d,f),Math.max(1,sites.length*cluster),'Flowers')
-  const fruit=batch(fruitGeometry(d.kind),fruitCount,cone?'Cones':'Fruit')
+  const fruit=batch(fruitGeometry(d.kind,false,f),fruitCount,cone?'Cones':'Fruit')
   const full=flowers.geometry,assets=shared??organTextures(f)
   const fullFruit=fruit.geometry
   let distant:T.BufferGeometry|undefined,smallFruit:T.BufferGeometry|undefined
@@ -115,6 +124,9 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
     fruit.geometry=enabled&&fruit.count?(smallFruit??=fruitGeometry(d!.kind,false,f,true)):fullFruit
   }
   if(!cone){
+    if(['fiddle','weeping','commonFig','rubber'].includes(f)){
+      flowers.material.color.set('#709046')
+    }
     flowers.material.map=assets.petals
     flowers.material.roughness=.84
     fruit.material.map=assets.skin.map
@@ -240,7 +252,7 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
           timber(lower,upper,radius*(1+.19*j))
         }
       }
-      const reach=bearing?adult*Math.min(.156,Math.max(.027,width*.52)):g*Math.min(.015,flowerSize*.068)
+      const reach=f==='jabuticaba'?.004:bearing?adult*Math.min(.156,Math.max(.027,width*.52)):g*Math.min(.015,flowerSize*.068)
       spur.copy(root).addScaledVector(radial,(stem?c[k+3]:0)+reach)
       spur.y+=reach*(.23+.25*rand)
       if(!keepWood)timber(root,spur,radius)
@@ -251,7 +263,8 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
         const l=length*size,w=width*size
         const upright=f==='spathodea'||f==='magnolia'||f==='tulip'
         const sign=upright?1:-1
-        top.copy(root).addScaledVector(radial,stem?w*.32:w*.16)
+        top.copy(root).addScaledVector(radial,stem?w*(f==='jabuticaba'?.05:.32):w*.16)
+        if(f==='sausage')top.y-=.68+1.42*rand
         top.y+=sign*l*(stem?.14:f==='cherry'?.8:.46)
         dir.copy(radial).multiplyScalar(stem?.11+.39*rand:.24*rand);dir.y=sign;dir.normalize()
         tip.copy(top).addScaledVector(dir,l*.48)

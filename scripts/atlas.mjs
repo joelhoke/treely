@@ -1,0 +1,133 @@
+// Run against the development or preview URL with Playwright available.
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+import {mkdirSync} from 'node:fs'
+const {chromium}=createRequire(import.meta.url)('playwright')
+const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--force-color-profile=srgb']})
+const baseURL=process.argv[2]||'http://127.0.0.1:5173'
+mkdirSync('.cache/atlas-review',{recursive:true})
+const errors=[]
+try{
+  for(const width of [1340,390,320]){
+    const mobile=width<600,height=width===320?640:860
+    const page=await browser.newPage({baseURL,viewport:{width,height},hasTouch:mobile,isMobile:mobile,
+      reducedMotion:mobile?'reduce':'no-preference'})
+    // Count the real WebGL draws to catch a background tree or an active
+    // isolated study when the controls report that animation is paused.
+    await page.addInitScript(()=>{
+      window.draws={tree:0,leafPreview:0}
+      for(const method of ['drawElements','drawElementsInstanced','drawArrays']){
+        const proto=WebGL2RenderingContext.prototype,draw=proto[method]
+        proto[method]=function(...args){
+          if(this.canvas.id in window.draws)window.draws[this.canvas.id]++
+          return draw.apply(this,args)
+        }
+      }
+    })
+    const draws=()=>page.evaluate(()=>({...window.draws}))
+    const assets=[]
+    page.on('pageerror',error=>{errors.push(error.message);console.error(error.message)})
+    page.on('response',response=>{
+      if(response.url().includes('/globe/'))assets.push(response.url())
+      if(response.status()>=400)errors.push(response.url())
+    })
+    const capture=label=>page.screenshot({path:'.cache/atlas-review/'+label+'-'+width+'.jpg',quality:91})
+    const press=selector=>mobile?page.tap(selector):page.click(selector)
+    const filter=name=>page.getByRole('button',{name,exact:true}).click()
+    await page.goto('/?species=acer-saccharum&seed=752&light=daylight&setting=habitat')
+    await page.waitForSelector('#atlas')
+    await press('#atlas')
+    assert.equal(await page.locator('.card').count(),80)
+    assert.equal(await page.getAttribute('#gridView','aria-pressed'),'true')
+    assert.equal(assets.length,0)
+    await filter('Houseplants')
+    assert.equal(await page.locator('.card:visible').count(),10)
+    await page.fill('#search','dracaena marginata')
+    assert.equal(await page.locator('.card:visible').count(),1)
+    await page.fill('#search','')
+    await filter('All species')
+    await press('#globeView')
+    await page.waitForSelector('.markers .pin')
+    assert.equal(await page.locator('.location').count(),80)
+    await page.waitForSelector('canvas[data-relief="ready"]',{timeout:8000})
+    assert.ok(assets.some(url=>url.endsWith('earth.webp')))
+    await page.waitForTimeout(450)
+    assert.equal(await page.getAttribute('[data-action="spin"]','aria-pressed'),String(!mobile))
+    await capture('map')
+    assert.ok(await page.locator('#panel').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+    const earth=page.locator('.earth canvas')
+    await earth.focus()
+    for(const key of ['ArrowRight','ArrowUp','+','-','Home'])await page.keyboard.press(key)
+    assert.equal(await page.getAttribute('[data-action="spin"]','aria-pressed'),'false')
+    await press('[data-action="in"]');await press('[data-action="out"]')
+    if(await page.locator('.pin b').count()){
+      await page.locator('.pin:has(b)').first().click()
+      await page.waitForSelector('.place-title button')
+      assert.ok(await page.locator('.location').count()>=2)
+      await press('.place-title button')
+    }
+    if(!mobile){
+      const frozen=await draws()
+      await page.evaluate(async()=>{
+        const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+        for(const el of document.querySelectorAll('.location')){
+          el.querySelector('.locate').click()
+          await frame();await frame()
+          const pin=document.querySelector('.pin.current')
+          const name=el.querySelector('strong').textContent
+          if(!pin?.title.includes(name))throw Error('Location did not resolve for '+name)
+          const b=pin.getBoundingClientRect(),c=document.querySelector('.earth canvas').getBoundingClientRect()
+          if(Math.abs(b.x+b.width/2-c.x-c.width/2)>2||Math.abs(b.y+b.height/2-c.y-c.height/2)>2)throw Error('Off-center '+name)
+        }
+      })
+      assert.equal((await draws()).tree,frozen.tree)
+      console.log('All 80 locators centered the corresponding thumbnail while the tree stayed suspended')
+    }
+    await filter('Island endemics')
+    assert.equal(await page.locator('.location').count(),18)
+    await page.fill('#search','Lord Howe')
+    assert.equal(await page.locator('.location').count(),1)
+    await page.waitForSelector('.pin[aria-label*="Kentia"]')
+    await page.fill('#search','Rapa Nui')
+    await page.waitForSelector('.pin[aria-label*="Toromiro"]')
+    assert.match(await page.locator('.location').innerText(),/Historical range/)
+    await page.locator('#search').blur()
+    await capture('rapa')
+    await press('.pin')
+    await page.waitForFunction(()=>document.querySelector('h1').textContent==='Toromiro')
+    assert.equal(await page.innerText('#seedValue'),'752')
+    assert.equal(await page.getAttribute('#habitat','aria-pressed'),'true')
+    assert.match(await page.getAttribute('#lighting','title'),/daylight/i)
+    await press('#inspect')
+    await page.waitForSelector('#leafPreview')
+    assert.equal(await page.getAttribute('#breeze','aria-pressed'),String(!mobile))
+    await press('#breeze')
+    assert.equal(await page.getAttribute('#breeze','aria-pressed'),String(mobile))
+    if(!mobile){
+      await page.waitForTimeout(1600)
+      const paused=await draws()
+      await page.waitForTimeout(300)
+      assert.deepEqual(await draws(),paused)
+      await press('#breeze')
+      await page.waitForTimeout(500)
+      const moving=await draws()
+      assert.ok(moving.tree>paused.tree&&moving.leafPreview>paused.leafPreview)
+    }
+    await press('#close')
+    await press('#atlas')
+    assert.equal(await page.getAttribute('#gridView','aria-pressed'),'true')
+    await page.keyboard.press('Escape')
+    await page.goto('/?species=ficus-lyrata&view=bloom&seed=42&light=daylight')
+    await page.waitForSelector('#figKey:visible')
+    await page.waitForTimeout(600)
+    await capture('fig')
+    await page.locator('#fruitTime').evaluate(input=>{
+      input.value='1000';input.dispatchEvent(new Event('input',{bubbles:true}))
+    })
+    await page.waitForSelector('#figKey',{state:'hidden'})
+    assert.match(await page.innerText('#fruitPhase'),/Mature fruit/)
+    console.log(width,'globe, filters, keyboard, location selection and Inspect passed')
+    await page.close()
+  }
+  assert.deepEqual(errors,[])
+}finally{await browser.close()}
