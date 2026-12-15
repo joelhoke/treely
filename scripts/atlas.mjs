@@ -7,6 +7,39 @@ const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--fo
 const baseURL=process.argv[2]||'http://127.0.0.1:5173'
 mkdirSync('.cache/atlas-review',{recursive:true})
 const errors=[]
+async function checkGlobeMotion(page,reduced){
+  const pin=page.locator('.pin.current')
+  const position=()=>pin.evaluate(el=>new Promise(resolve=>requestAnimationFrame(()=>resolve(el.getBoundingClientRect().left))))
+  const left=await position()
+  const {y,width,height}=await pin.boundingBox()
+  const icon=await pin.locator('.pin-icon').elementHandle()
+  await page.mouse.move(left+width/2,y+height/2)
+  await page.mouse.down()
+  await page.mouse.move(left+width/2-60,y+height/2,{steps:6})
+  await page.mouse.up()
+  const released=await position()
+  assert.ok(released<left-10,'A drag starting on a tree should turn the globe')
+  await page.waitForTimeout(220)
+  const after=await position()
+  if(reduced)assert.equal(after,released)
+  else assert.ok(after<released-2,'The globe should coast in the drag direction')
+
+  // Separate the maple from its neighbours, then restore the cluster.
+  await page.fill('#search','acer saccharum')
+  await page.waitForSelector('.pin.current:only-child:not(:has(b))')
+  await page.evaluate(()=>{
+    window.entries=0
+    document.querySelector('.markers').addEventListener('animationstart',e=>{
+      if(e.target.matches('.pin-icon'))window.entries++
+    })
+  })
+  await page.fill('#search','')
+  await page.waitForSelector('.pin.current b')
+  assert.ok(await icon.evaluate(el=>el.isConnected),'Regrouping should preserve the maple icon')
+  await page.waitForTimeout(250)
+  assert.equal(await page.evaluate(()=>window.entries>0),!reduced)
+  assert.equal(await position(),left,'Recentring should cancel the glide')
+}
 try{
   for(const width of [1340,390,320]){
     const mobile=width<600,height=width===320?640:860
@@ -59,6 +92,7 @@ try{
     await earth.focus()
     for(const key of ['ArrowRight','ArrowUp','+','-','Home'])await page.keyboard.press(key)
     assert.equal(await page.getAttribute('[data-action="spin"]','aria-pressed'),'false')
+    await checkGlobeMotion(page,mobile)
     await press('[data-action="in"]');await press('[data-action="out"]')
     if(await page.locator('.pin b').count()){
       await page.locator('.pin:has(b)').first().click()

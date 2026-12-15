@@ -4,6 +4,7 @@ import {clusters,coordinates,statusLabel,type Pin} from './geography.js'
 import {icon} from './icons.js'
 
 const rad=Math.PI/180
+const coastMs=270,holdMs=100
 // Three's SphereGeometry puts the middle of an equirectangular
 // image at +X and increases longitude towards -Z.
 function point(lat:number,lon:number){
@@ -65,8 +66,13 @@ export function botanicalGlobe(host:HTMLElement,selected:number,choose:(index:nu
     return {el,position:point(lat,lon)}
   })
   let width=0,height=0,radius=0,zoom=1,lon=0,lat=0,active=selected,ids:number[]=[]
-  let rotating=!reduce.matches,last=0,raf=0,subset:number[]|undefined
+  let rotating:boolean,last=0,raf=0,subset:number[]|undefined
+  const velocity=new T.Vector2() // drag pixels per millisecond
+  const degreesPerPixel=()=>65/radius
+  let movedAt=0
   function rotation(value:boolean){
+    velocity.set(0,0)
+    if(rotating===value)return
     rotating=value
     spin.innerHTML=icon(rotating?'pause':'play',16)
     spin.title=rotating?'Pause rotation':'Rotate globe'
@@ -140,7 +146,7 @@ export function botanicalGlobe(host:HTMLElement,selected:number,choose:(index:nu
     if(projected.z<.09||x<18||y<19||x>width-18||y>height-19)return
     return {x,y}
   }
-  const buttons=new Map<string,HTMLButtonElement>()
+  const buttons=new Map<number,HTMLButtonElement>()
   const place=(el:HTMLElement,p:{x:number,y:number})=>el.style.transform=
     'translate3d('+p.x.toFixed(1)+'px,'+p.y.toFixed(1)+'px,0) translate(-50%,-50%)'
   function draw(){
@@ -152,28 +158,35 @@ export function botanicalGlobe(host:HTMLElement,selected:number,choose:(index:nu
       if(p)(index===active?pins.unshift({...p,index}):pins.push({...p,index}))
     }
     const groups=clusters(pins,width<520?40:49)
-    const keep=new Set<string>()
+    const keep=new Set<number>()
     for(const g of groups){
-      const key=g.members.join('-')
-      let el=buttons.get(key)
+      // Keep the pictured tree mounted when only its neighbours change.
+      const p=catalog[g.index]
+      let el=buttons.get(g.index)
       if(!el){
         el=document.createElement('button')
-        const p=catalog[g.index],many=g.members.length>1
         el.className='pin'
-        el.innerHTML=`<img alt="" src="/atlas/${p.id}.webp">${many?'<b>'+g.members.length+'</b>':''}`
+        el.innerHTML=`<span class="pin-icon"><img alt="" src="/atlas/${p.id}.webp"></span>`
+        el.onfocus=()=>rotation(false)
+        el.onpointerenter=e=>{if(rotating&&e.pointerType==='mouse')rotation(false)}
+        buttons.set(g.index,el);markers.append(el)
+      }
+      const members=g.members.join('-')
+      if(el.dataset.members!==members){
+        el.dataset.members=members
+        const many=g.members.length>1,face=el.firstElementChild!
+        face.querySelector('b')?.remove()
+        if(many)face.appendChild(document.createElement('b')).textContent=String(g.members.length)
         el.title=many?g.members.map(i=>catalog[i].name).join(' · '):p.name+' · '+p.location.label+' · '+statusLabel[p.location.status]
         el.setAttribute('aria-label',many?'Explore '+g.members.length+' nearby trees, '+el.title:'View '+el.title)
-        el.onfocus=()=>rotation(false)
-        el.onpointerenter=e=>{if(e.pointerType==='mouse')rotation(false)}
         el.onclick=()=>{
           if(!many){choose(g.index);return}
           rotation(false);subset=g.members
           center(g.index,Math.min(16,zoom*2.3));results()
           list.querySelector<HTMLButtonElement>('button')?.focus({preventScroll:true})
         }
-        buttons.set(key,el);markers.append(el)
       }
-      place(el,g);keep.add(key)
+      place(el,g);keep.add(g.index)
       el.classList.toggle('current',g.index===active)
     }
     for(const [key,el] of buttons)if(!keep.has(key)){el.remove();buttons.delete(key)}
@@ -189,7 +202,15 @@ export function botanicalGlobe(host:HTMLElement,selected:number,choose:(index:nu
   function tick(ms:number){
     if(disposed)return
     if(!document.hidden&&width&&height){
-      if(rotating){lon+=Math.min(64,ms-last)*.003;dirty=true}
+      const dt=Math.min(64,ms-last)
+      if(rotating){lon+=dt*.003;dirty=true}
+      else if(!pointers.size&&velocity.lengthSq()){
+        // Integrate the decay over the frame so the glide is independent of refresh rate.
+        const decay=Math.exp(-dt/coastMs),travel=coastMs*(1-decay)
+        drag(velocity.x*travel,velocity.y*travel)
+        velocity.multiplyScalar(decay)
+        if(velocity.length()<.008)velocity.set(0,0)
+      }
       if(dirty){dirty=false;draw()}
     }
     last=ms;raf=requestAnimationFrame(tick)
@@ -197,26 +218,64 @@ export function botanicalGlobe(host:HTMLElement,selected:number,choose:(index:nu
   const pointers=new Map<number,[number,number]>()
   const pinch=()=>{const [a,b]=Array.from(pointers.values());return Math.hypot(b[0]-a[0],b[1]-a[1])}
   function turn(x:number,y:number){
-    rotation(false);lon+=x;lat=T.MathUtils.clamp(lat+y,-88,88);dirty=true
+    lon+=x;lat=T.MathUtils.clamp(lat+y,-88,88);dirty=true
+    if(Math.abs(lat)===88)velocity.y=0
   }
-  canvas.onpointerdown=e=>{
-    canvas.setPointerCapture(e.pointerId)
-    pointers.set(e.pointerId,[e.clientX,e.clientY])
+  function drag(x:number,y:number){
+    const scale=degreesPerPixel()
+    turn(x*scale,y*scale)
+  }
+  earth.onpointerdown=e=>{
+    const target=e.target as Element
+    if(e.button!==0||target.closest('.map-tools'))return
     rotation(false)
+    movedAt=e.timeStamp
+    pointers.set(e.pointerId,[e.clientX,e.clientY])
+    const pin=target.closest('.pin')
+    if(pin&&pointers.size===1)pin.setPointerCapture(e.pointerId)
+    else for(const id of pointers.keys())canvas.setPointerCapture(id)
   }
-  canvas.onpointermove=e=>{
+  earth.onpointermove=e=>{
     const previous=pointers.get(e.pointerId)
     if(!previous)return
+    const dx=previous[0]-e.clientX,dy=e.clientY-previous[1]
+    if(!dx&&!dy)return
+    // A tap still opens a tree. Transfer a drag to the canvas before its pin can move away.
+    if(!canvas.hasPointerCapture(e.pointerId)){
+      if(Math.hypot(dx,dy)<5)return
+      canvas.setPointerCapture(e.pointerId)
+    }
     const distance=pointers.size===2?pinch():0
     pointers.set(e.pointerId,[e.clientX,e.clientY])
-    if(distance>0)magnify(zoom*pinch()/distance)
-    else turn((previous[0]-e.clientX)*65/radius,(e.clientY-previous[1])*65/radius)
+    if(pointers.size>1){
+      if(distance>0)magnify(zoom*pinch()/distance)
+      return
+    }
+    // Smooth the last few samples, giving more weight to the release direction.
+    const gap=e.timeStamp-movedAt
+    if(gap>=holdMs)velocity.set(0,0)
+    const dt=T.MathUtils.clamp(gap,1,holdMs),blend=1-Math.exp(-dt/38)
+    movedAt=e.timeStamp
+    velocity.multiplyScalar(1-blend)
+    velocity.x+=dx*blend/dt;velocity.y+=dy*blend/dt
+    drag(dx,dy)
   }
-  canvas.onlostpointercapture=e=>{pointers.delete(e.pointerId)}
+  earth.onpointerup=e=>{
+    if(!pointers.delete(e.pointerId))return
+    // A short hold brakes the globe. Limit fast flicks on small screens and at high zoom.
+    const age=e.timeStamp-movedAt,maxSpeed=Math.min(1.6,.32/degreesPerPixel())
+    velocity.clampLength(0,maxSpeed).multiplyScalar(T.MathUtils.clamp((holdMs-age)/(holdMs-20),0,1))
+    if(pointers.size||reduce.matches||velocity.length()<.05)velocity.set(0,0)
+    movedAt=e.timeStamp
+  }
+  earth.onpointercancel=canvas.onlostpointercapture=e=>{
+    if(pointers.delete(e.pointerId))velocity.set(0,0)
+  }
   canvas.onwheel=e=>{e.preventDefault();magnify(zoom*Math.exp(-e.deltaY*.0017))}
   function reset(){rotation(false);center(ids.includes(selected)?selected:ids[0]??selected,1);subset=undefined;results()}
   canvas.onkeydown=e=>{
     const step=12/zoom
+    if(e.key.startsWith('Arrow'))rotation(false)
     switch(e.key){
       case 'ArrowRight':turn(step,0);break
       case 'ArrowLeft':turn(-step,0);break
@@ -239,6 +298,7 @@ export function botanicalGlobe(host:HTMLElement,selected:number,choose:(index:nu
   preference();center(selected);raf=requestAnimationFrame(tick)
   return {
     filter(indices:number[],searching:boolean){
+      velocity.set(0,0)
       ids=indices;subset=undefined
       if(ids.length&&(searching||!ids.includes(active))){
         rotation(false);center(ids[0],searching&&ids.length<4?2.3:1)
