@@ -54,6 +54,7 @@ export function floweringStage(tree:Species,maturity:number){
     season:mix(.04,bloom,ramp(.55,.72)),
     label:maturity<.66?'Budding':'Bloom'
   }
+  if(tree.display.kind==='none')return {season:mix(bloom,set,ramp(.8,.96)),label:maturity<.89?'Flower fall':undefined}
   if(maturity<.91){
     const season=mix(bloom,set,ramp(.8,.91))
     return {season,label:season<.184?'Bloom':season<.277?(enclosed?'Pollination':'Petal fall'):'Fruit set'}

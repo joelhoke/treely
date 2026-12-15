@@ -15,14 +15,14 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,s
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.003,60)
   const gpu=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
   const orbit=new OrbitControls(camera,canvas),group=new T.Group()
-  const f=p.form,pine=f==='pine'||f==='yakushima',flat=f==='redwood'||f==='cypress'
-  const fan=f==='ginkgo',palm=['palm','kentia','chonta'].includes(f),scales=['araucaria','sequoia','norfolk','bermuda','azores'].includes(f)
-  const needles=pine||flat||scales||f==='spruce'||f==='larch'
-  const pair=['japanese','rainbow','ipe','sausage','ohia','jellyfish','jabuticaba','maple','mangrove','dogwood','horse','olive','pomegranate','coffee','spathodea'].includes(f)||palm||(f==='gum'&&juvenile)
+  const f=p.form,pine=f==='canaryPine'||f==='bristle'||f==='pine'||f==='yakushima'||f==='whitebark',flat=['dawn','douglas','kauri','wollemi'].includes(f)||f==='redwood'||f==='cypress'
+  const fan=f==='ginkgo',palm=['palm','kentia','chonta'].includes(f),scales=['rimu','parana','redcedar','alerce','araucaria','sequoia','norfolk','bermuda','azores'].includes(f)
+  const needles=f==='lebanon'||pine||flat||scales||f==='blackSpruce'||f==='spruce'||f==='larch'
+  const pair=['clove','cinnamon','pohutukawa','queens','blackMangrove','bigleaf','japanese','rainbow','ipe','sausage','ohia','jellyfish','jabuticaba','maple','mangrove','dogwood','horse','olive','pomegranate','coffee','spathodea'].includes(f)||palm||(f==='gum'&&juvenile)
   const key=new T.DirectionalLight(0xfff6d9,2.3)
   key.position.set(-3,5,4)
   scene.add(new T.HemisphereLight(0xf6fffa,0xd1dbaf,2.15),key,group)
-  const twig=new T.MeshStandardMaterial({color:palm?0x95834b:p.colors[0],roughness:.88})
+  const twig=new T.MeshStandardMaterial({color:f==='sheoak'?0x657b3b:palm?0x95834b:p.colors[0],roughness:.88})
   const skin=leafSurface(p,juvenile,needles)
   const blade=new T.MeshStandardMaterial({map:skin.map,normalMap:skin.normal,alphaTest:.41,side:T.DoubleSide,roughness:.78,vertexColors:true})
   if(!fan){
@@ -39,10 +39,10 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,s
     group.add(mesh)
   }
   let disposeSpur:(()=>void)|undefined
-  if(!fan)stick(new V(),new V(0,stemH,0),scales?.14:needles?.037:.021)
+  if(!fan)stick(new V(),new V(0,stemH,0),f==='alerce'?.052:scales?.14:needles?.037:.021)
   const coords:number[]=[],uv:number[]=[],idx:number[]=[],colors:number[]=[]
   const shade=new T.Color(juvenile&&pine?'#507264':p.colors[1]),lit=new T.Color(p.colors[2])
-  const width=f==='horoeka'&&juvenile?.029:flat||scales?p.leafWidth/p.leafLength:needles?f==='larch'?.038:pine&&!juvenile?.013:.062:juvenile&&f==='gum'?.91:p.leafWidth/p.leafLength
+  const width=f==='mountainAsh'&&juvenile?.41:f==='euphrates'&&juvenile?.164:f==='bottle'&&juvenile?.85:f==='blackwood'&&juvenile?.56:f==='horoeka'&&juvenile?.029:flat||scales?p.leafWidth/p.leafLength:needles?f==='larch'?.038:pine&&!juvenile?.013:.062:juvenile&&f==='gum'?.91:p.leafWidth/p.leafLength
   function lamina(origin:T.Vector3,az:number,elevation:number,len:number,roll:number) {
     const a=new V(Math.cos(az),0,Math.sin(az))
     const forward=a.clone().multiplyScalar(Math.cos(elevation)).add(new V(0,Math.sin(elevation),0))
@@ -72,7 +72,17 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,s
       }
     }
   }
-  if(f==='horoeka'&&juvenile){
+  if(f==='sheoak'){
+    for(let j=0;j<10;j++){
+      const a=j*2.4,base=new V(0,.24+j*.094,0)
+      for(let k=0;k<8;k++){
+        const tip=base.clone().add(new V(.09*Math.cos(a),.118-.018*k,.09*Math.sin(a)))
+        stick(base,tip,.011)
+        for(let i=0;i<7;i++)stick(tip,tip.clone().add(new V(.015*Math.cos(i*.898),.018,.015*Math.sin(i*.898))),.004)
+        base.copy(tip)
+      }
+    }
+  }else if(f==='horoeka'&&juvenile){
     for(let j=0;j<15;j++)lamina(new V(0,.39+j*.05,0),j*2.4,-.94+randomSource(j)()*.23,.96,.08)
   }else if(f==='coco'||f==='traveler'){
     lamina(new V(0,stemH,0),.15,1.27,1.85,1.36)
@@ -96,13 +106,21 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,s
     const n=f==='dragon'?36:scales?64:flat?48:pine&&!juvenile?25:88
     for(let j=0;j<n;j++){
       const az=j*2.39996,y=(.23+.76*j/n)*stemH,origin=new V(0,y,0)
-      if(flat)
-        lamina(origin,(j%2?Math.PI:0)+.13*rng(),.15+.21*j/n,.51+.16*rng(),1.1)
+      if(f==='dawn'||f==='wollemi')origin.y=(.23+.76*(j-j%2)/n)*stemH
+      if(f==='lebanon'){
+        const a=Math.floor(j/11)*2.4
+        origin.y=(.23+.76*Math.floor(j/11)/8)*stemH
+        lamina(origin,a+(j%11-5)*.17,.36+.09*(j%5),.41+.14*rng(),.8)
+      }else if(f==='alerce'){
+        origin.y=(.23+.76*Math.floor(j/3)*3/n)*stemH
+        lamina(origin,j*2*Math.PI/3,.78,.35,.39)
+      }else if(flat)
+        lamina(origin,(f==='wollemi'&&j%4>1?.63:0)+(j%2?Math.PI:0)+.13*rng(),.15+.21*j/n,.51+.16*rng(),1.1)
       else if(pine&&!juvenile) {
         const end=origin.clone().add(new V(Math.cos(az)*.047,.045,Math.sin(az)*.047))
         stick(origin,end,.013)
         const elevation=.48+.75*j/n
-        for(const sign of f==='yakushima'?[-2,-1,0,1,2]:[-1,1])
+        for(const sign of f==='yakushima'||f==='bristle'||f==='whitebark'?[-2,-1,0,1,2]:f==='canaryPine'?[-1,0,1]:[-1,1])
           lamina(end,az+sign*.099,elevation+sign*.038,.73+rng()*.27,.47)
       }else lamina(origin,az,.34+j/n*.95,.62+.31*rng(),.34)
     }
@@ -110,9 +128,9 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,s
     canvas.className='ginkgo-study'
     disposeSpur=ginkgoSpur(group,p,()=>render())
   }else {
-    const n=palm?11:pair?2:4
-    for(let j=0;j<n;j++)for(let k=0;k<(pair?2:1);k++){
-      const az=pair?k*Math.PI+(palm?.06:j*.8-.45):j*2.4
+    const n=palm?11:pair||f==='macadamia'?2:4
+    for(let j=0;j<n;j++)for(let k=0;k<(f==='macadamia'?3:pair?2:1);k++){
+      const az=f==='macadamia'?k*Math.PI*2/3+j:pair?k*Math.PI+(palm?.06:j*.8-.45):j*2.4
       lamina(new V(0,(.3+.68*j/n)*stemH,0),az,palm?.4:.28+j*.15,.75+.28*rng(),1.23)
     }
   }

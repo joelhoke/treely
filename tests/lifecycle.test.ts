@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {catalog,generateTree,development,dispersalSite,releaseMotion,releaseStage,releaseAt,contactAt,pointAt,seasonStops,replayTiming,
+import {hasFlight,catalog,generateTree,development,dispersalSite,releaseMotion,releaseStage,releaseAt,contactAt,pointAt,seasonStops,replayTiming,
   reproductiveState,toJSON,shedsLeaves,leafSeason} from '../src/engine/index.js'
 import {fallingBody,gravity} from '../src/engine/dispersal.js'
 import {floweringStage} from '../src/lifecycle.js'
@@ -22,7 +22,7 @@ test('each species has a distinct caption for every growth and flowering stage',
       }
     }
     assert.equal(new Set(captions.values()).size,captions.size,p.name)
-    assert.ok(captions.has('Seedling')&&captions.has('Mature'),p.name)
+    assert.ok(captions.has(p.origin.route==='sucker'?'Young shoot':'Seedling')&&captions.has('Mature'),p.name)
   }
 })
 
@@ -40,6 +40,11 @@ test('flowering lifecycles open blossoms before fruit set and seek to the same s
     const bloom=at(.78)
     assert.ok(bloom.bloom>.85&&bloom.fruit===0,p.name)
     assert.equal(bloom.season,seasonStops[0])
+    if(p.display.kind==='none'){
+      assert.equal(at(.845).fruit+at(1).fruit,0)
+      assert.equal(at(1).bloom,0)
+      continue
+    }
     const fall=at(.845)
     assert.ok(fall.bloom>0&&fall.bloom<bloom.bloom&&fall.fruit>0,p.name)
     const mature=at(1)
@@ -87,6 +92,10 @@ test('every replay releases a visible unit from a live parent attachment',()=>{
     assert.ok(site.point[1]>0&&site.radius>0)
     assert.deepEqual(site.point,pointAt(tree,axis,site.site))
     assert.deepEqual(site,dispersalSite(model.sample({maturity:1,season:.947})))
+    if(!hasFlight(p.origin)){
+      assert.throws(()=>replayTiming(tree),/in place/)
+      continue
+    }
     const clock=replayTiming(tree)
     durations[p.id]=clock.fall.seconds
     assert.equal(clock.progress(clock.approachSeconds),releaseAt)
@@ -123,7 +132,7 @@ test('every replay releases a visible unit from a live parent attachment',()=>{
 
 test('cinematic time compresses only the middle of long falls and seeks in both directions',()=>{
   const near=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-9,`${a} ≠ ${b}`)
-  for(const p of catalog)for(const seed of [42,0,4294967295]){
+  for(const p of catalog.filter(p=>hasFlight(p.origin)))for(const seed of [42,0,4294967295]){
     const parent=generateTree({species:p.id,seed}).sample({maturity:1,season:seed===0?.155:.39})
     const real=replayTiming(parent),shot=replayTiming(parent,'cinematic')
     assert.equal(real.dispersalPacing,'physical')
@@ -181,7 +190,7 @@ test('a red mangrove floats, takes root, and grows branching stilts into water',
     assert.ok(roots.some(b=>tree.axes[b.parent].kind===parent&&pointAt(adult,b,0)[1]>adult.seedling.water&&
       pointAt(adult,b,b.path.length-1)[1]<adult.seedling.water),parent)
   }
-  assert.ok(catalog.filter(p=>p.form!=='mangrove').every(p=>generateTree({species:p.id}).sample({maturity:0}).seedling.water===0))
+  assert.ok(catalog.filter(p=>p.origin.biome!=='tidal').every(p=>generateTree({species:p.id}).sample({maturity:0}).seedling.water===0))
 })
 
 test('flower and fruit phases are repeatable and separate from leaf loss and growth',()=>{
@@ -204,6 +213,10 @@ test('flower and fruit phases are repeatable and separate from leaf loss and gro
     assert.equal(spring.reproduction!.bloom,1)
     assert.equal(spring.reproduction!.fruit,0)
     assert.equal(summer.reproduction!.bloom,0)
+    if(d.kind==='none'){
+      for(const s of [summer,ripe,rest])assert.equal(s.reproduction!.fruit,0)
+      continue
+    }
     assert.ok(summer.reproduction!.fruit>0&&summer.reproduction!.ripe<.1)
     assert.equal(ripe.reproduction!.ripe,1)
     assert.equal(rest.reproduction!.fruit,0)

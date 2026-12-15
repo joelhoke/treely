@@ -70,9 +70,38 @@ try{
     await page.goto('/?species=acer-saccharum&seed=752&light=daylight&setting=habitat')
     await page.waitForSelector('#atlas')
     await press('#atlas')
-    assert.equal(await page.locator('.card').count(),80)
+    assert.equal(await page.locator('.card').count(),160)
     assert.equal(await page.getAttribute('#gridView','aria-pressed'),'true')
     assert.equal(assets.length,0)
+    if(!mobile){
+      const counts=await page.evaluate(async()=>{
+        const {catalog,shedsLeaves,isConifer}=await import('/src/engine/index.ts')
+        const cards=Array.from(document.querySelectorAll('.card')),search=document.querySelector('#search')
+        const query=value=>{search.value=value;search.dispatchEvent(new Event('input'))}
+        for(const [i,p] of catalog.entries()){
+          if(cards[i].title!==p.scientific)throw Error('Grid order '+p.id)
+          for(const term of [p.name,p.scientific,...p.aliases]){
+            query(term)
+            if(cards[i].hidden)throw Error('Missing result '+term)
+          }
+        }
+        query('')
+        const checks=[()=>true,p=>!!p.display&&p.display.bloom!=='cone',p=>shedsLeaves(p.form),
+          p=>!shedsLeaves(p.form),p=>p.islandEndemic,p=>p.houseplant,p=>isConifer(p.family)]
+        const buttons=Array.from(document.querySelectorAll('.atlas-filters button'))
+        const counts=[]
+        for(const [i,test] of checks.entries()){
+          buttons[i].click()
+          for(const [k,p] of catalog.entries()){
+            if(cards[k].hidden===test(p))throw Error('Wrong filter '+buttons[i].textContent+' '+p.id)
+          }
+          await Promise.all(cards.filter(c=>!c.hidden).map(c=>c.querySelector('img').decode()))
+          counts.push([buttons[i].textContent,cards.filter(c=>!c.hidden).length])
+        }
+        return counts
+      })
+      console.log('Grid, exact names, aliases and decoded thumbnails',counts)
+    }
     await filter('Houseplants')
     assert.equal(await page.locator('.card:visible').count(),10)
     await page.fill('#search','dracaena marginata')
@@ -81,7 +110,7 @@ try{
     await filter('All species')
     await press('#globeView')
     await page.waitForSelector('.markers .pin')
-    assert.equal(await page.locator('.location').count(),80)
+    assert.equal(await page.locator('.location').count(),160)
     await page.waitForSelector('canvas[data-relief="ready"]',{timeout:8000})
     assert.ok(assets.some(url=>url.endsWith('earth.webp')))
     await page.waitForTimeout(450)
@@ -115,10 +144,10 @@ try{
         }
       })
       assert.equal((await draws()).tree,frozen.tree)
-      console.log('All 80 locators centered the corresponding thumbnail while the tree stayed suspended')
+      console.log('All 160 locators centered the corresponding thumbnail while the tree stayed suspended')
     }
     await filter('Island endemics')
-    assert.equal(await page.locator('.location').count(),18)
+    assert.equal(await page.locator('.location').count(),28)
     await page.fill('#search','Lord Howe')
     assert.equal(await page.locator('.location').count(),1)
     await page.waitForSelector('.pin[aria-label*="Kentia"]')

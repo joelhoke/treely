@@ -11,28 +11,31 @@ const V=T.Vector3,up=new V(0,1,0),{sin,cos,PI}=Math
 export const petalGrid={steps:12,across:8}
 export function corolla(d:Display,form:string,detail:'study'|'canopy'|'distant'='canopy'){
   const points:number[]=[],colors:number[]=[],tex:number[]=[],indices:number[]=[]
-  const tint=new T.Color(d.color),center=new T.Color(form==='dogwood'?'#9cbe38':'#ffb51f')
+  const tint=new T.Color(d.color),center=new T.Color(form==='dove'?'#741932':form==='dogwood'?'#9cbe38':'#ffb51f')
   const tone=new T.Color()
-  const brush=['money','ohia','bottlebrush','jabuticaba','rainbow'].includes(form)
+  const brush=['mountainAsh','pohutukawa','silk','money','ohia','bottlebrush','jabuticaba','rainbow'].includes(form)
   const cup=d.bloom==='cup',bell=d.bloom==='trumpet'
   const close=detail==='study',far=detail==='distant'
   const {steps,across}=close?petalGrid:far?{steps:3,across:2}:{steps:5,across:4}
   for(let k=0;k<d.petals;k++){
     const az=k*2*PI/d.petals
-    const inner=form==='magnolia'&&k%3===0
+    const inner=(form==='yulan'||form==='magnolia')&&k%3===0
     for(let j=0;j<=steps;j++)for(let i=0;i<=across;i++){
       const t=j/steps,u=i*2/across-1
       const a=az+(form==='plumeria'?.88*t:form==='orchid'?.12*sin(t*6+k):0)
-      const notch=form==='dogwood'&&i===across/2?.086:close&&form==='cherry'?.041*Math.exp(-u*u*57):0
+      const notch=form==='sakura'&&i===across/2?.073:form==='dogwood'&&i===across/2?.086:close&&form==='cherry'?.041*Math.exp(-u*u*57):0
       let r=.047+t*(inner?.247:bell?.405:.453)-t**5*(.09*u*u+notch)
       if(form==='dentelle'&&j===steps&&i%2===1)r*=.54
-      const width=(form==='toromiro'&&k===0?.34:form==='plumeria'?.214:bell?.29:form==='dogwood'?.236:.178)*Math.pow(sin(PI*t*.79),.77)*u
-      const h=t*(form==='toromiro'?(k===0?.12:.51):form==='dentelle'?.46:inner?.55:cup?.356:bell?.61:.092)+.069*u*u*t+.036*sin(k*23+t*4)*t
+      const width=((form==='ironwood'||form==='kowhai'||form==='coral'||form==='judas'||form==='toromiro'||form==='locust')&&k===0?.34:form==='plumeria'?.214:bell?.29:form==='dogwood'?.236:.178)*Math.pow(sin(PI*t*.79),.77)*u
+      const h=t*((form==='ironwood'||form==='kowhai'||form==='coral'||form==='judas'||form==='toromiro'||form==='locust')?(k===0?.12:.51):form==='dentelle'?.46:inner?.55:cup?.356:bell?.61:.092)+.069*u*u*t+.036*sin(k*23+t*4)*t
       // Bake the overlap shadow into each unfurling petal.
       const tip=close?r*(1+.039*sin(9*k)+t*t*(.012*cos(8*u+k)+.023*u*sin(k*17))):r
       const bend=close?t*(.04*u*sin(k*31)+.017*sin(u*6+t*3+k)+.025*u*u*cos(t*7+k)):0
       const span=close?width*(1+.053*sin(k*11)+.063*u*cos(k*7)):width
-      points.push(tip*cos(a)-span*sin(a),h+bend,tip*sin(a)+span*cos(a))
+      if(form==='dove'){
+        const length=k?.57:.89
+        points.push((k?1:-1)*(.025+.215*t+.081*sin(PI*t))+.84*span,.11*t+.032*cos(u*6)*t,length*t+.047*t*t+.19*span)
+      }else points.push(tip*cos(a)-span*sin(a),h+bend+(form==='queens'?.067*sin(18*u+9*t)*t:0),tip*sin(a)+span*cos(a))
       const light=close?(.67+.33*t+.042*sin(k*21+2*t))*(1-.22*(1-t)*Math.max(0,-u)):.81+.19*t+.079*sin(i+k)
       tone.copy(tint).lerp(center,(1-t)**3*(close?.42:.67)).multiplyScalar(light)
       if(form==='orchid'&&k===0)tone.lerp(new T.Color('#84235d'),.64)
@@ -43,6 +46,8 @@ export function corolla(d:Display,form:string,detail:'study'|'canopy'|'distant'=
       if(j&&i)indices.push(n-across-2,n-1,n,n-across-2,n,n-across-1)
     }
   }
+  // Small apetalous flowers still need a rounded disk in the close study.
+  const sides=close&&d.petals===0?24:12
   if(far){
     // A single pollen disk is sufficient behind the focal plane.
     const top=points.length/3
@@ -53,12 +58,12 @@ export function corolla(d:Display,form:string,detail:'study'|'canopy'|'distant'=
       colors.push(center.r,center.g,center.b);tex.push(.5,.5)
       indices.push(top,top+1+(i+1)%6,top+1+i)
     }
-  }else for(let j=0;j<4;j++)for(let i=0;i<=12;i++){
-    const a=2*PI*i/12,r=.093*cos(j*PI/6)
+  }else for(let j=0;j<4;j++)for(let i=0;i<=sides;i++){
+    const a=2*PI*i/sides,r=.093*cos(j*PI/6)
     points.push(r*cos(a),.011+.069*sin(j*PI/6),r*sin(a))
     colors.push(center.r,center.g,center.b);tex.push(i/12,j/3)
     const n=points.length/3-1
-    if(j&&i)indices.push(n-14,n-1,n,n-14,n,n-13)
+    if(j&&i)indices.push(n-sides-2,n-1,n,n-sides-2,n,n-sides-1)
   }
   // Rounded anthers and fine filaments only need their full profile in Inspect.
   if(!far&&(d.bloom==='single'||cup))for(let i=0;i<(brush?(close?98:21):close?21:11);i++){
@@ -74,7 +79,7 @@ export function corolla(d:Display,form:string,detail:'study'|'canopy'|'distant'=
       const pollen=close&&j>=3
       colors.push(pollen?.84+.16*cos(i*13):1,pollen?.31+.16*sin(angle*3+i):j<2?.77:.39,j<2?.39:.022)
       if(brush){
-        tone.set(form==='money'?(j>=3?'#ec4143':'#fffadc'):form==='jabuticaba'||form==='rainbow'?'#fffdeb':'#ed1923')
+        tone.set(form==='money'?(j>=3?'#ec4143':'#fffadc'):form==='mountainAsh'||form==='jabuticaba'||form==='rainbow'?'#fffdeb':'#ed1923')
         colors.splice(colors.length-3,3,tone.r,tone.g,tone.b)
       }
       tex.push(.5,.5)
@@ -98,7 +103,7 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
   const group=new T.Group(),{sites,fruitCount}=fruitSites(model,d),f=p.form
   const panicle=d.bloom==='hanging'||d.bloom==='candle'
   const cone=d.bloom==='cone'
-  const cluster=cone?0:panicle?11:d.bloom==='spray'?6:d.bloom==='cup'||f==='dogwood'?1:d.bloom==='single'?3:4
+  const cluster=cone?0:f==='dove'?1:panicle?11:d.bloom==='spray'?6:d.bloom==='cup'||f==='dogwood'?1:d.bloom==='single'?3:4
   const stem=d.site==='stem'
   const flowerSize=Math.max(d.diameter,p.width*(f==='ipe'?.041:f==='ohia'?.027:f==='plumeria'?.051:panicle?.062:stem?.012:f==='cherry'||f==='peach'?.03:d.bloom==='single'?.023:.037))
   // Each fruit uses the same dimensions in metres as Inspect and dispersal.
@@ -165,7 +170,7 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
   const stride=19,rows=1+cluster+(cluster>1?cluster:0)
   let layout:Float32Array|undefined
   const mainLength=panicle?.94:.39
-  function clusterAt(i:number,az:number,rand:number,size:number){
+  function clusterAt(i:number,az:number,rand:number,size:number,time:number,wind:number){
     const data=layout??=new Float32Array(sites.length*rows*stride)
     const start=i*rows*stride
     // The bottom-right element of an initialized affine matrix is 1.
@@ -206,6 +211,13 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
       const mesh=j===0||(cluster>1&&j%2===1)?stalk:flowers
       const at=start+j*stride,n=mesh.count++,dest=n*16,m=mesh.instanceMatrix.array
       for(let q=0;q<12;q++)m[dest+q]=data[at+q]*size
+      if(f==='dove'&&mesh===flowers){
+        const swing=.22*wind*sin(4.2*time+rand*32)
+        for(let c=0;c<12;c+=4){
+          const x=m[dest+c],y=m[dest+c+1]
+          m[dest+c]=x*cos(swing)-y*sin(swing);m[dest+c+1]=x*sin(swing)+y*cos(swing)
+        }
+      }
       m[dest+12]=root.x+size*data[at+12]
       m[dest+13]=root.y+size*data[at+13]
       m[dest+14]=root.z+size*data[at+14]
@@ -257,11 +269,11 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
       spur.y+=reach*(.23+.25*rand)
       if(!keepWood)timber(root,spur,radius)
       root.copy(spur)
-      if(g)clusterAt(i,az,rand,flowerSize*(.82+.38*rand)*g)
+      if(g)clusterAt(i,az,rand,flowerSize*(.82+.38*rand)*g,time,wind)
       if(growth){
         const size=(.77+rand*.42)*growth
         const l=length*size,w=width*size
-        const upright=f==='spathodea'||f==='magnolia'||f==='tulip'
+        const upright=['wollemi','lebanon','redcedar','yulan'].includes(f)||f==='spathodea'||f==='magnolia'||f==='tulip'
         const sign=upright?1:-1
         top.copy(root).addScaledVector(radial,stem?w*(f==='jabuticaba'?.05:.32):w*.16)
         if(f==='sausage')top.y-=.68+1.42*rand

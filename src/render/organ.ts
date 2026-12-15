@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {replayTiming,smooth,fruitDevelopment,type BloomRenewal,type Specimen} from '../engine/index.js'
+import {reproductiveAttachment} from '../engine/dispersal.js'
+import {hasFlight,smooth,fruitDevelopment,type BloomRenewal,type Specimen} from '../engine/index.js'
 import {fruitGeometry,dressFruit,organTextures,thinSurface,type OrganTextures} from './fruit.js'
 import {woodPoint} from './attachment.js'
 import {leafTile,type LeafSurface} from './textures.js'
@@ -14,7 +15,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   const p=s.model.species,o=p.origin,L=o.mm/1000,form:string=p.form
   const assets=shared??organTextures(form)
   const seed=s.model.sample({maturity:0,season:s.season})
-  const timing=replayTiming(s)
+  const timing=reproductiveAttachment(s)
   const {site,size,carrier,wing,clearance,releaseHeight}=timing
   const base=new V(...site.point)
   const prop=form==='mangrove',pine=form==='pine'
@@ -27,7 +28,19 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   const centroid=new V(-.5,0,0)
   const end=centroid.clone().applyQuaternion(rest).add(shell.position).multiplyScalar(L)
   shell.position.set(.5*L,0,0);shell.quaternion.identity();shell.scale.setScalar(L)
-  unit.add(shell)
+  if(hasFlight(o))unit.add(shell)
+  // These fruits leave with their wall intact. Grow the actual released
+  // surface from the flower, using the dry-fruit mesh only for its pose.
+  const intact=o.kind==='twin'||o.kind==='float'
+  const wings=shell.children.filter(child=>child.name==='Long calyx wing')
+    .map(child=>({child,scale:child.scale.clone()}))
+  const coat=intact?shell.children[0] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>:null
+  const coatColor=coat?.material.color.clone(),unripe=new T.Color('#79a33a')
+  if(coat)coat.material=coat.material.clone()
+  function ripen(ripe:number){
+    if(coat)coat.material.color.copy(unripe).lerp(coatColor!,ripe)
+    for(const {child,scale} of wings)child.scale.copy(scale).multiplyScalar(.04+.96*ripe)
+  }
   const items:T.Mesh[]=[]
   function part(parent:T.Group,g:T.BufferGeometry,color:string){
     const item=new T.Mesh(g,new T.MeshStandardMaterial({color,roughness:.73}))
@@ -55,22 +68,24 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   const holder=d&&!carrier?part(borne,fruitGeometry(d.kind,true,form),d.fruitColor):null
   let vessel:T.Object3D|null=holder
   if(holder){
-    holder.name=d?.bloom==='cone'?'Cone':'Dry fruit'
+    holder.name=d?.kind==='none'?'Flower base':d?.bloom==='cone'?'Cone':'Dry fruit'
     dressFruit(holder.material,form,assets)
     holder.material.roughness=.79
   }
   const insertionLength=holder&&d?d.fruitLength*.45:insertion
   const dry=holder&&d
-  const upright=['magnolia','tulip','spathodea'].includes(form)
+  const upright=['lebanon','redcedar','wollemi','magnolia','tulip','spathodea'].includes(form)
   const attachment=pine?joint.clone().add(new V(-.018,.085,0)):joint.clone()
   // A dispersal unit still enclosed by a fruit starts inside its wall.
   // Retain the original attachment for the older open dry fruit studies.
-  const enclosed=d&&!['magnolia','tulip','spathodea','horse','cassia','flamboyant','cypress','redwood'].includes(form)
-  if(dry&&enclosed)attachment.y=start.y+insertionLength
+  const enclosed=d&&!['lebanon','redcedar','wollemi','magnolia','tulip','spathodea','horse','cassia','flamboyant','cypress','redwood'].includes(form)
+  if(dry&&upright&&d?.bloom==='cone')attachment.y=start.y-insertionLength
+  else if(dry&&enclosed)attachment.y=start.y+insertionLength
   else if(dry&&upright){
     attachment.y=start.y-.095*dry.fruitLength
     attachment.z-=dry.fruitWidth*.21
   }else if(dry)attachment.y+=dry.fruitLength*.90
+  if(form==='rimu')attachment.y+=L*.53
   if(form==='traveler'&&dry)attachment.addScaledVector(travelerSeat,-dry.fruitLength)
   const blossom=d?flowerStudy(p,d,attachment,(fruit??holder)!,insertionLength,assets):undefined
   if(blossom)borne.add(blossom.group)
@@ -85,7 +100,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   const control=fork.clone().lerp(attachment,.54)
   control.x+=stemLength*.068
   const petiole=new T.QuadraticBezierCurve3(fork,control,attachment)
-  const thickness=pine?.0045:form==='cherry'?.00049:Math.max(.00068,Math.min(.0044,.019*size))
+  const thickness=form==='zelkova'?.00031:pine?.0045:form==='cherry'?.00049:Math.max(.00068,Math.min(.0044,.019*size))
   const stem=part(borne,new T.TubeGeometry(petiole,24,thickness,9,false),'#77813c')
   stem.name='Fruit stalk'
   // A flared insertion and a dark collar at each end of the pedicel.
@@ -145,7 +160,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     if(leafy&&p.display?.site!=='stem'&&form!=='palm'){
       for(const side of [-1,1]){
         const base=twig.getPoint(prop?.55:side<0?.64:.86)
-        const length=Math.min(p.leafLength,size*1.71)
+        const length=Math.min(p.leafLength,size*(['nere','fever'].includes(form)?.81:1.71))
         const width=length*p.leafWidth/p.leafLength
         const skin=new T.PlaneGeometry(width,length,5,12).translate(0,length/2,0)
         const a=skin.getAttribute('position')
@@ -238,6 +253,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   // the parent. The seed can sit well below the centre of a pod or cone.
   const releaseOffset=new V()
   let releaseSpan=Math.max(size,carrier?.fruitWidth??0)
+  if(o.kind==='twin')releaseSpan=5.4*L
   if(vessel){
     blossom?.update(.656)
     const bounds=new T.Box3().setFromObject(vessel,true).expandByPoint(start)
@@ -259,11 +275,11 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     if(!group.visible){aim.copy(base);span=size;return}
     const carrying=!phase||phase.size>0
     stem.visible=carrying
-    if(holder)holder.visible=carrying
+    if(holder)holder.visible=carrying&&d?.kind!=='none'&&!intact
     if(blossom)blossom.group.visible=carrying
     for(const leaf of supportLeaves){
       leaf.visible=leaves&&carrying
-      const flush=phase&&['ipe','orchid'].includes(form)?smooth((sample.season-.18)/.13):phase&&['cherry','peach','apple','pear'].includes(form)?smooth((sample.season-.12)/.18):1
+      const flush=phase&&['flame','kowhai','coral','yulan','judas','ipe','orchid'].includes(form)?smooth((sample.season-.18)/.13):phase&&['cherry','peach','apple','pear'].includes(form)?smooth((sample.season-.12)/.18):1
       const growth=smooth((flush-.14)/.86)
       leaf.visible=leaf.visible&&growth>0
       leaf.scale.setScalar(growth)
@@ -289,9 +305,9 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     if(unit.parent===group){
       blossom?.detach(false)
       unit.position.copy(start);unit.quaternion.copy(from)
-      unit.visible=!phase||!enclosed&&phase.size>=.999&&phase.swell>=.999&&phase.ripe>=.98
+      unit.visible=hasFlight(o)&&(!phase||!enclosed&&phase.size>=.999&&phase.swell>=.999&&phase.ripe>=.98)
       unit.scale.setScalar(phase?smooth((phase.ripe-.2)/.48):1)
-      if(form==='traveler'&&phase){
+      if((form==='rimu'||form==='silkFloss'||form==='traveler')&&phase){
         const reveal=smooth((phase.ripe-.735)/.21)
         unit.visible=reveal>0&&phase.size===1
         unit.scale.setScalar(reveal)
@@ -306,18 +322,30 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
         stem.visible=true
         unit.visible=false
         blossom.dropFruit(renewal)
-      }else if(blossom&&carrying)blossom.update(sample.season)
+      }else if(blossom&&carrying)blossom.update(sample.season,time,wind)
+      if(intact&&holder&&phase){
+        const dropping=renewal&&renewal.progress<=.5
+        unit.visible=dropping?holder.visible:carrying
+        holder.visible=false
+        unit.position.copy(holder.position)
+        unit.quaternion.copy(holder.quaternion).multiply(from)
+        unit.scale.setScalar(holder.scale.y/L)
+        ripen(dropping?fruitDevelopment(p,renewal.from).ripe:phase.ripe)
+      }
     }
     aim.copy(blossom?.aim??start).multiplyScalar(scale).add(group.position)
     span=(blossom?.span??size)*scale
   }
   function dispose(){
-    blossom?.dispose();coating?.dispose()
+    blossom?.dispose();coating?.dispose();coat?.material.dispose()
     for(const mesh of items){if(mesh instanceof T.InstancedMesh)mesh.dispose();mesh.geometry.dispose();(mesh.material as T.Material).dispose()}
     if(!shared)assets.dispose()
     group.removeFromParent()
   }
   update(s,true,0,0,-1)
-  return {group,unit,fruit,borne,detach:()=>blossom?.detach(true),seed,subject,start,rest,from,end,site,aim,releaseSpan,releaseOffset,get span(){return span},coating,update,restore,dispose}
+  return {group,unit,fruit,borne,detach:()=>{
+    if(intact)ripen(1)
+    blossom?.detach(true)
+  },seed,subject,start,rest,from,end,site,aim,releaseSpan,releaseOffset,get span(){return span},coating,update,restore,dispose}
 }
 export type Organ=ReturnType<typeof makeOrgan>

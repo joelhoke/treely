@@ -261,7 +261,7 @@ export function environment(scene:T.Scene,compact:boolean,blades:T.BufferGeometr
     studio.visible=!natural;studio.scale.setScalar(h)
     const p=lights[key],a=angle*Math.PI/180,alt=p.alt*Math.PI/180
     const direction=new T.Vector3(Math.sin(a)*Math.cos(alt),Math.sin(alt),Math.cos(a)*Math.cos(alt))
-    salt.group.visible=natural&&water===3
+    salt.group.visible=natural&&water===3&&(spec.form!=='barringtonia'||s.seedling.water>0||!!transition)
     if(salt.group.visible)salt.update(s,time,direction,key==='golden-hour',transition)
     const m=sky.material.uniforms
     m.sun.value.copy(direction)

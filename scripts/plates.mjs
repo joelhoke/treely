@@ -2,8 +2,10 @@
 import {copyFileSync,existsSync} from 'node:fs'
 import {catalog,shedsLeaves,phenology} from '../src/engine/index.ts'
 
+const from=process.argv.includes('--expansion')?80:0
 const jobs=[]
 for(const [i,p] of catalog.entries()){
+  if(i<from)continue
   const file=p.id+'.webp'
   const adult='.cache/atlas/'+file
   jobs.push([adult,'public/atlas/'+file],[adult,'src/render/bakes/habitat/'+file])

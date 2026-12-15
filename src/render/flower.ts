@@ -16,7 +16,7 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
   const f=p.form,cone=d.bloom==='cone'
   const cluster=f!=='bottlebrush'&&(d.bloom==='spray'||d.bloom==='candle'||d.bloom==='hanging')
   const diameter=cluster?Math.min(.052,d.diameter*.24):d.diameter
-  const upright=f==='magnolia'||f==='tulip'||f==='spathodea'
+  const upright=['lebanon','redcedar','wollemi'].includes(f)||f==='magnolia'||f==='tulip'||f==='spathodea'
   const group=new T.Group(),head=new T.Group()
   group.name='Floral parts';group.add(head)
   const geometry=corolla(d,f,'study')
@@ -53,14 +53,14 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
   const axis=new V(),out=new V(),fall=new V(),drift=new V(),aim=new V()
   const inverse=new T.Quaternion(),red=new T.Color(d.fruitColor),green=new T.Color('#79a33a')
   let span=diameter
-  function update(season:number){
+  function update(season:number,time=0,wind=0){
     const {swell,shed,ripe,size}=fruitDevelopment(p,season)
     details.update(ripe,shed)
     capsule?.update(ripe)
     const flower=ramp(season,.04,.143)
     const hang=cone?1:ramp(season,.235,.459)
     axis.set(.08*(1-hang),mix(.22,upright?1:-1,hang),1-hang).normalize()
-    const initial=Math.min(.17,.137*diameter/d.fruitWidth)
+    const initial=d.kind==='none'?0:Math.min(.17,.137*diameter/d.fruitWidth)
     const factor=cone?size:mix(initial,1,swell)*size
     const l=d.fruitLength*factor,w=d.fruitWidth*factor
     body.position.copy(anchor).addScaledVector(axis,insertion*factor)
@@ -74,7 +74,7 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
     if(enclosedFlowers(f))head.position.addScaledVector(out.set(0,0,1).applyQuaternion(head.quaternion),.426*diameter*flower)
     head.scale.setScalar(diameter*flower)
     head.visible=!cone&&shed<1&&flower>0
-    if(head.visible&&lastPose!==season){
+    if(head.visible&&(lastPose!==season||f==='dove')){
       lastPose=season
       // The first rows of the corolla are independent petal surfaces.
       // Break each one away at its own time, in world gravity.
@@ -89,9 +89,10 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
         drift.set(cos(a),0,sin(a)).multiplyScalar(.57*t).addScaledVector(fall,3*t*t)
         for(let i=k;i<k+vertices;i++){
           const v=i*3,edge=Math.floor((i-k)/stride)/petalGrid.steps,scale=1-ramp(t,.73,1)
+          const flutter=f==='dove'?wind*.12*edge*edge*sin(5*time+petal*2+edge*3):0
           const spread=1-fold*(.66+.23*edge)
           pos.setXYZ(i,original[v]*scale*spread+drift.x,
-            (original[v+1]-.29*bend*edge*edge+fold*.39*edge)*scale+drift.y,original[v+2]*scale*spread+drift.z)
+            (original[v+1]+flutter-.29*bend*edge*edge+fold*.39*edge)*scale+drift.y,original[v+2]*scale*spread+drift.z)
         }
       }
       for(let i=d.petals*vertices;i<pos.count;i++){
@@ -115,9 +116,16 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
     aim.copy(body.position).lerp(head.position,petalsInView)
     span=mix(Math.max(l,w,diameter*.36),diameter*1.15,petalsInView)
     aim.y+=span*(upright?-.07:.083)
+    if((f==='lime'||f==='hornbeam')&&shed){
+      span+=3.8*l*shed;aim.y+=1.52*l*shed
+    }
+    if(f==='dove'){aim.y-=.4*diameter*petalsInView;span*=1-.12*petalsInView}
+    if(f==='apitong')span*=1+4.5*ripe
+    if(f==='silkFloss')span*=1+.53*ripe
+    if(f==='sandbox')span*=1+.56*ripe
     if(f==='bottlebrush')span=mix(Math.max(l,w,.006),diameter*1.15,petalsInView)
     if(f==='bottlebrush')aim.addScaledVector(out.set(.47,-.89,.17),.46*diameter*petalsInView)
-    if(f==='japanese')span*=1+.52*(1-petalsInView)
+    if(f==='japanese'||f==='bigleaf')span*=1+.52*(1-petalsInView)
     if(capsule){
       const open=ramp(ripe,.52,.98)
       aim.y+=.135*l*open

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {catalog,contactAt,generateTree,releaseAt,replayTiming} from '../src/engine/index.js'
+import {hasFlight,catalog,contactAt,generateTree,releaseAt,replayTiming} from '../src/engine/index.js'
 import {playbackProgress,playbackSeconds} from '../src/lifecycle.js'
 import {growthFrame} from '../src/render/framing.js'
 
@@ -33,7 +33,7 @@ test('seedling framing is continuous through the first wood and reversible acros
 })
 
 test('the atlas playback curve preserves replay anchors, seeking and physical playback',()=>{
-  for(const p of catalog){
+  for(const p of catalog.filter(p=>hasFlight(p.origin))){
     const adult=generateTree({species:p.id}).sample({maturity:1})
     const clock=replayTiming(adult,'cinematic'),physical=replayTiming(adult)
     const {approachSeconds,contactSeconds,duration}=clock

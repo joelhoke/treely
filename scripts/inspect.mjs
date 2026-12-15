@@ -18,6 +18,9 @@ const browser=await (process.env.WEBKIT?webkit.launch():chromium.launch({channel
 const errors=[]
 async function open(width,height){
   const page=await browser.newPage({baseURL:vite.resolvedUrls.local[0],viewport:{width,height},reducedMotion:'reduce'})
+  // Vite's development module requests can exhaust Chrome's default 250
+  // resource entries before the first lazy-loaded texture is requested.
+  await page.addInitScript(()=>performance.setResourceTimingBufferSize(4096))
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
   page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,500))}})
   return page
@@ -56,7 +59,7 @@ try{
       const page=await open(...(compact?[390,844]:[1440,900]))
       await page.goto('/tests/inspect.html?'+(compact?'compact':'desktop')+'&setting='+setting)
       await page.click('button')
-      await page.waitForFunction(()=>/Passed|Failed/.test(document.querySelector('button').textContent),null,{timeout:180000})
+      await page.waitForFunction(()=>/Passed|Failed/.test(document.querySelector('button').textContent),null,{timeout:480000})
       const text=await page.locator('pre').innerText()
       console.log(text)
       assert.equal(await page.locator('button').innerText(),'Passed')
@@ -189,11 +192,92 @@ try{
         const signature=await file.slice(0,4).text()
         const result=[img.width,img.height,signature]
         img.close()
+        // A tall interactive viewport can clamp a fitted camera when
+        // controls resume at growth zero, outside the flight simulation.
+        for(const setting of ['terrarium','habitat']){
+          for(const species of ['dipterocarpus-alatus','barringtonia-asiatica','avicennia-germinans','banksia-serrata']){
+            const m=generateTree({species,seed:179}),adult=m.sample({maturity:1})
+            draw(adult,{setting})
+            await r.whenReady()
+            draw(adult,{setting,dispersal:1})
+            const eye=r.camera.position.clone(),rotation=r.camera.quaternion.clone()
+            draw(m.sample({maturity:0}),{setting})
+            const error=eye.distanceTo(r.camera.position)/r.camera.position.distanceTo(r.orbit.target)
+            if(!(error<1e-5&&rotation.angleTo(r.camera.quaternion)<1e-5))
+              throw Error('Camera changed at landing for '+species+' in '+setting)
+          }
+        }
         return result
       }finally{r.dispose()}
     })
     assert.deepEqual(result,[Math.round(3840*390/844),3840,'glTF'])
-    console.log('Terrarium settings, assets, replay, seasons, transparency, PNG and GLB passed')
+    console.log('Compact landings, Terrarium settings, assets, replay, seasons, transparency, PNG and GLB passed')
+    await page.close()
+  }
+  if(mode==='expansion'){
+    const page=await open(1100,740)
+    await page.goto('/tests/inspect.html')
+    const first=Number(process.env.TREELY_START??80)
+    const total=Number(process.env.TREELY_END??await page.evaluate(async()=>(await import('/src/engine/index.ts')).catalog.length))
+    for(let start=first;start<total;start+=8){
+      // Recreate the canvas after the previous WebGL renderer released it.
+      if(start>first)await page.reload()
+      const url=await page.evaluate(async start=>{
+        const {catalog,generateTree,hasFlight}=await import('/src/engine/index.ts')
+        const {createTreeRenderer}=await import('/src/render/index.ts')
+        const {shootStudy}=await import('/src/render/shoot.ts')
+        const canvas=document.querySelector('canvas'),w=204,h=165
+        const rows=catalog.slice(start,start+8)
+        canvas.style.cssText='width:'+w+'px;height:'+h+'px'
+        const sheet=document.createElement('canvas')
+        const titles=['Opening','Journey','Establishment','Emergence','25%','65%','Mature','Shoot','Bloom / cone','Fruit / cone','Bark']
+        sheet.width=w*titles.length;sheet.height=(h+30)*rows.length+40
+        const ctx=sheet.getContext('2d')
+        ctx.fillStyle='#172e28';ctx.fillRect(0,0,sheet.width,sheet.height)
+        ctx.fillStyle='#f3cf93';ctx.font='bold 17px system-ui'
+        titles.forEach((title,i)=>ctx.fillText(title,w*i+10,26))
+        const r=createTreeRenderer(canvas,{interactive:true})
+        try{
+          await r.ready
+          for(const [j,p] of rows.entries()){
+            const model=generateTree({species:p.id,seed:42}),y=j*(h+30)+70
+            ctx.fillStyle='#fff8eb';ctx.font='16px system-ui'
+            ctx.fillText((start+j+1)+'    '+p.name+'    /    '+p.scientific,10,y-9)
+            ctx.fillStyle='#b5d9bd'
+            ctx.fillText(p.origin.description,3*w,y-9,8*w-14)
+            const startInPlace=!hasFlight(p.origin)
+            for(const [i,maturity] of [0,.034,.065,.119,.25,.65,1,1,1,1,1].entries()){
+              const x=i*w,flow=i<2&&!startInPlace
+              if(i===7){
+                const shoot=document.createElement('canvas')
+                shoot.style.cssText=canvas.style.cssText;document.body.append(shoot)
+                const study=shootStudy(shoot,p,false,model.seed)
+                study.animate(0,1);study.animate(1/60,1)
+                ctx.fillStyle='#f0eee2';ctx.fillRect(x,y,w-2,h)
+                ctx.drawImage(shoot,x,y,w-2,h)
+                study();shoot.remove()
+                continue
+              }
+              if(i===9&&p.display.kind==='none'){
+                ctx.fillStyle='#e9dec8';ctx.fillText('No known fruit',x+32,y+83)
+                continue
+              }
+              const sample=model.sample({maturity:flow?1:i===2&&!startInPlace?0:maturity,season:i===8?.155:i===9?.656:undefined})
+              const draw=()=>r.draw(sample,{setting:'habitat',lighting:'daylight',litter:false,wind:0,time:0,quality:1.6,
+                reproductiveFocus:i===8||i===9,barkFocus:i===10,dispersal:flow?(i?(p.form==='cannonball'||p.form==='breadfruit'?.901:.68):.448):undefined})
+              draw();await r.whenReady();draw()
+              const gl=canvas.getContext('webgl2')
+              if(gl.isContextLost()||gl.getError()||!r.camera.position.toArray().every(Number.isFinite))throw Error(p.id+' '+i)
+              ctx.drawImage(canvas,x,y,w-2,h)
+            }
+          }
+        }finally{r.dispose()}
+        return sheet.toDataURL('image/jpeg',.94)
+      },start)
+      const end=Math.min(start+8,total)
+      writeFileSync(output+'/studies-'+end+'.jpg',Buffer.from(url.split(',')[1],'base64'))
+      console.log('Comparison ready',end)
+    }
     await page.close()
   }
   if(mode==='botany'){
@@ -262,12 +346,13 @@ try{
     assert.match(await page.locator('#state').innerText(),/^Passed/)
     await page.close()
   }
-  if(mode==='checks'){
-    const page=await open(1280,800)
-    await page.goto('/tests/visual.html')
-    for(const id of ['compare','exports']){
+  if(['checks','gallery','exports'].includes(mode)){
+    for(const id of mode==='gallery'?['compare']:mode==='exports'?['exports']:['compare','exports']){
+      // Release the entire gallery and its renderer before parsing large GLBs.
+      const page=await open(1280,800)
+      await page.goto('/tests/visual.html')
       await page.click('#'+id)
-      await page.waitForFunction(()=>/Passed|Failed/.test(document.querySelector('#state').innerText)&&!document.querySelector('#compare').disabled,null,{timeout:420000})
+      await page.waitForFunction(()=>/Passed|Failed/.test(document.querySelector('#state').innerText)&&!document.querySelector('#compare').disabled,null,{timeout:1200000})
       const status=await page.locator('#state').innerText()
       const frames=await page.locator('#grid img').count()
       const log=await page.locator('pre').innerText()
@@ -279,8 +364,8 @@ try{
         return catalog.reduce((n,p,i)=>n+3+Number(i>=40||['pine','oak','ginkgo','sequoia','palm','maple','mangrove'].includes(p.form))+
           Number(!!p.display&&p.display.bloom!=='cone')+2*Number(phenology(p.form)!=='evergreen'),0)
       }))
+      await page.close()
     }
-    await page.close()
   }
   assert.deepEqual(errors,[])
 }finally{await browser.close();await vite.close()}

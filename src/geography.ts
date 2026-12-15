@@ -5,7 +5,10 @@ export const normalize=(value:string)=>value.normalize('NFD').replace(/\p{M}/gu,
 
 export function searchText(p:Species){
   return normalize([p.name,p.scientific,p.region,p.family,p.description,p.location.label,
-    p.location.status,p.origin.habitat,...p.aliases,...p.islands].join(' '))
+    p.location.status,p.origin.habitat,p.origin.description,p.origin.deposited??'',
+    p.origin.route==='sucker'?'root sucker suckering clonal seedless':'seed germination '+p.origin.kind,
+    p.origin.deposited==='cache'?'bird cache cached nutcracker':p.origin.deposited==='fork'?'host fork aerial root epiphyte':
+    p.origin.kind==='float'?'tidal floating fruit':p.origin.kind==='twin'?'two long wings rotating fruit':'',...p.aliases,...p.islands].join(' '))
 }
 
 export const statusLabel={

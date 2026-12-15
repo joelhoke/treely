@@ -10,7 +10,7 @@ const canvas=document.querySelector('canvas')!, log=document.querySelector('pre'
 const button=document.querySelector('button')!
 const frame=()=>new Promise<number>(resolve=>requestAnimationFrame(resolve))
 const percentile=(xs:number[],p:number)=>xs.length?+xs.sort((a,b)=>a-b)[Math.ceil(p*xs.length)-1].toFixed(2):null
-const species=['pyrus-communis','prunus-avium','ficus-lyrata','plumeria-rubra','lodoicea-maldivica','quercus-suber']
+const species=['pyrus-communis','prunus-avium','ficus-lyrata','plumeria-rubra','lodoicea-maldivica','quercus-suber','zelkova-sicula','davidia-involucrata','ceiba-speciosa','artocarpus-altilis']
 async function run(){
   canvas.style.width=width+'px';canvas.style.height=height+'px'
   log.textContent=setting+' · '+width+' × '+height+' · fixed pixel ratio 1\n'

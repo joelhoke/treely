@@ -8,7 +8,7 @@ type Body=T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
 // The hairs are separate instances. Store each ripe pose relative to the
 // nearest vertex on the rind so seeks rebuild it from the same attachment.
 function bindHairs(fruit:Body,skin:T.BufferAttribute){
-  const hairs=fruit.getObjectByName('Rind hairs'),g=fruit.geometry
+  const hairs=fruit.getObjectByName('Rind hairs')??fruit.getObjectByName('Rind spines'),g=fruit.geometry
   if(!(hairs instanceof T.InstancedMesh)||!(g instanceof T.SphereGeometry))return
   const {widthSegments:w,heightSegments:h}=g.parameters,pos=g.getAttribute('position')
   const center=new T.Vector3(),root=new T.Vector3(),pose=new T.Matrix4(),shade=new T.Color()
@@ -48,9 +48,9 @@ function bindHairs(fruit:Body,skin:T.BufferAttribute){
  * part in sections instead of following the soft-fruit collapse. */
 export function pericarp(fruit:Body,p:Species,seed:number){
   const f=p.form
-  const hard=['horse','cacao','brazil','pomegranate'].includes(f)
+  const hard=['durian','tamarind','lychee','macadamia','grandidier','cannonball','horse','cacao','brazil','pomegranate'].includes(f)
   const stone=['peach','cherry','olive','mango','dogwood'].includes(f)
-  const sectors=f==='horse'?3:f==='pomegranate'?5:2
+  const sectors=f==='durian'?5:f==='cannonball'?4:f==='horse'?3:f==='pomegranate'?5:2
   const rnd=randomSource(seed+9801)
   const calyx=fruit.getObjectByName('Calyx')
   const g=fruit.geometry,pos=g.getAttribute('position')
@@ -60,27 +60,32 @@ export function pericarp(fruit:Body,p:Species,seed:number){
   fruit.material.vertexColors=true
   fruit.material.side=T.DoubleSide;fruit.material.alphaTest=.48
   fruit.frustumCulled=false
-  const updateHairs=f==='rambutan'?bindHairs(fruit,skin):undefined
+  const updateHairs=f==='rambutan'||f==='durian'?bindHairs(fruit,skin):undefined
   // A pulp layer just under the skin exposes the seed cavity progressively.
   const lining=g.clone()
   const tissue=new T.Mesh(lining,new T.MeshStandardMaterial({side:T.DoubleSide,
     vertexColors:true,roughness:.83,alphaTest:.48,color:
-      hard?'#d5b37c':f==='avocado'?'#c6d779':stone||f==='orange'?'#ffb754':'#edd59e'}))
+      f==='cannonball'?'#cbe0cd':hard?'#d5b37c':f==='avocado'?'#c6d779':stone||f==='orange'?'#ffb754':'#edd59e'}))
   tissue.name='Inner fruit wall';tissue.frustumCulled=false;fruit.add(tissue)
   const inside=lining.getAttribute('position'),flesh=lining.getAttribute('color')
   const companions=new T.Group()
   companions.name='Companion seeds'
   fruit.add(companions)
-  const many=f==='pomegranate'||f==='cacao',pod=f==='brazil'
-  const n=many?56:pod?8:f==='coffee'?1:f==='apple'||f==='pear'?5:f==='orange'?4:0
+  const many=f==='grandidier'||f==='cannonball'||f==='pomegranate'||f==='cacao',pod=f==='brazil'
+  const n=f==='breadfruit'?14:f==='durian'?7:f==='tamarind'||f==='starfruit'||f==='persimmon'?4:many?56:pod?8:f==='coffee'?1:f==='apple'||f==='pear'?5:f==='orange'?4:0
   const kernel=new T.SphereGeometry(1,12,9)
   const coat=new T.MeshStandardMaterial({color:f==='pomegranate'?'#c52928':f==='coffee'?'#a6ab79':f==='cacao'||f==='orange'?'#fff2cf':'#603821',roughness:many?.31:.66})
+  const radius=f==='breadfruit'?.057:f==='durian'?.086:f==='tamarind'?.234:many?.055:pod?.095:f==='coffee'?.17:.038
   for(let i=0;i<n;i++){
     const item=new T.Mesh(kernel,coat)
-    const a=i*2.4,rad=f==='coffee'?.225:many?.22+rnd()*.115:pod?.268:.105
-    item.position.set(cos(a)*rad,many?(i/n-.5)*.54:0,sin(a)*rad)
-    const r=many?.055:pod?.095:f==='coffee'?.17:.038
-    item.scale.set(r,r*(f==='coffee'?1.38:1.54),r*.81)
+    const a=i*2.4,rad=f==='breadfruit'||f==='durian'?.226:f==='coffee'?.225:many?.22+rnd()*.115:pod?.268:.105
+    item.position.set(cos(a)*rad,many||f==='breadfruit'||f==='durian'?(i/n-.5)*.54:0,sin(a)*rad)
+    if(f==='tamarind'){
+      const y=(i<2?i-2:i-1)*.159
+      item.position.set(.46*(1-4*y*y),y,0)
+    }
+    const r=radius
+    item.scale.set(r,r*(f==='tamarind'?.24:f==='coffee'?1.38:1.54),r*.81)
     item.rotation.set(.22*sin(a),-a,.22*cos(a))
     companions.add(item)
   }
@@ -100,10 +105,12 @@ export function pericarp(fruit:Body,p:Species,seed:number){
     if(last===e)return
     last=e
     const slump=ramp(e,.14,.75)
-    const opening=ramp(e,.12,.64)
+    const opening=f==='cannonball'?ramp(e,.01,.22):ramp(e,.12,.64)
     const tilt=hard?opening:slump
     const cavity=hard?.934:.89
     if(calyx)calyx.visible=e<.14
+    const cap=fruit.getObjectByName('Persistent calyx')
+    if(cap)cap.visible=e<.29
     tissue.visible=e>0&&e<.93
     companions.visible=e>.06&&e<.92
     companions.children.forEach((item,i)=>{
@@ -111,13 +118,13 @@ export function pericarp(fruit:Body,p:Species,seed:number){
       item.position.copy(where)
       item.position.x*=1+tilt*.69
       item.position.z*=1+tilt*.53
-      const r=(many?.055:pod?.095:f==='coffee'?.17:.038)*(1-ramp(e,.74,.93))
+      const r=radius*(1-ramp(e,.74,.93))
       const settled=ramp(e,.28+.015*sin(i),.59+.031*cos(i))
       const surface=['apple','orange','brazil'].includes(f)?.426:.49
       item.position.y=mix(where.y,-surface+r*.77,settled)
       item.rotation.x=mix(.22*sin(i*2.4),PI/2,settled)
       item.rotation.z=.22*cos(i*2.4)*(1-settled)
-      item.scale.set(r,r*(f==='coffee'?1.38:1.54),r*.81)
+      item.scale.set(r,r*(f==='tamarind'?.24:f==='coffee'?1.38:1.54),r*.81)
     })
     for(let i=0;i<count;i++){
       const {x,y,z,a,seam,patch,time,blush}=baked[i]

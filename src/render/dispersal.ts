@@ -13,12 +13,13 @@ function travel(from:number,to:number,t:number){
 /** Detach the plant's own fruit or seed. Reversing the clock returns
  * that same object to the supporting wood. Coordinates are metres. */
 export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:DispersalPacing='physical'){
-  const p=s.model.species,o=p.origin,prop=p.form==='mangrove'
+  const p=s.model.species,o=p.origin,prop=p.form==='mangrove'||o.kind==='float'
   const {unit,fruit,seed,from,rest,end,start,subject,coating,releaseSpan,releaseOffset}=plant.organ
   const timing=replayTiming(s,pacing)
   const {size,carrier,wing,contactHeight,fall,airborneSeconds}=timing
   const group=new T.Group(),fruitShadow=new T.Vector4(0,0,1,0)
-  const drift=(wing?.22:.041)*s.height
+  const burst=p.form==='sandbox'
+  const drift=(burst?.43:wing?.22:.041)*s.height
   const up=new V(0,1,0)
   const offset=new V(start.x-drift,0,start.z+.14*drift)
   const worldOffset=new V(),dropped=new V(),look=new V(),cam=new V(),arrival=new V()
@@ -70,7 +71,7 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
     const floor=mix(contactHeight,end.y,decay)
     const lift=rebound(sinceContact)*(1-w)
     if(v>0){
-      const driftPhase=wing?v*(1-Math.exp(-elapsed*5)):v*v
+      const driftPhase=burst?v*(1.6-.6*v):wing?v*(1-Math.exp(-elapsed*5)):v*v
       const progress=wing?driftPhase/(1-Math.exp(-airborneSeconds*5)):driftPhase
       dropped.x=mix(dropped.x,end.x,progress)+(wing?Math.sin(elapsed*4)*size*.49*Math.sin(v*pi):0)
       dropped.z=mix(dropped.z,end.z,progress)

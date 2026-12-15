@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import * as T from 'three'
-import {catalog,generateTree,contactAt,releaseAt,replayParent,fruitDevelopment,bloomTransition,seasonStops,dispersalSite} from '../src/engine/index.js'
+import {hasFlight,catalog,generateTree,contactAt,releaseAt,replayParent,fruitDevelopment,bloomTransition,seasonStops,dispersalSite} from '../src/engine/index.js'
 import {floweringStage} from '../src/lifecycle.js'
 import {makeDisplay} from '../src/render/bloom.js'
 import {dispersal} from '../src/render/dispersal.js'
@@ -69,7 +69,7 @@ for(const pacing of ['physical','cinematic'] as const)test(`all species stay fra
   const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
   Object.defineProperty(globalThis,'document',{value:{createElement:()=>createCanvas(512,512)},configurable:true})
   try{
-    for(const species of catalog){
+    for(const species of catalog.filter(p=>hasFlight(p.origin))){
       const model=generateTree({species:species.id,seed:42})
       const adult=model.sample({maturity:1})
       const group=new T.Group(),sprout=germination(species,42)
@@ -215,7 +215,7 @@ test('each canopy fruit joins a woody spur on a live branch through wind and sea
   try{
     const {fruitSites}=await import('../src/engine/dispersal.js')
     const m=new T.Matrix4()
-    for(const p of catalog.filter(p=>p.display)){
+    for(const p of catalog.filter(p=>p.display&&p.display.kind!=='none')){
       const model=generateTree({species:p.id,seed:42})
       const {sites,fruitCount}=fruitSites(model,p.display!)
       const chosen=dispersalSite(model.sample({maturity:1}))
@@ -227,7 +227,7 @@ test('each canopy fruit joins a woody spur on a live branch through wind and sea
       if(p.display!.petals){
         // A cached cluster follows the moving spur, even when reopening
         // it after petal drop. Solitary flowers have no side pedicel.
-        const single=p.display!.bloom==='cup'||p.form==='dogwood'
+        const single=p.display!.bloom==='cup'||p.form==='dogwood'||p.form==='dove'
         for(const [season,time,wind] of [[.155,0,0],[.227,2.45,1],[.155,4,.5]]){
           display.update(model.sample({maturity:1,season}),true,time,wind,-1)
           assert.ok(flowers.count>0,p.name)
@@ -292,7 +292,7 @@ test('canopy fruit keeps species dimensions through ripening, seeking and season
   })
   const matrix=new T.Matrix4(),size=new T.Vector3()
   for(const p of catalog){
-    if(!p.display)continue
+    if(!p.display||p.display.kind==='none')continue
     const {fruitLength,fruitWidth}=p.display
     const model=generateTree({species:p.id,seed:42})
     const display=makeDisplay(model,dispersalSite(model.sample({maturity:1})).index,null)!
@@ -326,7 +326,7 @@ test('canopy fruit keeps species dimensions through ripening, seeking and season
 })
 
 test('a persistent reproductive site keeps its ovary as the petals fall and fruit fills',()=>{
-  for(const p of catalog.filter(p=>p.display&&p.display.bloom!=='cone')){
+  for(const p of catalog.filter(p=>p.display&&p.display.kind!=='none'&&p.display.bloom!=='cone')){
     let previous=0
     for(let i=0;i<=100;i++){
       const state=fruitDevelopment(p,.155+.501*i/100)
@@ -346,10 +346,10 @@ test('a fruit drops away from the stationary stalk before the next flower opens'
   const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
   Object.defineProperty(globalThis,'document',{value:{createElement:()=>createCanvas(512,512)},configurable:true})
   try{
-    for(const p of catalog.filter(p=>p.display&&p.display.bloom!=='cone')){
+    for(const p of catalog.filter(p=>p.display&&p.display.kind!=='none'&&p.display.bloom!=='cone')){
       const tree=generateTree({species:p.id}).sample({maturity:1,season:.656})
       const sprout=germination(p,42),organ=makeOrgan(sprout,null,tree)
-      const body=organ.fruit??organ.borne.getObjectByName('Dry fruit')!
+      const body=['twin','float'].includes(p.origin.kind)?organ.unit:organ.fruit??organ.borne.getObjectByName('Dry fruit')!
       const stem=organ.borne.getObjectByName('Fruit stalk')!
       const petals=organ.borne.getObjectByName('Floral parts')!.children[0]
       const cycle=bloomTransition(tree.season)

@@ -48,9 +48,11 @@ function profile({id,scientific,name,form,region,family,leaf,description,values,
       item('Peak bloom',.155,'cycle fraction')
     }
     item('Bearing position',display.site,'','estimated',reference)
-    item(cone?'Cone length':'Fruit length',display.fruitLength,'m')
-    item(cone?'Cone width':'Fruit width',display.fruitWidth,'m')
-    item('Ripe colour',display.fruitColor,'sRGB')
+    if(display.kind!=='none'){
+      item(cone?'Cone length':'Fruit length',display.fruitLength,'m')
+      item(cone?'Cone width':'Fruit width',display.fruitWidth,'m')
+      item('Ripe colour',display.fruitColor,'sRGB')
+    }
     item('First reproduction',.55,'development fraction')
   }
   if(form==='mangrove'){
@@ -68,9 +70,9 @@ function profile({id,scientific,name,form,region,family,leaf,description,values,
   item('Proportions',survey.bounds?'Tallo calibrated':'Reference-based estimate','','estimated',survey.bounds?foundations[0][0]:reference)
   item('Habitat scene',origin.habitat,'','estimated','Treely · representative site')
   item('Starting structure',origin.kind,'','estimated','Treely · visual approximation')
-  item('Starting length',origin.mm,'mm',form==='oak'?'literature-derived':'estimated',form==='oak'?origin.refs[1][0]:'Treely · nominal size')
+  item(origin.route==='sucker'?'Bud depth':'Starting length',origin.mm,'mm',form==='oak'?'literature-derived':'estimated',form==='oak'?origin.refs[1][0]:'Treely · nominal size')
   item('Width to length',origin.width,'ratio')
-  item('Exposed cotyledons',origin.cotyledons,'count',form==='pine'||form==='sequoia'?'literature-derived':'estimated',
+  if(origin.route!=='sucker')item('Exposed cotyledons',origin.cotyledons,'count',form==='pine'||form==='sequoia'?'literature-derived':'estimated',
     form==='pine'?origin.refs[1][0]:form==='sequoia'?origin.refs[0][0]:'Treely · seedling study')
   item('Leaf form',leaf,'','literature-derived',reference)
   item('Paired trees',survey.n,'trees','measured',foundations[0][0])

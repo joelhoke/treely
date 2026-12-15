@@ -58,6 +58,28 @@ export function skeleton(m:Model) {
     if(collar)joinBranch({pos,normal,uv,meta,indices,starts,bark},b,m.axes[b.parent])
   }
   const g=new T.BufferGeometry()
+  // Prickles share the interpolated trunk radius and attachment index, so
+  // wind, picking and both kinds of GLB follow the same record.
+  if(['silkFloss','sandbox','wollemi'].includes(m.species.form)){
+    const random=randomSource(m.seed+9435),bubble=m.species.form==='wollemi'
+    const g=new T.ConeGeometry(1,1,7).translate(0,.5,0)
+    for(let i=0;i<(bubble?1150:520);i++){
+      const a=random()*TAU,t=.21+random()*23,r=.036+.078*random()
+      const start=pos.length/3
+      const direction=new V(cos(a),0,sin(a))
+      const q=new T.Quaternion().setFromUnitVectors(new V(0,1,0),direction)
+      const point=new V(),base=direction.multiplyScalar(.91)
+      for(let j=0;j<g.attributes.position.count;j++){
+        point.fromBufferAttribute(g.attributes.position,j).multiply(new V(r,bubble?.188:.34,r)).applyQuaternion(q).add(base)
+        pos.push(...point.toArray())
+        normal.push(...point.fromBufferAttribute(g.attributes.normal,j).applyQuaternion(q).toArray())
+        uv.push(g.attributes.uv.getX(j)*.1,t+g.attributes.uv.getY(j)*.1)
+        meta.push(t,0,0,0)
+      }
+      for(const index of g.index!.array)indices.push(start+index)
+    }
+    g.dispose()
+  }
   const parentBark=new T.BufferAttribute(new Float32Array(pos.length),3)
   // Two normalized channels for bark weight and branch-to-parent radius.
   const fork=new T.BufferAttribute(new Uint16Array(pos.length/3*2),2,true)
@@ -97,10 +119,10 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
   const positions:number[]=[],normals:number[]=[],uv:number[]=[],indices:number[]=[]
   const data:number[]=[],dx:number[]=[],dy:number[]=[],colors:number[]=[],meta:number[]=[]
   const shade=new T.Color(young?'#507362':p.colors[1]),sun=new T.Color(young?'#b8cf8d':p.colors[2]), color=new T.Color()
-  const needles=['norfolk','yakushima','bermuda','azores','pine','spruce','sequoia','larch','cypress','redwood'].includes(f)
+  const needles=['canaryPine','rimu','sheoak','parana','dawn','douglas','redcedar','wollemi','alerce','bristle','lebanon','kauri','whitebark','blackSpruce','norfolk','yakushima','bermuda','azores','pine','spruce','sequoia','larch','cypress','redwood'].includes(f)
   const palm=['palm','kentia','chonta'].includes(f),fan=['coco','traveler'].includes(f)
   const rosette=['marginata','corn','ponytail','joshua','plumeria','cabbage'].includes(f)
-  const bold=['fiddle','rubber','umbrella','money','horoeka'].includes(f)
+  const bold=['breadfruit','trumpet','fernTree','fiddle','rubber','umbrella','money','horoeka'].includes(f)
   const dragon=f==='dragon',scale=f==='araucaria'
   // A lamina bends along its length. The petiole is its local origin.
   const rows=fan?14:p.foliage.droop>.3?10:palm||dragon||['fiddle','plumeria','rubber'].includes(f)?6:f==='ginkgo'&&!compact?4:2
@@ -140,9 +162,9 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
     if(young&&!juvenile&&b.order>1) continue
     const transition=juvenile&&f==='pine'&&b.buds[0]>.315&&b.order>=2
     if(transition&&young)continue
-    if(!young&&juvenile&&!transition&&(f==='pine'||f==='gum'))continue
+    if(!young&&juvenile&&!transition&&(f==='pine'||f==='gum'||f==='mountainAsh'||f==='euphrates'||f==='bottle'||f==='blackwood'))continue
     if(!young&&f==='pine' && b.order===0)continue
-    const whorl=dragon?64:f==='ginkgo'?4:['jellyfish','rainbow','ipe','japanese','ohia','jabuticaba','sausage','maple','mangrove','dogwood','horse','olive','pomegranate','coffee','spathodea'].includes(f)?2:1
+    const whorl=f==='macadamia'?3:dragon?64:f==='ginkgo'?4:['clove','cinnamon','pohutukawa','queens','blackMangrove','bigleaf','jellyfish','rainbow','ipe','japanese','ohia','jabuticaba','sausage','maple','mangrove','dogwood','horse','olive','pomegranate','coffee','spathodea'].includes(f)?2:1
     const stem=b.order===0
     const count=fan?1:rosette?(stem?n*4:f==='plumeria'?21:f==='corn'?31:f==='ponytail'?92:61):bold?(stem?n*3:inner?11:14):flush?(b.order===1?224:78):juvenileNeedle?(stem?n*93:juvenile?160:98):transition?33:stem?n*10:palm?158:scale?(b.order===1?180:84):dragon?64:
       juvenile?56:inner?b.order===1?68:20:copies
@@ -192,7 +214,7 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
         x.crossVectors(tangent,y).normalize()
         len*=3.1;width*=2.1
       } else {
-        const hang=f==='willow'||f==='weeping'||f==='gum'&&!young
+        const hang=f==='pepper'||f==='willow'||f==='weeping'||f==='gum'&&!young
         let elev=dragon?rand(-.06,1.48):needles?rand(-.27,1.19):hang?rand(-1.41,-.3):rand(-.76,.66)
         if(f==='horoeka'&&young){elev=rand(-1.32,-.77);len=.51;width=.034}
         if(f==='joshua')elev=-.42+1.97*(i%57)/57
@@ -213,13 +235,23 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
             const size=(stem?.57:1)*(.63+.37*smooth((birth-.045)/.103))
             len*=size;width*=size
           }
-          if((f==='spruce'||f==='larch')&&!juvenile){len*=1.58;width*=1.24}
+          if((f==='blackSpruce'||f==='spruce'||f==='larch')&&!juvenile){len*=1.58;width*=1.24}
           if(f==='norfolk'){len=.76;width=.48}
-          if(f==='yakushima'){len=.54;width=.43}
+          if(f==='canaryPine'){len=.83;width=.69}
+          if(f==='sheoak'||f==='rimu'){len=f==='rimu'?.74:.61;width=len*.59}
+          if(f==='parana'){len=.83;width=.55}
+          if(f==='bristle'||f==='yakushima'||f==='whitebark'){len=.54;width=.43}
           if(f==='bermuda'||f==='azores'){len=f==='azores'?.32:.45;width=len*.67}
+          if(['dawn','douglas','redcedar','wollemi','alerce','lebanon','kauri'].includes(f)){
+            len=p.height*.024;width=len*(f==='wollemi'?.9:.73)
+          }
           if(f==='cypress'||f==='redwood'){len=f==='redwood'?1.13:.59;width=len*.73}
           if(inner&&!young && f!=='pine'){len*=1.18;width*=1.14}
-        }else if(young&&f==='gum'){len=.106;width=.091}
+        }else if(young&&f==='mountainAsh'){len=.5;width=.207}
+        else if(young&&f==='euphrates'){len=.094;width=.011+.021*smooth((birth-.19)/.26)}
+        else if(young&&f==='bottle'){len=.124;width=.106}
+        else if(young&&f==='blackwood'){len=.132;width=.074}
+        else if(young&&f==='gum'){len=.106;width=.091}
         else if(rosette||bold){
           const juvenileScale=stem&&bold?clamp(p.height/7.7,1.35,2.7):1
           len*=stem&&rosette?.73:juvenileScale
@@ -228,8 +260,9 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
         else if(dragon) {len*=1.32;width*=2.36}
         else {
           const factor=clamp((p.width/55)/Math.sqrt(width*len)*Math.sqrt(2350/Math.max(nterm,2200)),1,5.7)
-          const span=factor*(f==='kapok'?1.7:f==='willow'?.76:f==='maple'?1.25:f==='ginkgo'?1.25:f==='baobab'?.84:1)
+          const span=factor*(f==='khejri'?2.82:f==='paloVerde'?1.93:f==='tabaquillo'?1.64:f==='sweetgum'?1.69:f==='sycamore'?1.32:f==='kapok'?1.7:f==='willow'?.76:f==='maple'?1.25:f==='ginkgo'?1.25:f==='baobab'?.84:1)
           len*=span; width*=span
+          if(f==='euphrates')width*=.21+.79*smooth((birth-.19)/.39)
         }
       }
       // Stagger turnover. Old interior cohorts thin as distal buds break.
@@ -259,6 +292,8 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
       const bright=clamp(baseLight+rand(-.29,.28)+.16*t-.078)
       color.copy(shade).lerp(sun,bright).multiplyScalar(rand(.73,1.18)*(sky[b.id]??1))
       if(f==='horoeka'&&young)color.multiply(new T.Color('#ffd89a')).lerp(new T.Color('#bb803d'),.19)
+      if((f==='clove'||f==='cinnamon'||f==='lychee')&&i>count*.95&&b.id%3===1)
+        color.lerp(new T.Color(f==='clove'?'#db7671':'#b9693b'),.77)
       if(f==='rubber'&&i===count-1&&b.order===p.orders&&b.id%4===1){
         color.set('#c26154');x.multiplyScalar(.29);y.multiplyScalar(.71)
       }
@@ -470,8 +505,8 @@ function flexible(mat:T.MeshLambertMaterial|T.MeshDepthMaterial,uniforms:Uniform
   mat.customProgramCacheKey=()=>atlas?'treely-leaf-atlas':leaf?'treely-leaf':'treely-wood'
 }
 export function palette(f:string){
-  const [a,b]=f==='japanese'?['#f53418','#9c0722']:f==='dogwood'||f==='pear'?['#df5126','#971431']:f==='cypress'?['#c97321','#a03913']:f==='maple'?['#fa9518','#b6230d']:f==='oak'?['#b14d1a','#dd9d2a']:
-    f==='ginkgo'?['#ffd52d','#e4a218']:f==='birch'||f==='larch'?['#f3bd2c','#d98519']:['#c8ac42','#bc6b23']
+  const [a,b]=f==='sweetgum'||f==='lenga'?['#ed6d24','#812135']:f==='japanese'?['#f53418','#9c0722']:f==='dogwood'||f==='pear'?['#df5126','#971431']:f==='dawn'||f==='cypress'?['#c97321','#a03913']:f==='maple'?['#fa9518','#b6230d']:f==='oak'?['#b14d1a','#dd9d2a']:
+    f==='aspen'?['#ffd231','#efa614']:f==='ginkgo'?['#ffd52d','#e4a218']:f==='birch'||f==='larch'?['#f3bd2c','#d98519']:['#c8ac42','#bc6b23']
   return [new T.Color(a),new T.Color(b)]
 }
 export function plant(m:Model,compact=false){
@@ -490,8 +525,10 @@ export function plant(m:Model,compact=false){
     gloss:{value:['rubber','fiddle','umbrella','magnolia','coffee'].includes(m.species.form)?.39:.12},retained:{value:m.species.form==='brazil'?.43:0},season:{value:-1},fallA:{value:a},fallB:{value:b},litter:{value:1},centers:{value:texture},phase:{value:1},uTime:{value:0},heightTree:{value:1},breeze:{value:1},selected:{value:-1},isolate:{value:-1}}
   const pieces:T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>[]=[]
   function add(g:T.BufferGeometry,{map,normal}:{map:T.Texture,normal:T.Texture|null},leaves:boolean){
+    const peel=!leaves&&m.species.form==='sycamore'
+    if(peel)g.setAttribute('color',new T.BufferAttribute(new Float32Array(g.getAttribute('info').count*3).fill(1),3))
     const threshold=leaves?m.species.form==='pine'&&pieces.length>1?.154:.34:0
-    const mat=new T.MeshLambertMaterial({map,normalMap:normal,side:leaves?T.DoubleSide:T.FrontSide,alphaTest:threshold})
+    const mat=new T.MeshLambertMaterial({map,normalMap:normal,vertexColors:peel,side:leaves?T.DoubleSide:T.FrontSide,alphaTest:threshold})
     if(!leaves)mat.normalScale.setScalar(surface.strength)
     flexible(mat,u,leaves)
     const depth=new T.MeshDepthMaterial({map:leaves?map:null,depthPacking:T.RGBADepthPacking,side:T.DoubleSide,alphaTest:threshold})
@@ -516,7 +553,7 @@ export function plant(m:Model,compact=false){
   })
   const sky=canopyLight(m)
   add(foliage(m,false,false,false,compact,sky),leaf,true)
-  if(['pine','gum','horoeka'].includes(m.species.form))add(foliage(m,true),leafSurface(m.species,true),true)
+  if(['mountainAsh','euphrates','bottle','blackwood','pine','gum','horoeka'].includes(m.species.form))add(foliage(m,true),leafSurface(m.species,true),true)
   if(m.species.form==='pine')add(foliage(m,true,true),leafSurface(m.species,true,true),true)
   const extra=pieces.length
   if(!['palm','dragon','araucaria','plumeria','marginata','corn','ponytail','fiddle','rubber','umbrella','money','horoeka','coco','traveler','kentia','chonta','joshua','cabbage'].includes(m.species.form))
@@ -535,6 +572,15 @@ export function plant(m:Model,compact=false){
     // Seasonal scrubbing changes pigments and organs. The centerlines and
     // debris on this model depend only on its developmental phase.
     if(previous?.phase!==s.phase||u.litter.value!==Number(litter)){
+      if(m.species.form==='sycamore'){
+        const g=pieces[0].geometry,info=g.getAttribute('info'),color=g.getAttribute('color')
+        for(let i=0;i<info.count;i++){
+          const y=s.centers[4*Math.floor(info.getX(i))+1]/m.species.height
+          const patch=.49+.95*smooth((s.phase-.22)/.58)*smooth((y-.08)/.28)
+          color.setXYZ(i,patch,patch,patch)
+        }
+        color.needsUpdate=true
+      }
       data.set(s.centers)
       if(litter)for(const b of s.debris)data.set(b.points,4*m.axes[b.id].offset)
       texture.needsUpdate=true
@@ -574,6 +620,7 @@ export type Plant=ReturnType<typeof plant>
 export function bakeWood(g:T.BufferGeometry,s:Specimen,order=-1,time=0,wind=0) {
   const out=new T.BufferGeometry(),info=g.getAttribute('info')
   for(const key of ['position','normal','uv','info'])out.setAttribute(key,g.getAttribute(key).clone())
+  if(g.hasAttribute('color'))out.setAttribute('color',g.getAttribute('color').clone())
   const attr=out.getAttribute('position')
   const c=s.centers,center=new V(),next=new V(),parent=g.getAttribute('parentBark'),fork=g.getAttribute('fork')
   const elongation=axisExtension(s.phase)

@@ -1,7 +1,7 @@
 import './style.css'
 import {coordinates,normalize,searchText,statusLabel} from './geography.js'
 import type {botanicalGlobe} from './globe.js'
-import { enclosedFlowers, catalog, generateTree, releaseStage, fruitDevelopment, bloomTransition, replayTiming, type ReplayTiming, reproductiveState, fullLeaf, shedsLeaves, seasonTransition, seasonStops, seasonIndex, seasonName, measure, specimenAttribution, toJSON, toCSV, type Model, type Specimen, type Species } from './engine/index.js'
+import { hasFlight, isConifer, enclosedFlowers, catalog, generateTree, releaseStage, fruitDevelopment, bloomTransition, replayTiming, type ReplayTiming, reproductiveState, fullLeaf, shedsLeaves, seasonTransition, seasonStops, seasonIndex, seasonName, measure, specimenAttribution, toJSON, toCSV, type Model, type Specimen, type Species } from './engine/index.js'
 import { createTreeRenderer, lights, type DrawOptions, type Lighting, type Setting, type TreeRenderer } from './render/index.js'
 import { surfaces } from './render/bark.js'
 import { shootStudy } from './render/shoot.js'
@@ -127,7 +127,14 @@ function beginFlight(){
   if(first)pinned=undefined
   focusTravel=undefined
   reproductive=true;selected=-1
-  if(reduce.matches){maturity=0;if(!pinned)r.reset();return}
+  if(reduce.matches||!hasFlight(model.species.origin)){
+    stopTransition(true)
+    maturity=0
+    s=model.sample({maturity,season})
+    if(!pinned)r.reset()
+    updateTimeline(true)
+    return
+  }
   // A seasonal preview may have left the parent tree at an earlier stage.
   maturity=1
   stopTransition(true)
@@ -182,7 +189,7 @@ function updateTimeline(force=false){
   // During dispersal the specimen is still the parent. Measure the
   // seed, fruit or propagule in the foreground and its release point.
   const {form,origin}=model.species
-  const lengthLabel=origin.route==='propagule'?'Propagule length':
+  const lengthLabel=origin.kind==='float'||origin.kind==='twin'?'Fruit length':origin.route==='sucker'?'Bud depth':origin.route==='propagule'?'Propagule length':
     origin.kind==='acorn'?'Acorn length':origin.kind==='husk'||(replay?.carrier&&form!=='ginkgo')?'Fruit length':'Seed length'
   const fields=release&&replay?
     [[lengthLabel,...size(replay.carrier?.fruitLength??s.seedling.length)],['Release height',...size(replay.releaseHeight)]]:
@@ -279,7 +286,7 @@ function atlas(bloom=false){
     {label:'Evergreens',symbol:'evergreen',match:(p:Species)=>!shedsLeaves(p.form)},
     {label:'Island endemics',symbol:'pin',match:(p:Species)=>p.islandEndemic},
     {label:'Houseplants',symbol:'case',match:(p:Species)=>p.houseplant},
-    {label:'Conifers',symbol:'conifer',match:(p:Species)=>['Pinaceae','Cupressaceae','Araucariaceae'].includes(p.family)}
+    {label:'Conifers',symbol:'conifer',match:(p:Species)=>isConifer(p.family)}
   ]
   const controls=`<div class="atlas-header">
     <div class="atlas-view" role="group" aria-label="Species view">
@@ -397,7 +404,7 @@ function refreshSeasons(){
     const sub=b.querySelector('small')
     if(sub&&display)sub.textContent=maturity>.55?reproductiveState(display,maturity,seasonStops[j])!.label:'Vegetative'
   })
-  if($('displayNote'))$('displayNote').textContent=maturity<=.55?'Choose a later growth stage to see flowers and fruit.':'Compare bloom, fruit set and ripening. Timing and sizes are illustrative.'
+  if($('displayNote'))$('displayNote').textContent=model.species.display?.kind==='none'?'Flowering is occasional. This tree produces no known fruit.':maturity<=.55?'Choose a later growth stage to see flowers and fruit.':'Compare bloom, fruit set and ripening. Timing and sizes are illustrative.'
   const label=cycling?'Pause seasons':'Cycle seasons'
   if($('cycle').textContent!==label)$('cycle').innerHTML=icon(cycling?'pause':'play',16)+label
   $<HTMLButtonElement>('older').disabled=maturity>=1
@@ -477,7 +484,7 @@ function sources(){
   const p=model.species
   const {tallo}=specimenAttribution(p)
   const donor=surfaces[p.form][0]
-  const scaleNote=!p.display?'Foliage is sampled and enlarged for display.':
+  const scaleNote=p.display?.kind==='none'?'The occasional flowers and leaves are enlarged for visibility.':!p.display?'Foliage is sampled and enlarged for display.':
     p.display.bloom==='cone'?'Foliage is enlarged for visibility. Cone sizes follow the species profile.':
     'Foliage and flowers are enlarged for visibility. Fruit sizes follow the species profile.'
   menu('sources','Sources',`<h3>${p.name} · ${p.family}</h3><p>${p.description}</p>
@@ -538,17 +545,23 @@ function inspector(initial?:Study){
     </div>
     <button id="breeze" class="pill" aria-pressed="${breeze}"></button>
     ${factCallout(p)}
+    <section><h3>How it starts</h3><p>${p.origin.description}</p></section>
+    ${p.origin.route==='sucker'?`<div class="choices" role="group" aria-label="Root sucker development">
+      <button data-at="0">Root bud</button><button data-at=".055">Surface</button><button data-at=".124">Shoot</button><button data-at="1">Tree</button></div>`:''}
+    ${p.origin.deposited||p.origin.kind==='float'?`<div class="choices" role="group" aria-label="Establishment">
+      <button data-at="0">${p.origin.kind==='float'?'Drift':p.origin.deposited==='fork'?'Host fork':'Cache'}</button>
+      <button data-at=".069">${p.origin.deposited==='fork'?'Aerial root':'Root'}</button><button data-at=".124">Shoot</button><button data-at="1">Tree</button></div>`:''}
     <section id="leafDetail"><h3>${p.leaf}</h3><p id="leafNotes"></p></section>
     <div class="line">
       <h3>Close-ups</h3>
       <div class="choices" role="group" aria-label="Close-ups">
         ${p.display?`${p.display.bloom==='cone'?'':'<button data-focus="bloom" aria-label="Bloom close-up">Bloom</button>'}
-        <button data-focus="fruit" aria-label="${p.display.bloom==='cone'?'Cone':'Fruit'} close-up">${p.display.bloom==='cone'?'Cone':'Fruit'}</button>`:''}
+        ${p.display.kind==='none'?'':`<button data-focus="fruit" aria-label="${p.display.bloom==='cone'?'Cone':'Fruit'} close-up">${p.display.bloom==='cone'?'Cone':'Fruit'}</button>`}`:''}
         <button data-focus="bark" id="barkDetail" aria-label="Bark close-up">Bark</button>
       </div>
       ${p.display?`<div id="fruitStudy" hidden>
         <div class="stage-head"><strong id="fruitPhase"></strong><span>Time-lapse</span></div>
-        <input type="range" min="0" max="1000" id="fruitTime" aria-label="Reproductive stage" ${p.display.bloom==='cone'?'hidden':''}>
+        <input type="range" min="0" max="1000" id="fruitTime" aria-label="Reproductive stage" ${p.display.bloom==='cone'||p.display.kind==='none'?'hidden':''}>
         ${enclosedFlowers(p.form)?`<svg id="figKey" role="img" viewBox="0 0 276 90" aria-label="Fig cutaway. A small ostiole leads to the cavity in the receptacle. Tiny flowers line its inner surface.">
           <circle cx="48" cy="45" r="38" fill="#748a41" stroke="#e8bd88" stroke-width="4"/>
           <circle cx="48" cy="45" r="28" fill="#493e25" stroke="#ed9484" stroke-width="10" stroke-dasharray="4 3"/>
@@ -558,7 +571,7 @@ function inspector(initial?:Study){
         </svg>`:''}
         <p id="fruitNote" class="note"></p>
       </div>
-      <label class="setting">Show ${p.display.bloom==='cone'?'cones':'flowers & fruit'}<input type="checkbox" id="reproductive" checked></label>`:''}
+      <label class="setting">Show ${p.display.bloom==='cone'?'cones':p.display.kind==='none'?'flowers':'flowers & fruit'}<input type="checkbox" id="reproductive" checked></label>`:''}
     </div>
     ${p.form==='mangrove'?`<div class="choices" id="tidalSteps" role="group" aria-label="Mangrove establishment">
       <button data-at="0">Drift</button><button data-at=".102">Anchor</button><button data-at=".149">Leaves</button><button data-at="1">Stilts</button></div>
@@ -582,6 +595,7 @@ function inspector(initial?:Study){
   }
   panel.querySelectorAll<HTMLButtonElement>('[data-at]').forEach(b=>b.onclick=()=>{
     clearLayers()
+    showTimeline(true)
     maturity=Number(b.dataset.at)
     s=model.sample({maturity,season});updateTimeline(true)
   })
@@ -651,7 +665,7 @@ function inspector(initial?:Study){
 }
 function refreshDetail(){
   const p=model.species
-  const juvenile=['pine','gum','horoeka'].includes(p.form)&&maturity<.5
+  const juvenile=['mountainAsh','euphrates','bottle','blackwood','pine','gum','horoeka'].includes(p.form)&&maturity<.5
   if(detailPhase===juvenile)return
   disposeDetail?.()
   detailPhase=juvenile
@@ -663,8 +677,9 @@ function refreshDetail(){
   disposeDetail=shootStudy(view,p,juvenile,seed,mobile())
   const unit=p.leafWidth<.01?'mm':'cm',scale=unit==='mm'?1000:100
   const dims=[p.leafLength,p.leafWidth].map(n=>Number((n*scale).toFixed(1))).join(' × ')+' '+unit
-  $('leafDetail').querySelector('h3')!.textContent=juvenile?(p.form==='horoeka'?'Descending juvenile blades':p.form==='pine'?'Single juvenile needles':'Paired, rounded juvenile leaves'):p.leaf
+  $('leafDetail').querySelector('h3')!.textContent=juvenile?(p.form==='mountainAsh'?'Broad juvenile leaves':p.form==='euphrates'?'Narrow juvenile blades':p.form==='bottle'?'Divided juvenile leaves':p.form==='blackwood'?'Feathery juvenile leaves':p.form==='horoeka'?'Descending juvenile blades':p.form==='pine'?'Single juvenile needles':'Paired, rounded juvenile leaves'):p.leaf
   $('leafNotes').textContent=p.form==='horoeka'&&juvenile?'Long bronze blades point downward before the crown branches.':
+    p.form==='euphrates'?'Linear leaves give way to lance-shaped and then broader, toothed blades. Different shapes overlap on one tree.':
     p.form==='yakushima'?'Five needles share each bundle. A seed has only a vestige of a wing.':
     p.form==='pine'?(juvenile?'Short needles grow singly, 1.5–4 cm long.':'Two needles share a sheath. Each is typically 10–18 cm long.'):
     p.form==='ginkgo'?'Five leaves on a short shoot. Blades are typically 5–8 cm wide, with 5–8 cm stalks.':
@@ -680,10 +695,12 @@ function updateInspector(){
     panel.querySelectorAll('#tidalSteps button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===phase)))
   }
   $<HTMLButtonElement>('barkDetail').disabled=s.height<.4||!s.active
-  $('metrics').innerHTML=metric('Height',fmt(s.height,2)+' m')+metric('Crown spread',fmt(s.spread,2)+' m')+metric('DBH',s.dbh?fmt(s.dbh*100,2)+' cm':'—')+metric('Active axes',number(s.active))
+  const origin=model.species.origin
+  const starting=origin.route==='sucker'?'Bud depth':origin.kind==='float'||origin.kind==='twin'?'Fruit length':origin.route==='propagule'?'Propagule length':'Seed length'
+  $('metrics').innerHTML=!s.active?metric(starting,fmt(origin.mm,1)+' mm')+metric('Height',fmt(s.height*100,2)+' cm'):metric('Height',fmt(s.height,2)+' m')+metric('Crown spread',fmt(s.spread,2)+' m')+metric('DBH',s.dbh?fmt(s.dbh*100,2)+' cm':'—')+metric('Active axes',number(s.active))
   if(selected===-1||!s.centers[4*model.axes[selected].offset+3]){
     selected=-1
-    $('branch').innerHTML=s.active?'<p>Select a branch on the tree to measure it.</p>':'<p>'+model.species.origin.description+'</p>'
+    $('branch').innerHTML=s.active?'<p>Select a branch on the tree to measure it.</p>':'<p>'+growthNote(model.species,s.seedling.stage)+'</p>'
     return
   }
   const b=measure(s,model.axes[selected])
@@ -929,7 +946,8 @@ try {
   r.ready.then(()=>{
     anim=requestAnimationFrame(frame)
     const view=args.get('view')
-    if(args.has('flight')&&maturity===1&&!reduce.matches){
+    if(args.has('flight')&&maturity===1&&(reduce.matches||!hasFlight(model.species.origin)))beginFlight()
+    else if(args.has('flight')&&maturity===1&&!reduce.matches){
       beginFlight()
       flight=Math.max(0,Math.min(1,Number(args.get('flight'))||0))
       elapsedReplay=playbackSeconds(replay!,flight)
@@ -939,8 +957,9 @@ try {
       if(view==='flowers')atlas(true)
       if(view==='globe'){atlas();$('globeView').click()}
       if(view==='seasons'&&!$('season').hidden)seasonMenu()
-      if(['shoot','bark','propagule','bloom','fruit'].includes(view)){
-        if(view==='propagule'&&model.species.form==='mangrove'&&!args.has('t')){
+      if(['shoot','bark','root','propagule','bloom','fruit'].includes(view)){
+        if(view==='root'&&model.species.origin.route==='sucker'&&!args.has('t')||view==='propagule'&&model.species.form==='mangrove'&&!args.has('t')){
+          showTimeline(true)
           maturity=0;s=model.sample({maturity,season})
         }
         inspector(view==='bloom'||view==='fruit'||view==='bark'?view:undefined)

@@ -407,9 +407,20 @@ export function growthNote(p:Species,stage:string):string{
   const {origin:o,form}=p
   const flower=flowers[form]
   switch(stage){
-    case 'Floating':return 'The young mangrove floats on its side.'
+    case 'Root bud':return 'Soil cutaway · A bud swells on an established lateral root.'
+    case 'Root sucker':return 'The shoot grows upward, still connected to the parent root.'
+    case 'Emerging':return 'The bud breaks through the soil surface.'
+    case 'Young shoot':return form==='lomatia'?'Deep cuts divide the new leaves.':'The first toothed leaves spread apart.'
+    case 'Flower fall':return 'The crimson flowers fade without producing fruit.'
+    case 'Bird cache':return 'A Clark’s nutcracker buried these seeds. One was left behind.'
+    case 'Host fork':return 'A bird left this seed in a pocket of humus on another tree.'
+    case 'Aerial root':return 'A root follows the host trunk down toward the soil.'
+    case 'Stranding':return 'The receding water leaves the fruit on the shore.'
+    case 'Floating':if(o.kind==='float')return 'The buoyant fruit drifts with the tide.'
+      return 'The young mangrove floats on its side.'
     case 'Settling':return 'The heavier end tips down.'
-    case 'Rooting':return 'Roots take hold in the mud.'
+    case 'Rooting':if(form==='barringtonia')return 'The root grows through the fibrous husk into damp sand.'
+      return 'Roots take hold in the mud.'
     case 'Acorn':return 'The pointed end splits.'
     case 'Fruit':return 'The coconut rests on its husk.'
     case 'Seed':
@@ -439,6 +450,8 @@ export function growthNote(p:Species,stage:string):string{
       if(form==='coffee')return 'Buds gather at the bases of the leaves.'
       return p.display?.site==='terminal'?'Flower buds swell at the shoot tips.':'Flower buds swell along the branches.'
     case 'Bloom':
+      if(form==='lomatia')return 'Crimson flowers open along a short stalk.'
+      if(form==='zelkova')return 'Occasional small flowers open beside the leaves.'
       if(enclosedFlowers(form))return 'Tiny flowers open on the inner wall of the fig.'
       if(form==='ipe')return 'Pink trumpets open before the leaves emerge.'
       if(form==='bottlebrush')return 'A cylinder of red filaments wraps around the shoot.'
@@ -448,10 +461,15 @@ export function growthNote(p:Species,stage:string):string{
       if(form==='dentelle')return 'White petals open into narrow, lace-like fringes.'
       return flower?.bloom??'The first flowers open.'
     case 'Petal fall':
+      if(form==='dove')return 'The two white bracts fade below the flower head.'
+      if(form==='aspen'||form==='euphrates')return 'The pollinated catkin begins to hang lower.'
+      if(form==='breadfruit')return 'The female flowers thicken together on a common axis.'
+      if(form==='lychee')return 'Small ovaries start to swell along the panicle.'
       if(form==='dogwood')return 'The white bracts fade.'
       if(form==='magnolia'||form==='tulip')return 'The flower sheds its outer parts.'
       return 'The petals fall away.'
     case 'Fruit set':
+      if(form==='zelkova')return 'Some flowers form a tiny fruit with no viable seed.'
       if(enclosedFlowers(form))return 'Many little fruits develop together within each fig.'
       if(form==='cashew')return 'The stalk swells behind the hooked fruit.'
       if(form==='japanese')return 'Two wings extend from the paired fruit.'
@@ -460,6 +478,7 @@ export function growthNote(p:Species,stage:string):string{
       return flower?.set??'The flower gives way to a young fruit.'
     case 'Ripening':return flower?.ripening??'The fruit begins to ripen.'
     case 'Ripe fruit':
+      if(form==='zelkova')return 'The sterile fruit cannot start a new tree.'
       if(form==='nutmeg')return 'The fruit opens to reveal a bright red aril around the seed.'
       if(form==='traveler')return 'The capsule opens around seeds with blue arils.'
       if(form==='jellyfish')return 'The dry valves spread out like spokes.'

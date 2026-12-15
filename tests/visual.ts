@@ -67,7 +67,11 @@ task('record',()=>capture(true))
 task('compare',()=>capture(false))
 task('exports',async()=>{
   const loader=new GLTFLoader()
-  for(const p of [...catalog.slice(0,5),catalog[19],catalog[20],catalog[23],catalog[29],...catalog.filter(p=>['fiddle','coco','rambutan','japanese','traveler'].includes(p.form))])for(const [t,season] of [[0,.39],[.115,.39],[.27,.39],[1,.39],...(['maple','ginkgo'].includes(p.form)?[[1,.656],[1,.947]]:p.display?[[1,.155],[1,.656]]:[])]){
+  const full=[...catalog.slice(0,5),catalog[19],catalog[20],catalog[23],catalog[29],...catalog.filter(p=>['fiddle','coco','rambutan','japanese','traveler','aspen','zelkova','lomatia','strangler','whitebark','blackMangrove','barringtonia','dove','silkFloss','bottle','euphrates','breadfruit'].includes(p.form))]
+  const specimens=[...full,...catalog.slice(80).filter(p=>!full.includes(p))]
+  let inspected=0
+  for(const p of specimens)for(const [t,season] of full.includes(p)?[[0,.39],[.115,.39],[.27,.39],[1,.39],...(['maple','ginkgo'].includes(p.form)?[[1,.656],[1,.947]]:p.display?[[1,.155],[1,.656]]:[])]:[[1,.656]]){
+    inspected++
     $('state').innerText=p.name+' '+t;await tick()
     const m=generateTree({species:p.id}),s=m.sample({maturity:t,season})
     r.draw(s,{wind:p.form==='pear'?1:0,time:1.24})
@@ -110,8 +114,10 @@ task('exports',async()=>{
     check(meshes>0,'Visible mesh')
     if(atlas&&t===1&&season===.39)check(tiles.size===4,'Missing leaf variants')
     if(s.reproduction?.bloom)check(!!asset.scene.getObjectByName('Flowers'),'Missing flowers')
+    if(p.form==='lomatia')check(!asset.scene.getObjectByName('Fruit')&&!asset.scene.getObjectByName('Falling_fruit'),'Unexpected lomatia fruit')
+    if(t===0&&p.origin.route==='sucker')check(!!asset.scene.getObjectByName('Established_lateral_root'),'Missing parent root')
     if(s.reproduction?.fruit){
-      check(!!asset.scene.getObjectByName('Fruit'),'Missing fruit')
+      check(!!asset.scene.getObjectByName(p.display?.bloom==='cone'?'Cones':'Fruit'),'Missing fruit '+p.name)
       check(!!asset.scene.getObjectByName('Fruiting_spurs'),'Missing woody supports')
       const node=asset.scene.getObjectByName('Reproductive_site')
       check(!!node&&node.userData.branch===j.reproductiveSite.branch,'Tracked branch missing')
@@ -143,6 +149,7 @@ task('exports',async()=>{
     }
     log.innerText+=p.name+' '+t+' · '+s.seasonName+' · '+j.branches.length+' axes · '+glb.size+' B GLB\n'
   }
+  log.innerText+=inspected+' exports across '+specimens.length+' species\n'
 })
 task('performance',async()=>{
   for(const [w,h] of [[1280,720],[390,844]]){
@@ -158,7 +165,7 @@ task('performance',async()=>{
 })
 async function measureFrames(r:ReturnType<typeof createTreeRenderer>,canvas:HTMLCanvasElement,w:number,h:number){
     canvas.style.width=w+'px';canvas.style.height=h+'px';canvas.style.top=-h+'px'
-    for(const p of [...catalog.slice(0,5),catalog[19],catalog[20],catalog[29],...catalog.filter(p=>['willow','cork','kentia','fiddle','coco','traveler'].includes(p.form))]){
+    for(const p of [...catalog.slice(0,5),catalog[19],catalog[20],catalog[29],...catalog.filter(p=>['willow','cork','kentia','fiddle','coco','traveler','aspen','zelkova','lomatia','strangler','dawn','sycamore','dove','winterThorn','silkFloss','bottle','euphrates','breadfruit'].includes(p.form))]){
       const m=generateTree({species:p.id})
       $('state').innerText=p.name+' · '+w
       const s=m.sample({maturity:1})

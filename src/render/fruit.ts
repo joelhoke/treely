@@ -15,6 +15,55 @@ export function fruitGeometry(kind:FruitShape,detailed=false,form='',distant=fal
       kind==='capsule'?1+.073*Math.sin(7*az)*Math.cos(27*y):
       kind==='pod'?1.1+.039*Math.cos(61*y):kind==='round'?1+.16*y+.019*Math.sin(5*az):1+.015*Math.sin(5*az)
     const dent=cherry&&y>0?.078*Math.exp(-43*(x*x+z*z)):kind==='round'?.083*Math.exp(-36*(x*x+z*z))*Math.sign(y):0
+    if(['khejri','ironwood','paloVerde','mopane','nere','fever','locust','coral','judas','silk'].includes(form)){
+      const seam=1+.12*Math.cos(32*y)
+      a.setXYZ(i,x*seam,y,z*.37*seam);continue
+    }
+    if(form==='rimu'){
+      a.setXYZ(i,x,.15+.7*y,z);continue
+    }
+    if(form==='kowhai'){
+      const bead=.77+.21*Math.cos(42*y)
+      a.setXYZ(i,x*bead+.37*y*y,y,z*bead);continue
+    }
+    if(form==='winterThorn'){
+      const bend=(.5-y)*4.27
+      a.setXYZ(i,1.31*(1-Math.cos(bend))+x*Math.cos(bend),.45-.26*Math.sin(bend)-x*.17*Math.sin(bend),z*.47)
+      continue
+    }
+    if(form==='guanacaste'){
+      const angle=(.5-y)*5.25
+      const radial=.35+.32*x
+      a.setXYZ(i,radial*Math.sin(angle),.09+radial*Math.cos(angle),z*.32);continue
+    }
+    if(form==='phantom'||form==='frankincense'){
+      const bulge=1+.15*Math.cos(3*az)
+      a.setXYZ(i,x*bulge,y,z*bulge);continue
+    }
+    if(form==='goldenRain'||form==='hevea'){
+      const bulge=(1+.225*Math.cos(3*az))*(1+.36*y)
+      a.setXYZ(i,x*bulge,y,z*bulge);continue
+    }
+    if(form==='elm'){
+      a.setXYZ(i,x,y,z*(.092+.54*Math.exp(-35*(x*x+y*y))));continue
+    }
+    if(form==='barringtonia'){
+      const box=(1+.32*(y-.5))*(1+.14*Math.cos(4*az))
+      a.setXYZ(i,x*box,y,z*box);continue
+    }
+    if(form==='starfruit'){
+      const ridge=.52+.51*(.5+.5*Math.cos(5*az))**2.7
+      a.setXYZ(i,x*ridge,y,z*ridge);continue
+    }
+    if(form==='tamarind'){
+      const lobe=1+.16*Math.cos(32*y)
+      a.setXYZ(i,x*lobe+.46*(1-4*y*y),y,z*lobe*.75);continue
+    }
+    if(form==='lychee'||form==='breadfruit'){
+      const scale=1+(form==='lychee'?.053:.033)*Math.cos(21*az+2*y)*Math.cos(62*y)
+      a.setXYZ(i,x*scale,y,z*scale);continue
+    }
+    if(form==='durian')continue
     if(form==='jackfruit'){
       const scale=1+.055*Math.cos(32*az+3*y)*Math.cos(97*y)
       a.setXYZ(i,x*scale,y,z*scale);continue

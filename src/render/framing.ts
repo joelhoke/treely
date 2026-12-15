@@ -21,11 +21,11 @@ function fit(s:Outline,aspect:number,compact:boolean,shift:number,lift:number,an
   const {form,origin}=s.model.species
   const m=s.maturity,l=s.seedling.length
   const early=1-smooth((m-.145)/.14)
-  const span=l*(origin.kind==='samara'?4.3:origin.kind==='wing'?2.92:origin.kind==='cotton'?2.37:origin.kind==='double'?2.25:1.5)
+  const span=l*(origin.kind==='twin'?5.5:origin.kind==='samara'?4.3:origin.kind==='wing'?2.92:origin.kind==='cotton'?2.37:origin.kind==='double'?2.25:1.5)
   const headroom=(form==='mangrove'?.49:1)*early*(s.seedling.open*Math.min(.047,5.9*l)+l*.96)
   const edge=Math.max(-s.bounds[0][0],s.bounds[1][0])
   const reach=Math.max(-s.bounds[0][2],s.bounds[1][2])
-  const large=['coco','traveler','marginata','corn','ponytail','fiddle','rubber','plumeria','joshua'].includes(form)
+  const large=['fernTree','trumpet','coco','traveler','marginata','corn','ponytail','fiddle','rubber','plumeria','joshua'].includes(form)
   // The first woody node has no full-sized leaves. Make space as its
   // blades unfold, then ease out of the long juvenile Horoeka silhouette.
   const fan=form==='traveler'||form==='coco'
@@ -38,6 +38,7 @@ function fit(s:Outline,aspect:number,compact:boolean,shift:number,lift:number,an
   const above=form==='horoeka'?0:allowance*.95
   const top=Math.max(h+above,h+.025*(1-early),h*(form==='palm'?1.07:1.047),h*.99+reach*.21,h*.97+s.bounds[1][2]*.291,h+headroom)
   const fill=.55-.177*smooth((m-.165)/.116)+.33*smooth((m-.23)/.75)
+    +(form==='mountainAsh'?.215*smooth((m-.16)/.08)*(1-smooth((m-.39)/.42)):0)
   // A side panel shifts the projection and reduces usable horizontal
   // space. Account for both when framing a broad or asymmetric crown.
   const room=Math.max(.46,1-2*Math.abs(shift))
@@ -50,6 +51,12 @@ function fit(s:Outline,aspect:number,compact:boolean,shift:number,lift:number,an
     2.18*headroom/shorter)
   let y=top*(compact?.45:.487)
   if(origin.route==='propagule')y=mix(s.seedling.water+.009+.049*s.seedling.rise,y,smooth((m-.12)/.116))
+  if(origin.kind==='float')y+=s.seedling.water*(1-smooth(m/.15))
+  if(origin.deposited==='fork')y+=l*2.35*(1-smooth((m-.089)/.045))
+  if(origin.route==='sucker'){
+    const reveal=1-smooth((m-.068)/.067)
+    return {visible:Math.max(visible,l*5.1*reveal/shorter),y:mix(y,l*1.04,reveal)}
+  }
   return {visible,y}
 }
 
@@ -76,9 +83,9 @@ export function growthFrame(s:Specimen,aspect:number,fov:number,compact:boolean,
   }
   const distance=visible/(2*Math.tan(fov*Math.PI/360))
   const sweep=angle+.52*(1-smooth(m/.93))-.32*Math.sin(m*Math.PI)
-  const tidal=origin.route==='propagule'
+  const tidal=origin.biome==='tidal'
   const elevation=mix(tidal?.32:.112,terrarium?.084:-.092,smooth(m/.52))+.038*Math.sin(2*Math.PI*m)
-  const startX=origin.route==='propagule'?0:origin.kind==='samara'?-1.71:-.46
+  const startX=origin.kind==='twin'?-2.04:origin.kind==='float'?0:origin.route==='sucker'||origin.route==='propagule'?0:origin.kind==='samara'?-1.71:-.46
   const x=l*startX*(1-smooth(m/.12))
   return {x,y,distance,sweep,elevation}
 }

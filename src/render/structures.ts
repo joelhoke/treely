@@ -24,6 +24,141 @@ export function structures(form:string,head:T.Group,body:T.Mesh<T.BufferGeometry
   const fig=enclosedFlowers(form)
   const released:((detached:boolean)=>void)[]=[]
   const changes:((ripe:number,shed:number)=>void)[]=[]
+  if(form==='douglas'||form==='bristle'){
+    for(let i=0;i<36;i++){
+      const y=.4-i*.023,a=i*2.4,r=.39*Math.sqrt(1-4*y*y)
+      for(const j of form==='douglas'?[-1,0,1]:[0]){
+        const tooth=part(body,new T.ConeGeometry(j?.041:.057,j?.104:.168,5),'#dbb375','Cone scale tip')
+        tooth.position.set(r*cos(a)-j*.06*sin(a),y,r*sin(a)+j*.06*cos(a))
+        tooth.quaternion.setFromUnitVectors(new V(0,1,0),new V(.55*cos(a),-1,.55*sin(a)).normalize())
+      }
+    }
+  }
+  if(form==='banksia'){
+    petals.visible=false
+    strand(head,'Spike axis','#93724b',[new V(),new V(0,0,.24),new V(0,0,.56)],.064)
+    for(let i=0;i<105;i++){
+      const a=i*2.4,z=.55*i/105
+      strand(head,'Paired styles','#edd183',[new V(0,0,z),new V(.115*cos(a),.115*sin(a),z),new V(.17*cos(a),.17*sin(a),z+.045)],.012)
+    }
+    // Each woody pair opens about a separate hinge on the persistent axis.
+    for(let i=0;i<21;i++){
+      const a=i*2.4,y=.38-i*.037,r=.46*Math.sqrt(1-4*y*y)
+      for(const sign of [-1,1]){
+        const lip=bead(body,'Follicle lip','#9e764b',r*cos(a),y,r*sin(a),.16,.032)
+        lip.scale.z=.095
+        lip.rotation.order='YXZ';lip.rotation.y=PI/2-a
+        changes.push(ripe=>{
+          const open=smooth((ripe-.49)/.46)
+          lip.rotation.x=sign*.68*open
+          lip.position.y=y+sign*(.022+.03*open)
+        })
+      }
+    }
+  }
+  if(form==='silkFloss'){
+    body.material.visible=false
+    for(let i=0;i<5;i++){
+      const a=2*i*PI/5
+      // Five curved sectors pivot about the persistent end of the capsule.
+      const g=new T.SphereGeometry(.5,14,24,-PI/5,2*PI/5)
+      g.translate(0,-.45,0)
+      const valve=part(body,g,'#967442','Capsule valve')
+      valve.position.y=.45
+      valve.rotation.order='YXZ'
+      changes.push(ripe=>valve.rotation.set(0,a,-.69*smooth((ripe-.34)/.64),'YXZ'))
+    }
+    for(let i=0;i<49;i++){
+      const a=i*2.4,y=.35-i*.0146,r=.374*Math.sqrt(1-5*y*y)
+      const tuft=bead(body,'Floss','#fffaef',r*cos(a),y,r*sin(a),.171,.117)
+      const seed=bead(body,'Dark seed','#2e1b13',1.39*r*cos(a),y,1.39*r*sin(a),.047,.021)
+      changes.push(ripe=>{
+        const open=smooth((ripe-.38)/.51)
+        tuft.scale.set(.172,.116,.172).multiplyScalar(open)
+        seed.visible=open>.46
+      })
+    }
+  }
+  if(form==='sandbox'){
+    body.material.visible=false
+    for(let i=0;i<14;i++){
+      const a=2*PI*i/14
+      const segment=bead(body,'Capsule chamber','#936139',0,0,0,.085,.46)
+      segment.scale.z=.24
+      segment.rotation.order='YXZ';segment.rotation.y=a
+      changes.push(ripe=>{
+        const t=smooth((ripe-.973)/.027)
+        segment.position.set(sin(a)*(.24+.28*t),-.16*t,cos(a)*(.24+.28*t))
+        segment.rotation.x=1.19*t
+      })
+    }
+  }
+  if(form==='barringtonia'||form==='cannonball'){
+    for(let i=0;i<73;i++){
+      const a=i*2.4,r=.12+.31*(i%9)/9,hood=form==='cannonball'
+      const end=new V(r*cos(a),.27+.095*cos(i),hood?.12+r*.37*sin(a):r*sin(a))
+      strand(head,'Stamen','#fff2bf',[new V(),new V(end.x*.36,.19,hood?.34:.34*end.z),end],.005)
+      bead(head,'Anther',hood?'#ffc336':'#ee79ac',end.x,end.y,end.z,.014)
+    }
+  }
+  if(form==='silk'){
+    petals.visible=false
+    for(let i=0;i<102;i++){
+      const a=i*2.4,r=.16+.32*Math.sqrt(i/102)
+      const tip=new V(r*cos(a),.39-.43*r*r,r*sin(a))
+      strand(head,'Silk filament',i%4?'#f979ac':'#ffd9cf',[new V(),new V(tip.x*.31,.18,tip.z*.31),tip],.006)
+      bead(head,'Anther','#ffe395',tip.x,tip.y,tip.z,.009)
+    }
+  }
+  if(form==='khejri'){
+    petals.visible=false
+    strand(head,'Raceme','#9a954b',[new V(),new V(.02,0,.32),new V(0,0,.72)],.018)
+    for(let i=0;i<72;i++){
+      const a=i*2.4
+      bead(head,'Floret',i%2?'#e4d881':'#fcf2ae',.051*cos(a),.051*sin(a),i*.01,.038)
+    }
+  }
+  if(form==='sheoak'){
+    petals.visible=false
+    for(let i=0;i<30;i++){
+      const a=2.4*i,r=.39*Math.sqrt(i/30)
+      strand(head,'Stigma','#e34830',[new V(),new V(r*.6*cos(a),.17,r*.6*sin(a)),new V(r*cos(a),.4-r*r,r*sin(a))],.015)
+    }
+  }
+  if(form==='bottle'||form==='flame'){
+    const split=new T.Group()
+    body.add(split)
+    for(let i=0;i<8;i++){
+      const x=.12*(i%2?1:-1),y=.32-i*.09
+      bead(split,'Follicle lining','#c58338',x,y,.21,.14,.081)
+      if(i!==3)bead(split,'Seed in follicle','#ffbe38',x,y,.29,.104,.055)
+    }
+    for(const side of [-1,1]){
+      const edge=bead(split,'Follicle lip','#4b3122',side*.286,0,.23,.091,.44)
+      edge.rotation.z=side*.14
+    }
+    changes.push(ripe=>split.scale.setScalar(smooth((ripe-.49)/.38)))
+  }
+  if(form==='parasol'){
+    for(const side of [-1,1])for(let i=0;i<3;i++)
+      bead(body,'Marginal seed','#483326',side*.39,.22-i*.208,.16,.121,.048)
+  }
+  if(form==='dove'){
+    bead(head,'Flower head','#702134',0,.052,0,.065)
+    for(let i=0;i<46;i++){
+      const a=i*2.4,r=.069*Math.sqrt(i/46)
+      bead(head,'Anther',i%3?'#873448':'#eeb55b',r*cos(a),.053+Math.sqrt(.0049-r*r),r*sin(a),.008)
+    }
+  }
+  if(['blackwood','fever','nere'].includes(form)){
+    petals.visible=false
+    for(let i=0;i<86;i++){
+      const a=i*2.4,z=2*i/85-1,r=Math.sqrt(1-z*z)
+      const d=new V(r*cos(a),z,r*sin(a))
+      const floret=bead(head,'Stamens',form==='nere'?'#ad3021':form==='fever'?'#fbb919':'#f5dc88',.27*d.x,.27*d.y,.27*d.z,.049,.158)
+      floret.quaternion.setFromUnitVectors(new V(0,1,0),d)
+    }
+  }
   if(fig){
     // Open toward the viewer along the local floral axis. The rim and
     // enclosed flowers are visible without a clipping plane.
@@ -92,7 +227,39 @@ export function structures(form:string,head:T.Group,body:T.Mesh<T.BufferGeometry
     const bract=bead(head,'Boat bract','#607942',.13,-.061,0,.16,.09)
     bract.scale.x=.57
   }
-  if(form==='japanese'){
+  if(['euphrates','aspen','beech','zelkova','chestnut','paperBirch','hornbeam','elm','sycamore','sweetgum'].includes(form)){
+    petals.visible=false
+    const catkin=['euphrates','aspen','chestnut','paperBirch','hornbeam'].includes(form)
+    if(catkin)strand(head,'Catkin axis','#87a04b',[new V(),new V(.012,.01,.27),new V(.02,0,.58)],.019)
+    for(let i=0;i<(catkin?22:7);i++){
+      const a=i*2.4,r=catkin?.068:.134,h=catkin?i*.026:0
+      bead(head,'Flower','#a6b049',r*cos(a),r*sin(a),h,r*.83,r)
+      bead(head,'Stigma','#ac4c37',1.6*r*cos(a),1.6*r*sin(a),h,r*.37)
+    }
+    if(form==='euphrates'||form==='aspen'||form==='paperBirch'){
+      for(let i=0;i<11;i++){
+        const a=2.4*i,y=.45-i*.106
+        bead(body,'Capsule','#8c9340',cos(a)*.44,y,sin(a)*.44,.32,.147)
+      }
+    }
+  }
+  if(form==='hornbeam'||form==='lime'){
+    for(const j of form==='lime'?[0]:[-1,0,1]){
+      const bract=bead(body,'Dispersal bract','#a9aa55',j*.85,1.21,0,.48,j?1.25:2.31)
+      bract.position.y=j?1.05:2.13
+      bract.scale.z=.064;bract.rotation.z=-j*.81
+    }
+  }
+  if(['beech','chestnut','sweetgum','sycamore'].includes(form)){
+    for(let i=0;i<95;i++){
+      const a=i*2.4,y=2*i/94-1,r=Math.sqrt(1-y*y)
+      const d=new V(r*cos(a),y,r*sin(a))
+      const tip=part(body,new T.ConeGeometry(.026,form==='sycamore'?.052:form==='chestnut'?.25:.14,5),'#a77c42','Husk bristle')
+      tip.position.copy(d).multiplyScalar(.53)
+      tip.quaternion.setFromUnitVectors(new V(0,1,0),d)
+    }
+  }
+  if(form==='japanese'||form==='bigleaf'){
     // Paired samaras diverge from a shared stalk. Use the same local
     // coordinate frame as the separating, spinning seed in replay.
     body.material.visible=false
@@ -121,20 +288,59 @@ export function structures(form:string,head:T.Group,body:T.Mesh<T.BufferGeometry
     const nut=strand(body,'True fruit','#7b8061',[new V(0,-.4,0),new V(.11,-.58,0),new V(.02,-.74,0),new V(-.16,-.72,0)],.127)
     changes.push((ripe,shed)=>nut.scale.setScalar(.75+.6*shed-.35*ripe))
   }
-  if(form==='rambutan'){
-    // Curved soft spines share a draw call.
+  if(form==='lychee'){
+    petals.visible=false
+    for(let i=0;i<43;i++){
+      const a=i*2.4,r=.32*Math.sin(i*.083),k=i*.014
+      strand(head,'Panicle branch','#8d983e',[new V(),new V(0,0,.67*k),new V(r*cos(a),r*sin(a),k)],.008)
+      bead(head,'Petal-free flower','#ffedb4',r*cos(a),r*sin(a),k,.046)
+    }
+  }
+  if(form==='breadfruit'){
+    petals.visible=false
+    bead(head,'Female flower head','#8ba544',0,.1,0,.288,.322)
+    for(let i=0;i<140;i++){
+      const a=i*2.4,y=2*i/139-1,r=.282*Math.sqrt(1-y*y)
+      bead(head,'Pistillate flower','#c1c76b',r*cos(a),.1+.318*y,r*sin(a),.045)
+    }
+  }
+  if(form==='persimmon'){
+    const cup=new T.Group()
+    cup.name='Persistent calyx'
+    body.add(cup)
+    for(let j=0;j<4;j++){
+      const a=j*PI/2
+      const lobe=bead(cup,'Calyx lobe','#5a7034',.19*cos(a),.43,.19*sin(a),.108,.225)
+      lobe.quaternion.setFromUnitVectors(new V(0,1,0),new V(cos(a),-.37,sin(a)).normalize())
+      lobe.scale.z=.053
+    }
+    changes.push((_,shed)=>cup.scale.setScalar(shed))
+  }
+  if(form==='clove'){
+    for(let i=0;i<4;i++){
+      const a=i*PI/2
+      const bud=new T.Group();head.add(bud)
+      bud.rotation.z=.83;bud.rotateOnWorldAxis(new V(0,1,0),a)
+      bead(bud,'Hypanthium','#b42c31',0,.26,0,.064,.28)
+      bead(bud,'Clove bud','#e76650',0,.5,0,.093)
+    }
+  }
+  if(form==='rambutan'||form==='durian'){
+    // Reuse the rind attachment for soft hairs or stiff pyramidal spines.
+    const spiny=form==='durian'
     const hair=part(body,new T.ConeGeometry(1,1,5,3),'#c55318','Flexible hairs')
     const hairs=new T.InstancedMesh(hair.geometry,hair.material,330),pin=new T.Object3D()
     hair.visible=false;body.add(hairs)
     for(let i=0;i<hairs.count;i++){
       const n=new V().setFromSphericalCoords(1,Math.acos(1-2*(i+.5)/hairs.count),i*2.4)
-      pin.position.copy(n).multiplyScalar(.539)
+      pin.position.copy(n).multiplyScalar(spiny?.533:.539)
       pin.quaternion.setFromUnitVectors(new V(0,1,0),n)
-      pin.rotateZ(.47*sin(7*i));pin.scale.set(.012,.15+.035*cos(i*11),.012)
+      if(spiny)pin.scale.set(.061,.105+.017*cos(i*11),.061)
+      else{pin.rotateZ(.47*sin(7*i));pin.scale.set(.012,.15+.035*cos(i*11),.012)}
       pin.updateMatrix();hairs.setMatrixAt(i,pin.matrix)
     }
-    changes.push(ripe=>hair.material.color.set('#8ba637').lerp(new T.Color('#d1371a'),ripe))
-    hairs.name='Rind hairs'
+    changes.push(ripe=>hair.material.color.set('#8ba637').lerp(new T.Color(spiny?'#948736':'#d1371a'),ripe))
+    hairs.name=spiny?'Rind spines':'Rind hairs'
   }
   if(form==='jellyfish'){
     const valves=new T.Group();body.add(valves)
@@ -145,7 +351,7 @@ export function structures(form:string,head:T.Group,body:T.Mesh<T.BufferGeometry
     }
     changes.push(ripe=>{valves.scale.setScalar(smooth((ripe-.3)/.65))})
   }
-  if(form==='cork'){
+  if(form==='cork'||form==='liveOak'){
     petals.visible=false
     // A small pistillate flower above an incipient cup, distinct from
     // the dangling male catkins represented in the canopy.

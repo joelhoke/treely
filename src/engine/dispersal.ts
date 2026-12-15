@@ -1,4 +1,5 @@
 import {clamp,smooth,randomSource,type Model,type Specimen,type Point} from './tree.js'
+import {hasFlight} from './traits.js'
 import type {Display} from './reproduction.js'
 import {development} from './development.js'
 import type {Species} from './catalog.js'
@@ -102,29 +103,37 @@ export function fallingBody(height:number,terminalSpeed:number){
   return {height,terminalSpeed,seconds,at}
 }
 
-/** Keep release and contact at stable normalized keyframes for scrubbing.
- * Only the display clock changes. fall.at() always takes physical seconds. */
-export function replayTiming(s:Specimen,dispersalPacing:DispersalPacing='physical'){
-  if(s.maturity!==1)throw RangeError('Dispersal requires a mature parent')
+/** The persistent spur also supports flowers on sterile specimens. */
+export function reproductiveAttachment(s:Specimen){
   const p=s.model.species,o=p.origin,L=o.mm*.001,site=dispersalSite(s)
-  const wing=['wing','double','samara','cotton'].includes(o.kind)
+  const wing=['wing','twin','double','samara','cotton'].includes(o.kind)
   const carrier=carrierFor(p)
-  const size=carrier?.fruitLength??L*(o.kind==='samara'?4.24:wing?2.9:1)
+  const size=!hasFlight(o)?p.display!.fruitLength||p.display!.diameter*.24:carrier?.fruitLength??L*(o.kind==='twin'?5.4:o.kind==='samara'?4.24:wing?2.9:1)
   const clearance=p.display?.site==='stem'?site.radius+.64*p.display.fruitWidth:
-    Math.max(size*.86,site.radius*1.85,p.leafLength*(p.form==='pine'?2.41:p.form==='palm'?.5:1.64),
+    Math.max(['dawn','douglas','wollemi','lebanon','alerce','redcedar'].includes(p.form)?p.height*.032:0,size*.86,site.radius*1.85,p.leafLength*(p.form==='pine'?2.41:p.form==='palm'?.5:1.64),
     p.display?Math.min(.53,p.width*.046)+.52*size:0)
   const holder=p.display&&!carrier?p.display:undefined
   const hanging=holder?.kind==='pod'
   const releaseHeight=site.point[1]-(p.form==='sausage'?1.42:p.form==='jabuticaba'?.009:p.form==='pine'?.132:
     Math.min(.69,size*.91+clearance*.18+(hanging?holder.fruitLength:0)))
+  return {site,size,carrier,wing,clearance,releaseHeight}
+}
+
+/** Keep release and contact at stable normalized keyframes for scrubbing.
+ * Only the display clock changes. fall.at() always takes physical seconds. */
+export function replayTiming(s:Specimen,dispersalPacing:DispersalPacing='physical'){
+  if(s.maturity!==1)throw RangeError('Dispersal requires a mature parent')
+  const p=s.model.species,o=p.origin,L=o.mm*.001
+  if(!hasFlight(o))throw RangeError('Establishment starts in place')
+  const {site,size,carrier,wing,clearance,releaseHeight}=reproductiveAttachment(s)
   const {angle,base}=restingShell(p)
   const seedling=development(p,0).seedling
-  const landing=o.route==='propagule'?seedling.extension-.5*L*Math.sin(seedling.pitch):L*(base-.5*Math.sin(angle))
+  const landing=o.kind==='float'?seedling.water+L*(base*.27-.5*Math.sin(angle)):o.route==='propagule'?seedling.extension-.5*L*Math.sin(seedling.pitch):L*(base-.5*Math.sin(angle))
   const contactHeight=Math.max(landing,(carrier?.fruitLength??0)*(carrier?.kind==='round'?.426:.49))
   // Size-based and flight-mode proxies, not measurements of individual fruit.
   const diameter=carrier?.fruitWidth??L*o.width
   const terminalSpeed=o.kind==='cotton'?.7:o.kind==='samara'?1.22:
-    o.kind==='wing'?1.58:o.kind==='double'?1.48:
+    o.kind==='twin'?2.14:o.kind==='wing'?1.58:o.kind==='double'?1.48:
     Math.sqrt((o.route==='propagule'?11500:23500)*diameter)
   const fall=fallingBody(releaseHeight-contactHeight,terminalSpeed)
   const airborneSeconds=dispersalPacing==='cinematic'?Math.min(3,fall.seconds):fall.seconds

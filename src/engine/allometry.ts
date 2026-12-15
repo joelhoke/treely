@@ -507,5 +507,539 @@ export const tallo:Record<string,Survey> = {
   },
   "Ravenala madagascariensis": {
     "n": 0
+  },
+  "Populus tremuloides": {
+    "n": 565,
+    "bounds": [
+      1.8,
+      34.4
+    ],
+    "diameter": {
+      "intercept": -4.37554,
+      "exponent": 1.00761,
+      "logRmse": 0.322237
+    },
+    "crown": {
+      "intercept": -0.548938,
+      "exponent": 0.747816,
+      "logRmse": 0.275137
+    }
+  },
+  "Zelkova sicula": {
+    "n": 0
+  },
+  "Lomatia tasmanica": {
+    "n": 0
+  },
+  "Robinia pseudoacacia": {
+    "n": 110,
+    "bounds": [
+      5.2,
+      34.8
+    ],
+    "diameter": {
+      "intercept": -3.76705,
+      "exponent": 0.803628,
+      "logRmse": 0.374118
+    },
+    "crown": {
+      "intercept": -0.176456,
+      "exponent": 0.605032,
+      "logRmse": 0.411196
+    }
+  },
+  "Acacia melanoxylon": {
+    "n": 0
+  },
+  "Picea mariana": {
+    "n": 1257,
+    "bounds": [
+      2.1,
+      28.3
+    ],
+    "diameter": {
+      "intercept": -3.66744,
+      "exponent": 0.745275,
+      "logRmse": 0.237245
+    },
+    "crown": {
+      "intercept": -0.224506,
+      "exponent": 0.379838,
+      "logRmse": 0.435964
+    }
+  },
+  "Acer macrophyllum": {
+    "n": 2
+  },
+  "Fagus grandifolia": {
+    "n": 723,
+    "bounds": [
+      2,
+      41.1
+    ],
+    "diameter": {
+      "intercept": -5.05012,
+      "exponent": 1.2556,
+      "logRmse": 0.301384
+    },
+    "crown": {
+      "intercept": -0.116316,
+      "exponent": 0.664683,
+      "logRmse": 0.376952
+    }
+  },
+  "Ficus aurea": {
+    "n": 2
+  },
+  "Barringtonia asiatica": {
+    "n": 0
+  },
+  "Hura crepitans": {
+    "n": 0
+  },
+  "Dipterocarpus alatus": {
+    "n": 0
+  },
+  "Avicennia germinans": {
+    "n": 472,
+    "bounds": [
+      1.5,
+      31
+    ],
+    "diameter": {
+      "intercept": -4.77373,
+      "exponent": 1.28454,
+      "logRmse": 0.450135
+    },
+    "crown": {
+      "intercept": -0.597455,
+      "exponent": 0.756939,
+      "logRmse": 0.453638
+    }
+  },
+  "Banksia serrata": {
+    "n": 0
+  },
+  "Pinus albicaulis": {
+    "n": 14
+  },
+  "Couroupita guianensis": {
+    "n": 0
+  },
+  "Metasequoia glyptostroboides": {
+    "n": 0
+  },
+  "Pseudotsuga menziesii": {
+    "n": 4238,
+    "bounds": [
+      1.5,
+      63.3
+    ],
+    "diameter": {
+      "intercept": -4.99731,
+      "exponent": 1.21374,
+      "logRmse": 0.285092
+    },
+    "crown": {
+      "intercept": -0.700844,
+      "exponent": 0.687728,
+      "logRmse": 0.402602
+    }
+  },
+  "Thuja plicata": {
+    "n": 47,
+    "bounds": [
+      1.8,
+      38.6
+    ],
+    "diameter": {
+      "intercept": -4.90169,
+      "exponent": 1.25159,
+      "logRmse": 0.192313
+    },
+    "crown": {
+      "intercept": -0.242474,
+      "exponent": 0.665709,
+      "logRmse": 0.215192
+    }
+  },
+  "Pinus longaeva": {
+    "n": 0
+  },
+  "Cedrus libani": {
+    "n": 0
+  },
+  "Agathis australis": {
+    "n": 0
+  },
+  "Wollemia nobilis": {
+    "n": 0
+  },
+  "Fitzroya cupressoides": {
+    "n": 0
+  },
+  "Platanus occidentalis": {
+    "n": 22
+  },
+  "Liquidambar styraciflua": {
+    "n": 364,
+    "bounds": [
+      1.3,
+      41
+    ],
+    "diameter": {
+      "intercept": -5.16889,
+      "exponent": 1.28023,
+      "logRmse": 0.317365
+    },
+    "crown": {
+      "intercept": -0.241817,
+      "exponent": 0.712851,
+      "logRmse": 0.352982
+    }
+  },
+  "Ulmus americana": {
+    "n": 123,
+    "bounds": [
+      2,
+      29.3
+    ],
+    "diameter": {
+      "intercept": -4.0599,
+      "exponent": 0.990354,
+      "logRmse": 0.33567
+    },
+    "crown": {
+      "intercept": 0.435028,
+      "exponent": 0.571988,
+      "logRmse": 0.322164
+    }
+  },
+  "Quercus virginiana": {
+    "n": 2
+  },
+  "Tilia cordata": {
+    "n": 214,
+    "bounds": [
+      4.8,
+      27.4
+    ],
+    "diameter": {
+      "intercept": -5.34867,
+      "exponent": 1.27374,
+      "logRmse": 0.290702
+    },
+    "crown": {
+      "intercept": 0.777384,
+      "exponent": 0.210352,
+      "logRmse": 0.591364
+    }
+  },
+  "Castanea sativa": {
+    "n": 1667,
+    "bounds": [
+      2.5,
+      32
+    ],
+    "diameter": {
+      "intercept": -2.37459,
+      "exponent": 0.394216,
+      "logRmse": 0.666287
+    },
+    "crown": {
+      "intercept": 1.06926,
+      "exponent": 0.23283,
+      "logRmse": 0.51649
+    }
+  },
+  "Carpinus betulus": {
+    "n": 2287,
+    "bounds": [
+      1.8,
+      38.5
+    ],
+    "diameter": {
+      "intercept": -3.77683,
+      "exponent": 0.754983,
+      "logRmse": 0.45551
+    },
+    "crown": {
+      "intercept": -0.202725,
+      "exponent": 0.702289,
+      "logRmse": 0.467228
+    }
+  },
+  "Betula papyrifera": {
+    "n": 410,
+    "bounds": [
+      1.8,
+      36.6
+    ],
+    "diameter": {
+      "intercept": -4.4274,
+      "exponent": 1.00348,
+      "logRmse": 0.342848
+    },
+    "crown": {
+      "intercept": -0.320423,
+      "exponent": 0.6989,
+      "logRmse": 0.373566
+    }
+  },
+  "Davidia involucrata": {
+    "n": 0
+  },
+  "Prunus serrulata": {
+    "n": 1
+  },
+  "Magnolia denudata": {
+    "n": 12
+  },
+  "Koelreuteria paniculata": {
+    "n": 0
+  },
+  "Lagerstroemia speciosa": {
+    "n": 0
+  },
+  "Albizia julibrissin": {
+    "n": 0
+  },
+  "Firmiana simplex": {
+    "n": 50,
+    "bounds": [
+      1.9,
+      17.3
+    ],
+    "diameter": {
+      "intercept": -4.45943,
+      "exponent": 0.90048,
+      "logRmse": 0.48979
+    },
+    "crown": {
+      "intercept": -1.00083,
+      "exponent": 0.776185,
+      "logRmse": 0.458627
+    }
+  },
+  "Cercis siliquastrum": {
+    "n": 0
+  },
+  "Faidherbia albida": {
+    "n": 13
+  },
+  "Adansonia grandidieri": {
+    "n": 0
+  },
+  "Colophospermum mopane": {
+    "n": 213,
+    "bounds": [
+      1.5,
+      9.9
+    ],
+    "diameter": {
+      "intercept": -4.02514,
+      "exponent": 1.16984,
+      "logRmse": 0.374924
+    },
+    "crown": {
+      "intercept": -0.194736,
+      "exponent": 0.886945,
+      "logRmse": 0.282231
+    }
+  },
+  "Vachellia xanthophloea": {
+    "n": 0
+  },
+  "Sclerocarya birrea": {
+    "n": 79,
+    "bounds": [
+      1.9,
+      19
+    ],
+    "diameter": {
+      "intercept": -4.64748,
+      "exponent": 1.54332,
+      "logRmse": 0.386109
+    },
+    "crown": {
+      "intercept": -0.376462,
+      "exponent": 1.10229,
+      "logRmse": 0.375069
+    }
+  },
+  "Erythrina lysistemon": {
+    "n": 0
+  },
+  "Parkia biglobosa": {
+    "n": 0
+  },
+  "Vitellaria paradoxa": {
+    "n": 2
+  },
+  "Ceiba speciosa": {
+    "n": 0
+  },
+  "Enterolobium cyclocarpum": {
+    "n": 9
+  },
+  "Hevea brasiliensis": {
+    "n": 152,
+    "bounds": [
+      3.2,
+      53.1
+    ],
+    "diameter": {
+      "intercept": -4.24305,
+      "exponent": 0.994234,
+      "logRmse": 0.352953
+    },
+    "crown": {
+      "intercept": 0.183939,
+      "exponent": 0.567137,
+      "logRmse": 0.46353
+    }
+  },
+  "Cecropia peltata": {
+    "n": 59,
+    "bounds": [
+      1.5,
+      22.5
+    ],
+    "diameter": {
+      "intercept": -4.99213,
+      "exponent": 1.23321,
+      "logRmse": 0.321909
+    },
+    "crown": {
+      "intercept": -0.890574,
+      "exponent": 0.645689,
+      "logRmse": 0.728286
+    }
+  },
+  "Schizolobium parahyba": {
+    "n": 3
+  },
+  "Araucaria angustifolia": {
+    "n": 0
+  },
+  "Nothofagus pumilio": {
+    "n": 0
+  },
+  "Polylepis australis": {
+    "n": 0
+  },
+  "Brachychiton rupestris": {
+    "n": 0
+  },
+  "Eucalyptus regnans": {
+    "n": 1
+  },
+  "Brachychiton acerifolius": {
+    "n": 0
+  },
+  "Casuarina equisetifolia": {
+    "n": 2
+  },
+  "Macadamia integrifolia": {
+    "n": 0
+  },
+  "Metrosideros excelsa": {
+    "n": 0
+  },
+  "Sophora microphylla": {
+    "n": 11
+  },
+  "Dacrydium cupressinum": {
+    "n": 74,
+    "bounds": [
+      3.3,
+      46.2
+    ],
+    "diameter": {
+      "intercept": -5.34495,
+      "exponent": 1.53994,
+      "logRmse": 0.357233
+    },
+    "crown": {
+      "intercept": -0.483295,
+      "exponent": 0.809079,
+      "logRmse": 0.342622
+    }
+  },
+  "Populus euphratica": {
+    "n": 0
+  },
+  "Parkinsonia florida": {
+    "n": 0
+  },
+  "Olneya tesota": {
+    "n": 0
+  },
+  "Schinus molle": {
+    "n": 0
+  },
+  "Prosopis cineraria": {
+    "n": 0
+  },
+  "Boswellia sacra": {
+    "n": 0
+  },
+  "Pinus canariensis": {
+    "n": 11
+  },
+  "Moringa ovalifolia": {
+    "n": 0
+  },
+  "Artocarpus altilis": {
+    "n": 0
+  },
+  "Litchi chinensis": {
+    "n": 144,
+    "bounds": [
+      2.6,
+      16
+    ],
+    "diameter": {
+      "intercept": -4.20884,
+      "exponent": 1.02187,
+      "logRmse": 0.518007
+    },
+    "crown": {
+      "intercept": -1.32652,
+      "exponent": 1.11209,
+      "logRmse": 0.440197
+    }
+  },
+  "Durio zibethinus": {
+    "n": 42,
+    "bounds": [
+      5.5,
+      40
+    ],
+    "diameter": {
+      "intercept": -4.86758,
+      "exponent": 1.28974,
+      "logRmse": 0.351791
+    },
+    "crown": {
+      "intercept": -0.144035,
+      "exponent": 0.817451,
+      "logRmse": 0.32149
+    }
+  },
+  "Averrhoa carambola": {
+    "n": 0
+  },
+  "Tamarindus indica": {
+    "n": 1
+  },
+  "Cinnamomum verum": {
+    "n": 0
+  },
+  "Syzygium aromaticum": {
+    "n": 0
+  },
+  "Diospyros kaki": {
+    "n": 2
   }
 }

@@ -10,7 +10,7 @@ import {bladeBudget} from './wind.js'
 import { plant, bakeWood, type Plant } from './plants.js'
 import {terrarium,casePose} from './terrarium.js'
 import { environment,meadowGeometry,lights,type Lighting } from './world.js'
-import {getSpecies,smooth, mix, reproductiveState, replayParent, seasonName, type BloomRenewal, type Specimen, type DispersalPacing } from '../engine/index.js'
+import {getSpecies,hasFlight,smooth, mix, reproductiveState, replayParent, seasonName, type BloomRenewal, type Specimen, type DispersalPacing } from '../engine/index.js'
 export { lights, type Lighting }
 
 interface CameraPose {eye:T.Vector3,target:T.Vector3}
@@ -181,6 +181,10 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
   }
   function draw(s:Specimen,opts:DrawOptions={}) {
     const changed=last?.model!==s.model
+    if(opts.dispersal!==undefined&&!hasFlight(s.model.species.origin)){
+      s=s.model.sample({maturity:0,season:s.season})
+      opts={...opts,dispersal:undefined}
+    }
     const shot=opts.dispersal
     const turn=shot===undefined&&!opts.transparent?opts.speciesTurn:undefined
     const pacing=opts.dispersalPacing??dispersalPacing
@@ -296,9 +300,9 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     const lift=opts.panelLift??(opts.reproductiveFocus&&camera.aspect<.98&&!opts.panelShift?.194:0)
     if(opts.panelShift||lift)camera.setViewOffset(width,height,(opts.panelShift??0)*width,lift*height,width,height)
     else if(camera.view?.enabled)camera.clearViewOffset()
-    // A wide case on a tall screen can sit beyond the default zoom limit.
-    // Keep its fitted distance available when the first pinch starts.
-    const maxDistance=setting==='terrarium'&&shot===undefined&&orbit?
+    // Wide wings and cutaways can need as much space as a fitted case
+    // in portrait. OrbitControls must preserve the replay's landing pose.
+    const maxDistance=shot===undefined&&orbit?
       Math.max(12*h,manual&&!changed&&!swapped?orbit.maxDistance:1.5*camera.position.distanceTo(orbit.target)):12*h
     // A 6 mm capsule on a 40 m tree can sit closer than the whole-tree
     // near plane and orbit stop. Scale both to the current subject.
@@ -376,11 +380,18 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
       focus=openingFocus.set(distance-barkRadius*1.3,distance)
     }
     if(!passing&&!study&&blur&&last&&last.maturity<.14&&shape){
-      shape.sprout.shell.updateWorldMatrix(true,false)
-      openingBounds.setFromObject(shape.sprout.shell,true).getBoundingSphere(sphere)
-      const depth=sphere.center.sub(camera.position).dot(camera.getWorldDirection(axis))
-      const hold=1-smooth((last.maturity-.035)/.105)
-      focus=openingFocus.set(mix(distance,depth-sphere.radius,hold),mix(distance,depth+sphere.radius,hold))
+      // The soil section has no seed coat. Keep the lateral root, bud and
+      // shoot in the sharp interval, including on a backwards seek.
+      if(last.model.species.origin.route==='sucker'){
+        const reach=last.seedling.length*(2.22-1.57*smooth((last.maturity-.068)/.067))
+        focus=openingFocus.set(distance-reach,distance+reach)
+      }else{
+        shape.sprout.shell.updateWorldMatrix(true,false)
+        openingBounds.setFromObject(shape.sprout.shell,true).getBoundingSphere(sphere)
+        const depth=sphere.center.sub(camera.position).dot(camera.getWorldDirection(axis))
+        const hold=1-smooth((last.maturity-.035)/.105)
+        focus=openingFocus.set(mix(distance,depth-sphere.radius,hold),mix(distance,depth+sphere.radius,hold))
+      }
     }
     if(amount<=.002){gpu.render(scene,camera);return}
     // The tracked flower is separate. Swap only the out-of-focus canopy

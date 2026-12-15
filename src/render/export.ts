@@ -59,10 +59,11 @@ export async function glb(source:Plant,s:Specimen,settings:DrawOptions,instanced
   }
   try{
     pose(0)
-    if(source.organ.group.visible){
-      const organ=source.organ.group.clone()
+    for(const live of [source.organ.group,source.sprout.group]){
+      if(!live.visible)continue
+      const organ=live.clone()
       group.add(organ)
-      // Small cone scales are also portable in readers without instancing.
+      // Cone scales and soil particles also travel to readers without instancing.
       const scales:T.InstancedMesh<T.BufferGeometry,T.MeshStandardMaterial>[]=[]
       organ.traverse(obj=>{if(obj instanceof T.InstancedMesh)scales.push(obj)})
       for(const scale of scales){
@@ -73,7 +74,6 @@ export async function glb(source:Plant,s:Specimen,settings:DrawOptions,instanced
         release.push(scale,scale.material,expanded.geometry)
       }
     }
-    if(source.sprout.group.visible)group.add(source.sprout.group.clone())
     if(source.display?.group.visible)for(const item of source.display.batches){
       if(!item.count)continue
       // The live buffers stay with the renderer, even during asynchronous export.
@@ -98,6 +98,7 @@ export async function glb(source:Plant,s:Specimen,settings:DrawOptions,instanced
     release.push(mat)
     if(j===0){
       const g=bakeWood(geo,s,settings.order)
+      mat.vertexColors=g.hasAttribute('color')
       g.deleteAttribute('info');release.push(g)
       const mesh=new T.Mesh(g,mat);mesh.name='Timber'
       if(g.index?.count)group.add(mesh)

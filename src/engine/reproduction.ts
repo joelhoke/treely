@@ -37,7 +37,7 @@ export function reproductiveState(display:Display|undefined,maturity:number,posi
   }
   const adult=ramp(maturity,.55,.84),t=position%1,cone=display.bloom==='cone'
   const bloom=cone?0:adult*ramp(t,.04,.143)*(1-ramp(t,.184,.301))
-  const fruit=adult*(cone?.7+.3*ramp(t,.21,.55)*(1-ramp(t,.78,.99)):
+  const fruit=display.kind==='none'?0:adult*(cone?.7+.3*ramp(t,.21,.55)*(1-ramp(t,.78,.99)):
     ramp(t,.219,.48)*(1-ramp(t,.705,.866)))
   const ripe=ramp(t,.38,.647)*(1-ramp(t,.9,1))
   const label=adult===0?'Juvenile':cone?'Cones':bloom>fruit?'Bloom':fruit>0?ripe>.72?'Ripe fruit':'Fruit set':'Rest'

@@ -48,9 +48,22 @@ export function finishBark(canvas:HTMLCanvasElement,p:Species,source:CanvasImage
   const tones=[0,0,0],target=new T.Color(p.colors[0]).convertLinearToSRGB().toArray()
   for(let i=0;i<a.length;i+=4)for(let j=0;j<3;j++)tones[j]+=a[i+j]
   const ratio=tones.map((v,i)=>target[i]*255/(v/(n*n)))
-  const blend=['birch','gum','sequoia','ginkgo','baobab'].includes(p.form)?.89:.6
+  const blend=['aspen','paperBirch','birch','gum','sequoia','ginkgo','baobab'].includes(p.form)?.89:.6
   for(let i=0;i<a.length;i+=4)for(let j=0;j<3;j++){
     a[i+j]*=1+blend*(ratio[j]-1)
+  }
+  if(p.form==='sycamore'||p.form==='paperBirch'){
+    // Seamless islands of older bark, with a narrow raised edge.
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+      const u=x*2*Math.PI/n,v=y*2*Math.PI/n
+      const patch=Math.sin(4*u+Math.sin(8*v))+Math.cos(5*v+Math.sin(5*u))
+        +.49*Math.cos(9*u+11*v)+.22*Math.sin(23*u-9*v)+.093*Math.sin(57*v+37*u)
+      const birch=p.form==='paperBirch'
+      const mark=birch?Math.sin(v*24+.68*Math.cos(u*3))+.45*Math.cos(4*u+3*v):patch
+      const tone=birch?(mark>1.29?.37:1):mark<-.5?.69:mark<-.39?.54:mark<.44?.89:1.14
+      const i=(y*n+x)*4
+      for(let j=0;j<3;j++)a[i+j]=tone*(.31*a[i+j]+.69*(birch?245-j*8:226-j*17))
+    }
   }
   if(p.form==='rainbow'){
     // Overlapping strips shed at different times. The remnant scan

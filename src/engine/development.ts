@@ -4,11 +4,13 @@ import type {Model, Branch} from './tree.js'
 const clamp=(x:number)=>Math.min(1,Math.max(0,x))
 const smooth=(v:number)=>{const t=clamp(v);return t*t*(3-2*t)}
 const ramp=(t:number,a:number,b:number)=>smooth((t-a)/(b-a))
-export type SeasonKind='evergreen'|'temperate'|'seasonal'|'exchange'|'flowering'
+export type SeasonKind='reverse'|'evergreen'|'temperate'|'seasonal'|'exchange'|'flowering'
 import {additions} from './additions.js'
 const cycles=new Map<string,SeasonKind>(additions.map(p=>[p.form,
-  ['japanese','commonFig'].includes(p.form)?'temperate':
-  ['plumeria','cucumber','ipe','orchid','sausage'].includes(p.form)?'seasonal':
+  p.form==='winterThorn'?'reverse':
+  ['paloVerde','frankincense','phantom','flame','bottle','kowhai','guanacaste','hevea','silkFloss','fernTree','grandidier','mopane','fever','marula','coral','nere','shea'].includes(p.form)?'seasonal':
+  ['beech','locust','bigleaf','persimmon','euphrates','lenga','sakura','yulan','dove','goldenRain','silk','parasol','judas','sycamore','sweetgum','elm','lime','chestnut','hornbeam','paperBirch','dawn','aspen','zelkova','japanese','commonFig'].includes(p.form)?'temperate':
+  ['queens','plumeria','cucumber','ipe','orchid','sausage'].includes(p.form)?'seasonal':
   p.display.bloom==='cone'?'evergreen':'flowering']))
 export const phenology=(form:string):SeasonKind=>
   cycles.get(form)??(form==='brazil'?'exchange':
@@ -23,7 +25,7 @@ export function leafSeason(p:Species,t:number){
   return t-delay*ramp(t,0,.155)*(1-ramp(t,.155,.31))
 }
 export function flushDelay(form:string){
-  return form==='ipe'?.155:form==='orchid'?.115:['cherry','peach'].includes(form)?.096:
+  return ['flame','kowhai','coral','yulan','judas'].includes(form)?.155:form==='sakura'?.096:form==='ipe'?.155:form==='orchid'?.115:['cherry','peach'].includes(form)?.096:
     ['cassia','flamboyant','dogwood','pear'].includes(form)?.077:form==='apple'?.066:0
 }
 // Development and annual phenology are independent clocks. Grow in full
@@ -43,9 +45,12 @@ export function seasonTransition(from:number,to:number){
   }
 }
 export const seasonName=(p:Species,position:number)=>{
+  if(p.display?.kind==='none')return ['Bloom','New growth','Full leaf','Rest'][seasonIndex(position)]
   const kind=phenology(p.form)
   if(kind==='evergreen')return 'Evergreen'
-  const names=kind==='flowering'?['Bloom','Fruit set','Ripe fruit','Rest']:
+  // This clock begins at leaf flush. For a Sahelian winter thorn that
+  // puts full leaf in drought and the bare interval in the rains.
+  const names=kind==='reverse'?['Rains end','Dry season','First rains','Wet season']:kind==='flowering'?['Bloom','Fruit set','Ripe fruit','Rest']:
     kind==='temperate'?['Spring','Summer','Autumn','Winter']:
     kind==='exchange'?['New flush','Wet season','Leaf change','Dry season']:['Leaf flush','Wet season','Drying','Dry season']
   return names[seasonIndex(position)]
@@ -58,17 +63,23 @@ export function development(p:Species,m:number,season=fullLeaf){
   const lift=prop?L*.82:o.route==='palm'?L*.64:Math.max(.012,Math.min(.067,L*3.05))
   // Salt-water depth is measured above the bed, in metres. Start with
   // a floating hypocotyl, then rotate the heavier basal end into sediment.
-  const water=prop?.041+.174*ramp(m,.315,.94):0
+  const floater=o.kind==='float',ebb=ramp(m,.017,.073)
+  const water=floater?L*(.74-.74*ebb)+(p.form==='blackMangrove'?.047*ramp(m,.25,.84):0):prop?.041+.174*ramp(m,.315,.94):0
   const turn=prop?ramp(m,.026,.088):0
-  const drift=prop?L*.39*(1-ramp(m,0,.089)):0
-  const pitch=.073+(Math.PI*.5-.073)*turn
+  const drift=floater?.58*L*(1-ebb):prop?L*.39*(1-ramp(m,0,.089)):0
+  const pitch=floater?-.12:.073+(Math.PI*.5-.073)*turn
   const floatTop=water+L*(.018+.498*Math.sin(pitch))
-  const extension=(prop?floatTop+(lift-floatTop)*turn:lift*ramp(m,.037,.111))*(1-ramp(m,.236,.383))
+  const sucker=o.route==='sucker'
+  const extension=(sucker||floater?lift*ramp(m,.053,.124):prop?floatTop+(lift-floatTop)*turn:lift*ramp(m,.037,.111))*(1-ramp(m,.236,.383))
   const seedling={
-    length:L,extension,water,drift,pitch,root:prop?ramp(m,.072,.135):ramp(m,.009,.066),rise:prop?turn:ramp(m,.037,.111),
+    length:L,extension,water,drift,pitch,root:floater?ramp(m,.054,.095):prop?ramp(m,.072,.135):ramp(m,.009,.066),rise:floater?ramp(m,.053,.124):prop?turn:ramp(m,.037,.111),
     open:prop?ramp(m,.096,.148):ramp(m,.086,.143),release:o.route==='lift'?ramp(m,.108,.148):0,
     visible:m<.36,route:o.route,
-    stage:prop&&m<.108?(m<.051?'Floating':m<.082?'Settling':'Rooting'):m<.035?(o.kind==='acorn'?'Acorn':o.kind==='husk'?'Fruit':'Seed'):
+    stage:o.deposited==='fork'&&m<.09?(m<.033?'Host fork':'Aerial root'):
+      o.deposited==='cache'&&m<.035?'Bird cache':
+      floater&&m<.093?(m<.036?'Floating':m<.059?'Stranding':'Rooting'):
+      sucker&&m<.192?(m<.026?'Root bud':m<.053?'Root sucker':m<.094?'Emerging':'Young shoot'):
+      prop&&m<.108?(m<.051?'Floating':m<.082?'Settling':'Rooting'):m<.035?(o.kind==='acorn'?'Acorn':o.kind==='husk'?'Fruit':'Seed'):
       m<.093?(prop?'Rooting':'Sprouting'):m<.192?'Seedling':m<.34?'Sapling':m<.5?'Juvenile':m<.73?'Growing':m<1?'Maturing':'Mature'
   }
   return {phase,seedling,reproduction:reproductiveState(p.display,m,season),season:season===1?0:season,seasonName:seasonName(p,season===1?0:season)}

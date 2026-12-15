@@ -24,6 +24,9 @@ export default defineConfig({
     rollupOptions:{
       output:{
         manualChunks(id){
+          // The species records are a shared, data-heavy dependency of the
+          // engine, search and narrative. Cache them separately from the UI.
+          if(/\/src\/engine\/(additions|allometry|facts|places|registry|traits)\.ts$/.test(id))return 'species'
           if(id.endsWith('/three/build/three.core.js'))return 'three-core'
           if(id.endsWith('/three/build/three.module.js'))return 'three-webgl'
         }

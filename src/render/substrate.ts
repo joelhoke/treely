@@ -253,6 +253,7 @@ function pool(grain:T.DataTexture){
   mesh.renderOrder=2
   return {mesh,update(s:Specimen,time:number,width:number,transition?:ReplayScene){
     const seed=transition?.seed.seedling??s.seedling
+    mesh.visible=s.model.species.form!=='barringtonia'||s.seedling.water>0||!!transition
     mesh.position.y=T.MathUtils.lerp(s.seedling.water,seed.water,transition?.environment??0)/width
     clock.value=time;foot.value=seed.drift-.5*seed.length*Math.cos(seed.pitch)
     impact.value=transition?.impact??0;floating.value=transition?.floating??(seed.visible?1:0)
