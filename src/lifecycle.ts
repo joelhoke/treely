@@ -1,33 +1,14 @@
 import { enclosedFlowers,fullLeaf, mix, seasonStops, smooth, type ReplayTiming, type Species } from './engine/index.js'
 
-// In a macro shot a tiny seed can clear the capsule between two display
-// frames. Give separation and touchdown more screen time, borrowing it
-// from mid-flight. The original trajectory, keyframes and duration stay
-// available for physical playback and direct links.
+// Give a small kernel time to clear its capsule, paying back the delay
+// before the final descent. The last 35% and all rebounds run on the
+// original clock, with unit slope and no braking on approach to the soil.
 export function playbackProgress(clock:ReplayTiming,seconds:number){
-  const {approachSeconds,airborneSeconds,contactSeconds,size,fall}=clock
-  if(clock.dispersalPacing==='physical'||seconds<=approachSeconds||seconds>=contactSeconds+.36)
-    return clock.progress(seconds)
-  const depart=Math.min(.52,airborneSeconds*.32),land=Math.min(.62,airborneSeconds*.36)
-  const initial=Math.min(.68,.065+size*4)
-  const final=Math.min(.56,4*size/fall.at(fall.seconds).speed)
-  const elapsed=seconds-approachSeconds,left=contactSeconds-seconds
-  if(left<=0){
-    // Carry the same rate into the first rebound.
-    return clock.progress(contactSeconds-left*mix(final,1,smooth(-left/.36)))
-  }
-  // Integrate smooth speed ramps and solve for the common cruising speed.
-  const a=.5*depart,b=.6*land
-  const cruise=(airborneSeconds-initial*a-final*b)/(airborneSeconds-a-b)
-  if(elapsed<depart){
-    const x=elapsed/depart
-    return clock.progress(approachSeconds+elapsed*mix(initial,cruise,x*x*(1-.5*x)))
-  }
-  if(left<land){
-    const x=left/land
-    return clock.progress(contactSeconds-left*mix(final,cruise,x**3*(1-.6*x)))
-  }
-  return clock.progress(approachSeconds+initial*a+(elapsed-a)*cruise)
+  const {approachSeconds,airborneSeconds,size}=clock
+  const t=seconds-approachSeconds,window=Math.min(.93,.65*airborneSeconds)
+  if(clock.dispersalPacing==='physical'||t<=0||t>=window)return clock.progress(seconds)
+  const initial=Math.min(1,.065+size*12)
+  return clock.progress(approachSeconds+t*mix(initial,1,smooth(t/window)))
 }
 
 // Invert the monotonic playback curve once when opening a paused link.

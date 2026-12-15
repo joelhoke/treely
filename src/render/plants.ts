@@ -1,5 +1,5 @@
 import {windShader,prevailing,neighborhood} from './wind.js'
-import {bladeLimit,juvenileScale,sway,windField} from './attachment.js'
+import {bladeLimit,juvenileScale,leafletOpening,sway,windField,visibleRadius,fitBlade,firstFlush,juvenileGuard,juvenileShader} from './attachment.js'
 import {organTextures} from './fruit.js'
 import {makeOrgan} from './organ.js'
 import {makeDisplay} from './bloom.js'
@@ -151,10 +151,12 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
   function cell(x:number,y:number,z:number){
     return Math.floor(x/side)+256*Math.floor(z/side)+65536*Math.floor(y/side)
   }
+  const neighbors: {base:T.Vector3,tip:T.Vector3}[]=[]
   const up=new V(0,1,0),blade=new V(),previousTip=new V(),previousBase=new V()
   const copies=clamp(Math.round(72500/Math.max(nterm,1)),10,45)
   for(const b of m.axes){
     if(b.kind==='root'||((palm||fan) && b.kind!=='frond'))continue
+    neighbors.length=0
     const n=b.path.length-1, juvenile=b.shed<2&&!palm&&!fan
     const inner=b.order<p.orders && !juvenile
     if(flush&&(juvenile||!inner||b.order===0||b.order>2||b.buds[0]>.68))continue
@@ -284,6 +286,19 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
           x.applyAxisAngle(up,.57);y.applyAxisAngle(up,.57)
         }
       }
+      // Resolve tightly spaced young neighbours before evaluating wind.
+      // Try alternate azimuths without consuming the architectural stream.
+      if((stem||juvenile)&&birth<.38&&!palm&&!fan&&!needles){
+        const tolerance=.56*width*size
+        for(let trial=0;trial<3;trial++){
+          const tip=tangent.copy(base).addScaledVector(y,.73)
+          if(!neighbors.some(a=>a.base.distanceToSquared(base)<len*len*.25&&a.tip.distanceToSquared(tip)<tolerance*tolerance))break
+          const turn=trial===1?-1.16:.58
+          x.applyAxisAngle(up,turn);y.applyAxisAngle(up,turn)
+        }
+        neighbors.push({base:base.clone(),tip:base.clone().addScaledVector(y,.73)})
+        if(neighbors.length>6)neighbors.shift()
+      }
       previousBase.copy(base);previousTip.copy(base).add(y)
       const pos=base.addScaledVector(y,.61),k=cell(pos.x,pos.y,pos.z)
       cells.push(k);density.set(k,(density.get(k)??0)+1)
@@ -308,6 +323,8 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
   }
   const g=new T.InstancedBufferGeometry()
   g.userData.fold=fold
+  g.userData.pinnate=palm
+  g.userData.curve=Math.max(...positions.filter((_,i)=>i%3===2).map(Math.abs))
   g.setAttribute('position',attr(positions,3));g.setAttribute('normal',attr(normals,3));g.setAttribute('uv',attr(uv,2));g.setIndex(indices)
   g.setAttribute('site',inst(data,4));g.setAttribute('bladeX',inst(dx,3));g.setAttribute('bladeY',inst(dy,3))
   g.setAttribute('tint',inst(colors,3));g.setAttribute('instanceInfo',inst(meta,4))
@@ -361,8 +378,10 @@ vec3 grow(){
 }`
 const leafy=`
 ${windShader}
+${juvenileShader}
 uniform vec4 sight;
 uniform float bladeLimit;
+uniform bool pinnate;
 attribute vec4 site,instanceInfo;
 attribute vec3 bladeX,bladeY,tint;
 vec3 grow(){
@@ -374,10 +393,6 @@ vec3 grow(){
   vec4 node=readNode(site.x);
   if(node.w<=0.)return vec3(0.);
   vec3 base=mix(readNode(site.x-1.).xyz,node.xyz,site.y);
-  // Reject whole leaves behind the eye before seasonal growth and lighting.
-  // Include the blade bend, flutter and maximum possible wind displacement.
-  float radius=length(bladeX)*.5+length(bladeY)*(1.25+.031*abs(breeze))+.0052*heightTree*abs(breeze);
-  if(litter<.5&&(modelViewMatrix*vec4(base,1.)).z>radius)return vec3(0.);
   // Cut a small window through obstructing sprays for macro studies.
   // Cull whole blades in object coordinates in both colour and depth.
   if(sight.w>0.){
@@ -406,6 +421,11 @@ vec3 grow(){
     vPigment=mix(spring,shade*mix(fallA,fallB,shift),red);
     age=max(age,(season-release)*.42);
   }
+  if(juvenile>0.){
+    g*=smoothstep(.001+.006*seed,.013+.006*seed,phase);
+    g*=1.-(1.-smoothstep(.21,.39,phase))*smoothstep(site.w-.018,site.w,phase);
+    if(g<=0.)return vec3(0.);
+  }
   if(frond) {
     vPigment=mix(vPigment,vec3(.27,.155,.038),smoothstep(-.038,.009,age));
     g*=1.-smoothstep(.037,.052,age);
@@ -433,7 +453,18 @@ vec3 grow(){
   }
   vec3 anchor=mix(sway(readNode(site.x-1.).xyz),sway(node.xyz),site.y);
   float opening=bladeLimit>0.?inversesqrt(1.+g*g*dot(bladeY,bladeY)/(bladeLimit*bladeLimit)):1.;
-  return anchor+opening*g*deform(anchor,bladeX*(.18+.82*g),bladeY,instanceInfo.w);
+  if(pinnate&&phase<.19){
+    float span=length(node.xyz-readNode(site.x-1.).xyz);
+    opening*=mix(min(1.,4.6*span/max(1e-9,opening*g*length(bladeY))),1.,smoothstep(.079,.19,phase));
+    if(opening<=0.)return vec3(0.);
+  }
+  vec3 x=bladeX*(.18+.82*g),y=bladeY;
+  float bend=1.;
+  if(juvenile>0.){
+    if(base.y<=0.)return vec3(0.);
+    bend=fitBlade(x,y,base.y/max(1e-9,opening*g));
+  }
+  return anchor+opening*g*deform(anchor,x,y,instanceInfo.w,bend);
 }`
 type Uniforms=Record<string,T.IUniform>
 function flexible(mat:T.MeshLambertMaterial|T.MeshDepthMaterial,uniforms:Uniforms,leaf:boolean) {
@@ -453,7 +484,7 @@ function flexible(mat:T.MeshLambertMaterial|T.MeshDepthMaterial,uniforms:Uniform
       .replace('vec3 transformed = grow();','vec3 transformed = posed;')
       .replace('#include <beginnormal_vertex>','vec3 posed = grow(); vec3 objectNormal=bladeNormal;')
     if(mat instanceof T.MeshLambertMaterial){
-      if(!leaf)shader.fragmentShader='varying vec3 vParentBark;\n'+shader.fragmentShader
+      if(!leaf)shader.fragmentShader='uniform float barkWeight; varying vec3 vParentBark;\n'+shader.fragmentShader
         .replace('#include <map_fragment>',`
           #include <map_fragment>
           if(vParentBark.z>0.){
@@ -467,9 +498,11 @@ function flexible(mat:T.MeshLambertMaterial|T.MeshDepthMaterial,uniforms:Uniform
             vec3 grain=texture2D(normalMap,vParentBark.xy).xyz*2.-1.;
             grain.xy*=normalScale;
             normal=normalize(mix(normal,frame*grain,vParentBark.z));
-          }`)
+          }
+          normal=normalize(mix(nonPerturbedNormal,normal,barkWeight));`)
       shader.fragmentShader='uniform float gloss, heightTree; varying vec3 vPigment; varying float vHighlight;\n'+shader.fragmentShader
-        .replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=vPigment;')
+        .replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=vPigment;'+
+          (leaf?'':'\n diffuseColor.rgb=mix(vec3(.3005,.4179,.0723),diffuseColor.rgb,barkWeight);'))
         .replace('#include <opaque_fragment>',`
           ${leaf?`vec3 sun=directionalLights[0].direction;
           float rear=max(0.,dot(-normal,sun));
@@ -483,7 +516,7 @@ function flexible(mat:T.MeshLambertMaterial|T.MeshDepthMaterial,uniforms:Uniform
           `:`
           // Close-range response of scanned bark. The sampled pigment and
           // deviation from the trunk normal distinguish cracks from ridges.
-          float detail=1.-smoothstep(.26,1.25,length(vViewPosition)/heightTree);
+          float detail=barkWeight*(1.-smoothstep(.26,1.25,length(vViewPosition)/heightTree));
           if(detail>0.){
             float value=dot(sampledDiffuseColor.rgb,vec3(.26,.63,.11));
             float ridge=smoothstep(.012,.21,value);
@@ -515,7 +548,8 @@ export function plant(m:Model,compact=false){
   const surface=trunkSurface(m.species)
   // Keep the seed attached to the reproductive study even when another
   // origin is being shown. Build the optional root study only on demand.
-  const primary=germination(m.species,m.seed,surface)
+  const timber=skeleton(m)
+  const primary=germination(m.species,m.seed,surface,timber)
   let sprout=primary,alternate:typeof primary|undefined
   group.add(sprout.group)
   const data=new Float32Array(Math.ceil(m.points/256)*256*4)
@@ -524,7 +558,7 @@ export function plant(m:Model,compact=false){
   const {stiffness,damping,torsion,flutter}=m.species.foliage
   const direction=prevailing(m.seed)
   const sight=new T.Vector4(0,0,0,0)
-  const u={sight:{value:sight},bladeLimit:{value:0},elongation:{value:1},mechanics:{value:new T.Vector4(stiffness,damping,torsion,flutter)},windDirection:{value:direction},
+  const u={juvenile:{value:0},barkWeight:{value:1},sight:{value:sight},bladeLimit:{value:0},elongation:{value:1},mechanics:{value:new T.Vector4(stiffness,damping,torsion,flutter)},windDirection:{value:direction},
     gloss:{value:['rubber','fiddle','umbrella','magnolia','coffee'].includes(m.species.form)?.39:.12},retained:{value:m.species.form==='brazil'?.43:0},season:{value:-1},fallA:{value:a},fallB:{value:b},litter:{value:1},centers:{value:texture},phase:{value:1},uTime:{value:0},heightTree:{value:1},breeze:{value:1},selected:{value:-1},isolate:{value:-1}}
   const pieces:T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>[]=[]
   function add(g:T.BufferGeometry,{map,normal}:{map:T.Texture,normal:T.Texture|null},leaves:boolean){
@@ -533,16 +567,17 @@ export function plant(m:Model,compact=false){
     const threshold=leaves?m.species.form==='pine'&&pieces.length>1?.154:.34:0
     const mat=new T.MeshLambertMaterial({map,normalMap:normal,vertexColors:peel,side:leaves?T.DoubleSide:T.FrontSide,alphaTest:threshold})
     if(!leaves)mat.normalScale.setScalar(surface.strength)
-    flexible(mat,u,leaves)
+    const uniforms=leaves?{...u,curveBound:{value:g.userData.curve},pinnate:{value:g.userData.pinnate}}:u
+    flexible(mat,uniforms,leaves)
     const depth=new T.MeshDepthMaterial({map:leaves?map:null,depthPacking:T.RGBADepthPacking,side:T.DoubleSide,alphaTest:threshold})
-    flexible(depth,u,leaves)
+    flexible(depth,uniforms,leaves)
     const mesh=new T.Mesh(g,mat)
     mesh.customDepthMaterial=depth
     mesh.frustumCulled=false
     mesh.castShadow=mesh.receiveShadow=true
     group.add(mesh); pieces.push(mesh)
   }
-  add(skeleton(m),surface,false)
+  add(timber,surface,false)
   const leaf=leafSurface(m.species)
   const form=m.species.form
   // Update the existing sheet in place. Its alpha is shared with the shadow
@@ -576,12 +611,13 @@ export function plant(m:Model,compact=false){
       sprout=next
       group.add(sprout.group)
     }
-    sprout.update(opening,leaves)
+    sprout.update(opening,leaves,time,wind)
+    u.barkWeight.value=s.origin.route==='sucker'?1:smooth((s.maturity-.135)/.076)
     display?.update(s,reproductive,time,wind,order)
     organ.update(s,reproductive,time,wind,order,leaves,renewal)
     // Seasonal scrubbing changes pigments and organs. The centerlines and
     // debris on this model depend only on its developmental phase.
-    if(previous?.phase!==s.phase||u.litter.value!==Number(litter)){
+    if(previous?.phase!==s.phase||previous.origin!==s.origin||u.litter.value!==Number(litter)){
       if(m.species.form==='sycamore'){
         const g=pieces[0].geometry,info=g.getAttribute('info'),color=g.getAttribute('color')
         for(let i=0;i<info.count;i++){
@@ -592,6 +628,8 @@ export function plant(m:Model,compact=false){
         color.needsUpdate=true
       }
       data.set(s.centers)
+      const rings=s.origin.route==='palm'&&s.maturity<.27?m.axes[0].path.length:2
+      for(let j=0;j<rings;j++)data[4*j+3]=visibleRadius(s,4*j)
       if(litter)for(const b of s.debris)data.set(b.points,4*m.axes[b.id].offset)
       texture.needsUpdate=true
       previous=s
@@ -600,6 +638,7 @@ export function plant(m:Model,compact=false){
     u.phase.value=s.phase
     u.elongation.value=axisExtension(s.phase)
     u.bladeLimit.value=bladeLimit(s)
+    u.juvenile.value=juvenileGuard(s.maturity)
     u.season.value=!shedsLeaves(m.species.form)||s.maturity<.152?-1:leafSeason(m.species,s.season)
     u.litter.value=Number(litter)
     u.heightTree.value=Math.max(.01,s.height)
@@ -639,8 +678,8 @@ export function bakeWood(g:T.BufferGeometry,s:Specimen,order=-1,time=0,wind=0) {
     const at=info.getX(i),j=Math.floor(at)*4,t=at%1
     if(at!==last){
       center.fromArray(c,j)
-      r=c[j+3]
-      if(t){center.lerp(next.fromArray(c,j+4),t);r=mix(r,c[j+7],t)}
+      r=visibleRadius(s,j)
+      if(t){center.lerp(next.fromArray(c,j+4),t);r=mix(r,visibleRadius(s,j+4),t)}
       flare=0
       if(parent.getZ(i)){
         const root=4*info.getW(i),scale=parent.getZ(i)/elongation
@@ -660,7 +699,7 @@ export function bakeWood(g:T.BufferGeometry,s:Specimen,order=-1,time=0,wind=0) {
   for(let i=0;i<old.count;i+=3){
     const a=old.getX(i),b=old.getX(i+1),z=old.getX(i+2)
     if(order!==-1 && info.getZ(a)!==order)continue
-    if(c[Math.floor(info.getX(a))*4+3]>0||c[Math.floor(info.getX(z))*4+3]>0)idx.push(a,b,z)
+    if(visibleRadius(s,Math.floor(info.getX(a))*4)>0||visibleRadius(s,Math.floor(info.getX(z))*4)>0)idx.push(a,b,z)
   }
   out.setIndex(idx);out.computeBoundingSphere()
   return out
@@ -672,13 +711,18 @@ export function bladeAt(g:T.BufferGeometry,s:Specimen,i:number,matrix:T.Matrix4)
     (s.model.species.form!=='brazil'||(seed*317.65)%1>=.43)
   if(phase>=site.getW(i)||cycle&&s.season>=.659+.183*seed)return false
   const leafOut=cycle?smooth((leafSeason(s.model.species,s.season)-.022-.087*shift)/(.125-.012*shift)):1
-  const scale=smooth((phase-site.getZ(i))/mix(.014,.033,smooth((site.getZ(i)-.02)/.21)))*(.29+.71*Math.sqrt(phase))*leafOut
+  const scale=firstFlush(phase,seed,site.getW(i))*smooth((phase-site.getZ(i))/mix(.014,.033,smooth((site.getZ(i)-.02)/.21)))*(.29+.71*Math.sqrt(phase))*leafOut
   if(!scale||!c[k+3])return false
   const x=new V().fromBufferAttribute(g.getAttribute('bladeX'),i)
   const y=new V().fromBufferAttribute(g.getAttribute('bladeY'),i)
-  const size=scale*juvenileScale(bladeLimit(s),y.length()*scale)
-  const z=new V().crossVectors(x,y).normalize().multiplyScalar(y.length()*size)
-  matrix.makeBasis(x.multiplyScalar(size*(.18+.82*scale)),y.multiplyScalar(size),z)
+  let size=scale*juvenileScale(bladeLimit(s),y.length()*scale)
+  if(g.userData.pinnate)size*=leafletOpening(s,k,size*y.length())
+  if(!size)return false
+  x.multiplyScalar(size*(.18+.82*scale));y.multiplyScalar(size)
+  const height=mix(c[k-3],c[k+1],t),guard=juvenileGuard(s.maturity)
+  if(guard&&height<=0)return false
+  const bend=fitBlade(x,y,height,g.userData.curve,guard)
+  matrix.makeBasis(x,y,new V().crossVectors(x,y).normalize().multiplyScalar(y.length()*bend))
   matrix.setPosition(mix(c[k-4],c[k],t),mix(c[k-3],c[k+1],t),mix(c[k-2],c[k+2],t))
   return true
 }

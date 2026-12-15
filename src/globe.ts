@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {catalog} from './engine/index.js'
-import {clusters,coordinates,statusLabel,type Pin} from './geography.js'
+import {catalog,smooth} from './engine/index.js'
+import {clusters,coordinates,statusLabel,type Pin,type Cluster} from './geography.js'
 import {icon} from './icons.js'
 
 const rad=Math.PI/180
@@ -99,6 +99,7 @@ export function botanicalGlobe(host:HTMLElement,selected:number,choose:(index:nu
   function center(i:number,z=zoom){
     const {latitude,longitude}=catalog[i].location
     active=i;lat=latitude;lon=longitude;zoom=z
+    recentered=true
     resize()
   }
   function results(){
@@ -143,40 +144,66 @@ export function botanicalGlobe(host:HTMLElement,selected:number,choose:(index:nu
   function project(pos:T.Vector3){
     projected.copy(pos).applyQuaternion(globe.quaternion)
     const x=width/2+projected.x*radius,y=height/2-projected.y*radius
-    if(projected.z<.09||x<18||y<19||x>width-18||y>height-19)return
-    return {x,y}
+    const alpha=smooth((projected.z-.025)/.17)*smooth((Math.min(x,width-x,y,height-y)-5)/27)
+    return {x,y,alpha}
   }
-  const buttons=new Map<number,HTMLButtonElement>()
+  type Marker={el:HTMLButtonElement,peer:number,phase:number,leaving:boolean}
+  const buttons=new Map<number,Marker>()
   const place=(el:HTMLElement,p:{x:number,y:number})=>el.style.transform=
     'translate3d('+p.x.toFixed(1)+'px,'+p.y.toFixed(1)+'px,0) translate(-50%,-50%)'
+  let previous:Cluster[]=[],owners=new Map<number,number>(),recentered=true,animating=false
+  const transitionMs=160
+  function badge(face:Element,count:number){
+    const old=face.querySelector('b'),text=count>1?String(count):''
+    if((old?.textContent??'')===text)return
+    if(old){
+      old.remove()
+      if(!reduce.matches){
+        face.querySelector('.old-count')?.remove()
+        const out=document.createElement('span')
+        out.className='old-count';out.textContent=old.textContent;face.append(out)
+        out.animate({opacity:[1,0]},{duration:120}).onfinish=()=>out.remove()
+      }
+    }
+    if(text){
+      const current=document.createElement('b')
+      current.textContent=text;face.append(current)
+      if(!reduce.matches)current.animate({opacity:[0,1]},{duration:140})
+    }
+  }
   function draw(){
     globe.rotation.set(lat*rad,-Math.PI/2-lon*rad,0)
     gpu.render(scene,camera)
     const pins:Pin[]=[]
     for(const index of ids){
-      const p=project(places[index])
-      if(p)(index===active?pins.unshift({...p,index}):pins.push({...p,index}))
+      const {x,y,alpha}=project(places[index])
+      if(alpha>0)pins.push({x,y,index})
     }
-    const groups=clusters(pins,width<520?40:49)
-    const keep=new Set<number>()
+    const groups=clusters(pins,width<520?40:49,recentered?[]:previous,active)
+    const next=new Map<number,number>()
     for(const g of groups){
-      // Keep the pictured tree mounted when only its neighbours change.
+      for(const id of g.members)next.set(id,g.index)
       const p=catalog[g.index]
-      let el=buttons.get(g.index)
-      if(!el){
-        el=document.createElement('button')
+      let marker=buttons.get(g.index)
+      if(!marker){
+        const el=document.createElement('button')
         el.className='pin'
         el.innerHTML=`<span class="pin-icon"><img alt="" src="/atlas/${p.id}.webp"></span>`
         el.onfocus=()=>rotation(false)
         el.onpointerenter=e=>{if(rotating&&e.pointerType==='mouse')rotation(false)}
-        buttons.set(g.index,el);markers.append(el)
+        const peer=owners.get(g.index)??g.index
+        marker={el,peer,phase:recentered||reduce.matches?1:0,leaving:false}
+        buttons.set(g.index,marker);markers.append(el)
       }
+      // A reversing split reuses both the button and its current phase.
+      const {el}=marker
+      marker.leaving=false
+      if(recentered||g.index===active)marker.phase=1
       const members=g.members.join('-')
       if(el.dataset.members!==members){
         el.dataset.members=members
-        const many=g.members.length>1,face=el.firstElementChild!
-        face.querySelector('b')?.remove()
-        if(many)face.appendChild(document.createElement('b')).textContent=String(g.members.length)
+        const many=g.members.length>1
+        badge(el.firstElementChild!,g.members.length)
         el.title=many?g.members.map(i=>catalog[i].name).join(' · '):p.name+' · '+p.location.label+' · '+statusLabel[p.location.status]
         el.setAttribute('aria-label',many?'Explore '+g.members.length+' nearby trees, '+el.title:'View '+el.title)
         el.onclick=()=>{
@@ -186,18 +213,55 @@ export function botanicalGlobe(host:HTMLElement,selected:number,choose:(index:nu
           list.querySelector<HTMLButtonElement>('button')?.focus({preventScroll:true})
         }
       }
-      place(el,g);keep.add(g.index)
       el.classList.toggle('current',g.index===active)
     }
-    for(const [key,el] of buttons)if(!keep.has(key)){el.remove();buttons.delete(key)}
+    for(const [key,marker] of buttons){
+      const owner=next.get(key)
+      if(owner===key)continue
+      if(document.activeElement===marker.el){
+        const destination=owner===undefined?canvas:buttons.get(owner)?.el
+        ;(destination??canvas).focus({preventScroll:true})
+      }
+      if(owner===undefined||recentered){
+        marker.el.remove();buttons.delete(key)
+      }else{
+        marker.leaving=true
+        marker.peer=owner
+        marker.el.classList.remove('current')
+      }
+    }
+    owners=next;previous=groups;recentered=false
     const shown:{x:number,y:number}[]=[]
     tags.forEach(({position,el},i)=>{
       const p=project(position)
-      el.hidden=!p||p.x<50||p.x>width-50||i>8&&zoom<2.3||
-        groups.some(g=>Math.abs(p.x-g.x)<57&&Math.abs(p.y-g.y)<22)||
-        shown.some(q=>Math.abs(q.x-p.x)<84&&Math.abs(q.y-p.y)<17)
-      if(p&&!el.hidden){place(el,p);shown.push(p)}
+      const visible=p.alpha>0&&p.x>=50&&p.x<=width-50&&(i<=8||zoom>=2.3)&&
+        !groups.some(g=>Math.abs(p.x-g.x)<57&&Math.abs(p.y-g.y)<22)&&
+        !shown.some(q=>Math.abs(q.x-p.x)<84&&Math.abs(q.y-p.y)<17)
+      el.style.opacity=String(visible?p.alpha:0)
+      if(p.alpha>0)place(el,p)
+      if(visible)shown.push(p)
     })
+  }
+  function animateMarkers(dt:number){
+    animating=false
+    const step=reduce.matches?1:dt/transitionMs
+    for(const [index,marker] of buttons){
+      const {el,peer,leaving}=marker
+      marker.phase=T.MathUtils.clamp(marker.phase+(leaving?-step:step),0,1)
+      if(leaving&&!marker.phase){el.remove();buttons.delete(index);continue}
+      const p=project(places[index]),amount=smooth(marker.phase)
+      // Interpolate two live projections, never a stale screen coordinate.
+      // Once independent, a marker follows the globe with no easing lag.
+      if(amount<1){
+        const other=project(places[peer])
+        p.x+=(other.x-p.x)*(1-amount);p.y+=(other.y-p.y)*(1-amount)
+      }
+      const opacity=p.alpha*amount
+      el.style.opacity=opacity.toFixed(3)
+      el.inert=leaving||opacity<.18
+      place(el,p)
+      animating||=leaving||amount<1
+    }
   }
   function tick(ms:number){
     if(disposed)return
@@ -211,7 +275,10 @@ export function botanicalGlobe(host:HTMLElement,selected:number,choose:(index:nu
         velocity.multiplyScalar(decay)
         if(velocity.length()<.008)velocity.set(0,0)
       }
-      if(dirty){dirty=false;draw()}
+      if(dirty||animating){
+        if(dirty){dirty=false;draw()}
+        animateMarkers(dt)
+      }
     }
     last=ms;raf=requestAnimationFrame(tick)
   }
@@ -293,7 +360,7 @@ export function botanicalGlobe(host:HTMLElement,selected:number,choose:(index:nu
   get('[data-action=in]').onclick=()=>magnify(zoom*1.5)
   get('[data-action=out]').onclick=()=>magnify(zoom/1.5)
   get('[data-action=reset]').onclick=reset
-  const preference=()=>rotation(!reduce.matches)
+  const preference=()=>{rotation(!reduce.matches);dirty=true}
   reduce.addEventListener('change',preference)
   preference();center(selected);raf=requestAnimationFrame(tick)
   return {

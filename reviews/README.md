@@ -48,6 +48,17 @@ Stop the recording server and use **Compare frames** on the regular [verificatio
 
 With the dev server running, choose **Test exports** on the [root lifecycle checks](http://127.0.0.1:5173/tests/visual.html?lifecycle=root). The check reloads GLB and JSON for the bud, young shoot and sapling of each of the 28 trees with this route. Append `&only=robinia-pseudoacacia` to limit the run to one species. Use `node scripts/establishment.mjs` for the buttons, playback, pause and switching routes with the same seed.
 
+### Motion and lighting
+
+The [motion audit](motion.md) includes matched clips, annotated frames and timings. With Chrome and Playwright available as described under [Inspect review](#inspect-review), run the following from the checkout under review. The comparison directory must contain the corresponding app source, assets and dependencies.
+
+```sh
+node scripts/motion.mjs before /path/to/comparison-checkout all
+node scripts/motion.mjs after . all
+```
+
+Use `zoom`, `apple`, `trees`, `globe`, `clips`, `detail`, `live` or `profile` to isolate a pass. The script stores frames and JSON under `.cache/motion-audit/<label>`. Only the label `before` skips the new shadow and regrouping thresholds. Time the GPU passes separately from other browser jobs. The atlas checks in `scripts/atlas.mjs` exercise marker identity, reversal, focus, inertia and reduced motion. The regular test suite covers the replay clock, oriented contact, attachment continuity, seeking and juvenile ground clearance.
+
 ## Release 1.1.0 checks
 
 On 14 December 2026 the local browser matched all 205 reference views. The export run reopened 40 static GLBs and one instanced GLB, including a 3,840 × 3,405 PNG dimension check and JSON and CSV consistency checks. The GLB fixtures cover the five favorites, red mangrove, apple and cacao. The flowering examples check meshes in bloom and fruit at maturity. The replay test compares the final dispersal transform with the seedling at stage zero across all 40 species.

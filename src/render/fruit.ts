@@ -8,6 +8,14 @@ export function fruitGeometry(kind:FruitShape,detailed=false,form='',distant=fal
   const a=g.getAttribute('position')
   for(let i=0;i<a.count;i++){
     const x=a.getX(i),y=a.getY(i),z=a.getZ(i),az=Math.atan2(z,x)
+    if(form==='orange'){
+      // Round shoulders and a shallow stem socket, with just a trace
+      // of the blossom scar at the opposite pole.
+      const pole=x*x+z*z
+      const dent=y>0?.014*Math.exp(-130*pole):-.004*Math.exp(-160*pole)
+      a.setXYZ(i,x,y-dent,z)
+      continue
+    }
     const cherry=detailed&&form==='cherry'
     const r=cherry?1+.18*y-.13*y*y-.039*Math.exp(-72*(x+.08*z)**2)*Math.max(0,z*2):kind==='pear'?1-.61*y-.14*Math.cos(y*6-1):
       kind==='ribbed'?(1+.091*Math.cos(10*az))*(.97+.17*y-.44*y*y):

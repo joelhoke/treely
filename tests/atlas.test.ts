@@ -71,3 +71,23 @@ test('traveler’s leaves rise in two ranks while the coco de mer crown radiates
     }
   }
 })
+
+test('globe merges and splits use different distances with stable geographic representatives',()=>{
+  const at=(x:number)=>[{index:3,x,y:0},{index:7,x:0,y:0}]
+  let groups=clusters(at(43),50,[],7)
+  assert.equal(groups[0].index,7)
+  for(const gap of [49,52,50,56]){
+    groups=clusters(at(gap),50,groups)
+    assert.deepEqual(groups,[{x:0,y:0,index:7,members:[7,3]}])
+  }
+  groups=clusters(at(58),50,groups)
+  assert.equal(groups.length,2)
+  for(const gap of [52,48,51,49]){
+    groups=clusters(at(gap),50,groups,7)
+    assert.equal(groups.length,2)
+    assert.equal(groups.find(g=>g.index===3)?.x,gap)
+  }
+  groups=clusters(at(46),50,groups,7)
+  assert.deepEqual(groups[0].members,[7,3])
+  assert.deepEqual(clusters(at(46).slice(0,1),50,groups)[0].members,[3])
+})

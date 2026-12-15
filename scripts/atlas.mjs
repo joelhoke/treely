@@ -27,17 +27,34 @@ async function checkGlobeMotion(page,reduced){
   // Separate the maple from its neighbours, then restore the cluster.
   await page.fill('#search','acer saccharum')
   await page.waitForSelector('.pin.current:only-child:not(:has(b))')
-  await page.evaluate(()=>{
-    window.entries=0
-    document.querySelector('.markers').addEventListener('animationstart',e=>{
-      if(e.target.matches('.pin-icon'))window.entries++
-    })
-  })
   await page.fill('#search','')
   await page.waitForSelector('.pin.current b')
   assert.ok(await icon.evaluate(el=>el.isConnected),'Regrouping should preserve the maple icon')
   await page.waitForTimeout(250)
-  assert.equal(await page.evaluate(()=>window.entries>0),!reduced)
+  const movement=await page.evaluate(async()=>{
+    const canvas=document.querySelector('.earth canvas')
+    const frame=()=>new Promise(requestAnimationFrame)
+    const zoom=dy=>canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:dy}))
+    const current=()=>Array.from(document.querySelectorAll('.pin:not([inert])'))
+    const leaders=new Set(current().map(el=>el.dataset.members.split('-')[0]))
+    zoom(-440);await frame();await frame()
+    const split=Array.from(document.querySelectorAll('.pin')).filter(el=>!leaders.has(el.dataset.members.split('-')[0]))
+    const fading=split.some(el=>+el.style.opacity>0&&+el.style.opacity<.99)
+    const scaled=split.some(el=>getComputedStyle(el.firstElementChild).transform!=='none')
+    zoom(440);await frame()
+    const converging=split.some(el=>el.isConnected&&el.inert)
+    zoom(-440);await frame()
+    const reversed=split.some(el=>el.isConnected)
+    zoom(440)
+    for(let i=0;i<15;i++)await frame()
+    canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'Home'}))
+    await frame()
+    return {split:split.length,fading,scaled,converging,reversed}
+  })
+  assert(movement.split>0,'Zoom split at least one group')
+  assert.equal(movement.scaled,false)
+  if(!reduced)assert(movement.fading&&movement.converging&&movement.reversed,JSON.stringify(movement))
+  else assert(!movement.converging)
   assert.equal(await position(),left,'Recentring should cancel the glide')
 }
 try{

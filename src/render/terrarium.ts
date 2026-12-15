@@ -287,7 +287,7 @@ export function terrarium(scene:T.Scene,compact:boolean){
     lid.intensity.value=smooth((s.maturity-.75)/.24)*smooth(season/.21)*(1-smooth((season-.67)/.19))
     lid.tint.value.set(s.model.species.colors[2]).lerp(amber,smooth((season-.52)/.17)).multiplyScalar(.38)
     if(transition&&transition.parentOpacity>0)shadowBounds(s.height,s.spread,transition.worldOffset)
-    else shadowBounds(h,s.spread*(1-(transition?.environment??0)))
+    else shadowBounds(transition?.shadowHeight??h,s.spread*(1-(transition?.environment??0)))
   }
   function reflect(_gpu:T.WebGLRenderer,camera:T.PerspectiveCamera){
     if(!display)return

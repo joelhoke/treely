@@ -134,6 +134,8 @@ const restored = replay.sample(recipe)
 
 ## Verification and Blender
 
+The [motion and lighting audit](reviews/motion.md) pairs recordings of the blackwood zoom, apple impact, seedling handoff, juvenile leaf clearance and globe regrouping with frame measurements. See [how to rerun the temporal checks](reviews/README.md#motion-and-lighting).
+
 `npm test` checks the 160 sourced locations, four in-place openings, 480 legacy centerline and CSV fixtures, geographic search, contact and spring recovery, budget transitions, seed determinism, fruit size through ripening and replay, fruit and twig attachment through wind, continuity at release, stage transitions, measurement replay, cited facts, fruit drop and rebloom, fall speeds, both dispersal clocks, fade continuity, camera framing and focus on portrait and landscape screens, landing transforms for every flight, the Blender study mesh and the five review specimens. See [the rendering workflow](reviews/README.md) for the Blender commands, the photographic comparison and recording new baselines.
 
 With the dev server running, open [the browser checks](http://127.0.0.1:5173/tests/visual.html). **Compare frames** checks 996 views. **Test exports** reloads 216 static GLBs and two instanced GLBs, checks JSON and CSV records and verifies PNG dimensions. **Benchmark** measures 45 growing and 45 mature frames for each of 26 trees, including weeping willow, cork oak, two palms with contrasting leaves, fiddle-leaf fig and traveler’s tree. Desktop uses 1280 × 720 and compact uses 390 × 844. A narrow desktop canvas cannot establish physical phone performance.

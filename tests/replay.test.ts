@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import * as T from 'three'
-import {hasFlight,catalog,generateTree,contactAt,releaseAt,replayParent,fruitDevelopment,bloomTransition,seasonStops,dispersalSite} from '../src/engine/index.js'
+import {smooth,hasFlight,catalog,generateTree,contactAt,releaseAt,replayParent,fruitDevelopment,bloomTransition,seasonStops,dispersalSite} from '../src/engine/index.js'
 import {floweringStage} from '../src/lifecycle.js'
 import {makeDisplay} from '../src/render/bloom.js'
 import {dispersal} from '../src/render/dispersal.js'
@@ -12,6 +12,20 @@ import {fruitGeometry} from '../src/render/fruit.js'
 import {pericarp} from '../src/render/pericarp.js'
 import {structures} from '../src/render/structures.js'
 import {woodPoint} from '../src/render/attachment.js'
+
+test('sweet oranges keep a round rind and shallow poles at every level of detail',()=>{
+  const p=catalog.find(p=>p.form==='orange')!
+  for(const [detailed,distant] of [[true,false],[false,false],[false,true]]){
+    const g=fruitGeometry(p.display!.kind,detailed,p.form,distant)
+    const pos=g.getAttribute('position'),point=new T.Vector3()
+    for(let i=0;i<pos.count;i++){
+      const radius=point.fromBufferAttribute(pos,i).length()
+      assert.ok(Math.abs(radius-.5)<.015,'orange rind at vertex '+i)
+    }
+    assert.ok(pos.getY(0)<.5&&pos.getY(pos.count-1)<-.49)
+    g.dispose()
+  }
+})
 
 test('rambutan hairs follow the collapsing rind and rewind with it',()=>{
   const p=catalog.find(p=>p.form==='rambutan')!
@@ -63,16 +77,16 @@ function checkFraming(object:T.Object3D,camera:T.PerspectiveCamera,focus:T.Vecto
   assert.ok(nearest>=focus.x-1e-8&&farthest<=focus.y+1e-8,label+' falls outside focus')
 }
 
-for(const pacing of ['physical','cinematic'] as const)test(`all species stay framed and sharp in ${pacing} flight and match germination at landing`,()=>{
+for(const [pacing,seed] of [['physical',42],['cinematic',42],['cinematic',179]] as const)test(`all species (seed ${seed}) stay framed and sharp in ${pacing} flight and match germination at landing`,()=>{
   // The carrier shares its geometry and materials with the opening seedling.
   // Exercise those real meshes without needing a browser or WebGL context.
   const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
   Object.defineProperty(globalThis,'document',{value:{createElement:()=>createCanvas(512,512)},configurable:true})
   try{
     for(const species of catalog.filter(p=>hasFlight(p.origin))){
-      const model=generateTree({species:species.id,seed:42})
+      const model=generateTree({species:species.id,seed})
       const adult=model.sample({maturity:1})
-      const group=new T.Group(),sprout=germination(species,42)
+      const group=new T.Group(),sprout=germination(species,seed)
       const organ=makeOrgan(sprout,null,adult)
       const parent={group,organ}
       group.add(sprout.group,organ.group)
@@ -100,6 +114,7 @@ for(const pacing of ['physical','cinematic'] as const)test(`all species stay fra
           if(fruit){
             const connection=fruit.worldToLocal(point(stalk,1))
             assert.ok(connection.length()<.49,species.id+' tracked stalk enters skin')
+            if(species.form==='orange')assert.ok(connection.y>.46&&connection.y<.486,'stalk seated in orange socket')
           }
         }
         const ripe=model.sample({maturity:1,season:.656})
@@ -177,13 +192,24 @@ for(const pacing of ['physical','cinematic'] as const)test(`all species stay fra
             if(fruit)checkFraming(fruit,camera,pose.focus,label)
             const {fall,releaseHeight}=shot.timing
             const seconds=shot.timing.secondsAt(time)-shot.timing.approachSeconds
-            const height=releaseHeight-fall.at(shot.timing.physicalElapsed(seconds)).distance
+            const support=(shot.touchdown-shot.timing.contactHeight)*smooth(seconds/shot.timing.airborneSeconds)
+            const height=releaseHeight-fall.at(shot.timing.physicalElapsed(seconds)).distance+support
             assert.ok(Math.abs(unit.parent!.position.y-height)<1e-8,label)
             if(fruit)assert.ok(Math.abs(fruit.position.y-height)<1e-8,label)
             if(time<contactAt)assert.equal(pose.impact+pose.floating,0)
             else if(species.form==='mangrove')assert.equal(pose.impact,1)
           }
           if(time===contactAt){
+            if(species.origin.route!=='propagule'&&species.origin.kind!=='float'){
+              const bounds=fruit?new T.Box3().setFromBufferAttribute(fruit.geometry.getAttribute('position')):
+                new T.Box3().setFromObject(unit,true)
+              if(fruit){
+                const point=new T.Vector3(),vertices=fruit.geometry.getAttribute('position')
+                bounds.makeEmpty()
+                for(let i=0;i<vertices.count;i++)bounds.expandByPoint(point.fromBufferAttribute(vertices,i).applyMatrix4(fruit.matrixWorld))
+              }
+              assert.ok(Math.abs(bounds.min.y)<1e-6,species.id+' oriented contact '+bounds.min.y)
+            }
             shot.showParent(false)
             assert.ok(!group.visible&&unit.parent!.visible&&unit.visible)
             if(fruit)assert.ok(fruit.visible)

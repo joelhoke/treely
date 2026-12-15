@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {replayParent,replayTiming,releaseMotion,smooth,mix,type Specimen} from '../engine/index.js'
 import {gravity,contactAt,releaseAt,type DispersalPacing} from '../engine/dispersal.js'
+import {impact as landingImpact,supportSurface} from './impact.js'
 import type {Plant} from './plants.js'
 const V=T.Vector3,pi=Math.PI
 // Keep a moving target at the same relative position in the picture as
@@ -20,31 +21,19 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
   const group=new T.Group(),fruitShadow=new T.Vector4(0,0,1,0)
   const burst=p.form==='sandbox'
   const drift=(burst?.43:wing?.22:.041)*s.height
-  const up=new V(0,1,0)
   const offset=new V(start.x-drift,0,start.z+.14*drift)
   const worldOffset=new V(),dropped=new V(),look=new V(),cam=new V(),arrival=new V()
 
   const center=new V(),direction=new V(),delta=new V(),focus=new T.Vector2()
-  const adjust=new T.Quaternion(),tilt=new T.Quaternion()
-  const spin=wing?Math.max(1,Math.round(airborneSeconds*(o.kind==='cotton'?.58:2.3))):1
+  const landing=prop?undefined:landingImpact(s,timing,plant.organ.ripeWings??supportSurface(fruit??unit),from,rest)
+  const touchdown=landing?.height??contactHeight
+  const orientation=new T.Quaternion()
   const flyingSpan=carrier?releaseSpan:size
+  const seedHeight=Math.max(seed.height,seed.seedling.length*(o.kind==='samara'?3.8:1.4),.001)
   // Let the seed fall clear of the wall before following it into macro.
   // A larger change of scale needs a longer pull, even on a short drop.
   const clear=Math.min(.12*airborneSeconds,Math.sqrt(releaseSpan/gravity))
   const follow=Math.min(.8*airborneSeconds-clear,.52+.32*Math.log(releaseSpan/flyingSpan))
-  const reboundSpeed=Math.min(fall.at(fall.seconds).speed*(carrier?.085:.13),Math.sqrt(2*gravity*size*.17))
-  function rebound(seconds:number){
-    if(prop)return -.056*size*Math.sin(seconds*17)*Math.exp(-seconds*5)
-    if(wing)return 0
-    let speed=reboundSpeed
-    for(let i=0;i<2;i++){
-      const length=2*speed/gravity
-      if(seconds<length)return seconds*(speed-.5*gravity*seconds)
-      seconds-=length
-      speed*=.36
-    }
-    return 0
-  }
   function showParent(show:boolean){
     plant.group.visible=show
   }
@@ -68,50 +57,38 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
     }
     dropped.copy(start).add(worldOffset)
     const decay=carrier?smooth((exposure-.15)/.55):1
-    const floor=mix(contactHeight,end.y,decay)
-    const lift=rebound(sinceContact)*(1-w)
+    const pose=landing?.evaluate(orientation,v,elapsed,sinceContact)
+    const lift=pose?.lift??(-.056*size*Math.sin(sinceContact*17)*Math.exp(-sinceContact*5)*(1-w))
+    const ground=pose?.ground??end.y
+    // Resolve the difference between the clock's nominal radius and the
+    // oriented support over the flight, preserving speed at both anchors.
+    const flightY=start.y-fall.height*(1-q)+(touchdown-contactHeight)*smooth(v)
     if(v>0){
-      const driftPhase=burst?v*(1.6-.6*v):wing?v*(1-Math.exp(-elapsed*5)):v*v
-      const progress=wing?driftPhase/(1-Math.exp(-airborneSeconds*5)):driftPhase
+      const progress=burst?v*(1.6-.6*v):wing?v*(1-Math.exp(-elapsed*5))/(1-Math.exp(-airborneSeconds*5)):smooth(v)
       dropped.x=mix(dropped.x,end.x,progress)+(wing?Math.sin(elapsed*4)*size*.49*Math.sin(v*pi):0)
       dropped.z=mix(dropped.z,end.z,progress)
-      dropped.y=mix(floor,start.y,q)+lift
+      if(landing&&pose)dropped.addScaledVector(landing.travel,progress*pose.remaining)
+      dropped.y=v<1?flightY:ground+lift
     }
     if(!attached){
       unit.visible=true;unit.scale.setScalar(1)
       unit.position.copy(dropped)
-      // Gravity acts on the center of mass. Spin and tilt evolve separately.
-      const opening=wing?smooth(elapsed/.36):smooth((v-.09)/.91)
-      unit.quaternion.slerpQuaternions(from,rest,opening)
-      if(fruit){
-        // Until the pulp opens the kernel shares the fruit’s orientation.
-        unit.quaternion.slerpQuaternions(from,rest,decay)
-        unit.quaternion.premultiply(tilt.setFromAxisAngle(direction.set(0,0,1),.32*Math.sin(v*pi)))
-      }else if(!prop){
-        const turn=wing?v-.026*Math.sin(2*pi*v):smooth(v)
-        adjust.setFromAxisAngle(up,2*pi*spin*turn)
-        unit.quaternion.premultiply(adjust)
-        if(wing){
-          tilt.setFromAxisAngle(direction.set(1,0,0),.39*Math.sin(6*elapsed)*Math.sin(pi*v))
-          unit.quaternion.premultiply(tilt)
-        }else{
-          const rock=.37*Math.sin(2*pi*v+.59)*Math.sin(pi*v)**2
-          unit.quaternion.premultiply(tilt.setFromAxisAngle(direction.set(1,0,0),rock))
-        }
-      }
-      if(fruit&&carrier){
-        // Fruit and seed share a centre through impact. Pulp collapses around
-        // the seed, leaving it in the same spot as the first growth frame.
+      if(!pose)unit.quaternion.slerpQuaternions(from,rest,smooth((v-.09)/.91))
+      else if(fruit&&carrier&&landing){
         fruit.position.copy(dropped)
-        fruit.position.y+=contactHeight-floor
-        fruit.rotation.order='ZYX'
-        fruit.rotation.y=1.38*(elapsed-.12*(1-Math.exp(-elapsed/.12))+.09*(1-Math.exp(-sinceContact/.09)))
-        fruit.rotation.z=.32*Math.sin(v*pi)
-        fruit.scale.set(carrier.fruitWidth,carrier.fruitLength,carrier.fruitWidth)
+        fruit.quaternion.copy(orientation)
+        fruit.scale.copy(pose.scale)
         fruit.visible=exposure<.96
-        coating!.update(exposure)
-        fruitShadow.set(fruit.position.x,fruit.position.z,.56*carrier.fruitWidth,
-          (1-smooth((exposure-.55)/.38))*(1-smooth((fruit.position.y-contactHeight)/size)))
+        const bruise=landing.damage*smooth(sinceContact/.13)
+        coating!.update(exposure,bruise,landing.spot)
+        unit.quaternion.copy(orientation).multiply(from).slerp(rest,decay)
+        unit.position.y=mix(dropped.y,end.y,decay)
+        fruitShadow.set(dropped.x,dropped.z,.54*carrier.fruitWidth,
+          .57*(1-smooth((exposure-.55)/.38))*(1-smooth((dropped.y-ground)/size)))
+      }else{
+        unit.scale.copy(pose.scale)
+        unit.quaternion.copy(orientation)
+        if(v===1)unit.position.y=mix(dropped.y,end.y,smooth((sinceContact-.48)/.47))
       }
     }else fruitShadow.w=0
 
@@ -131,18 +108,26 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
     eye.normalize()
     const pull=1+(wing?.36:.2)*Math.sin(pi*v)**2
     const height=2*near*pull*Math.tan(camera.fov*pi/360)/ratio
-    center.copy(subject.center).applyQuaternion(unit.quaternion).add(dropped)
+    center.copy(subject.center).applyQuaternion(unit.quaternion).add(attached?dropped:unit.position)
     // Keep the nutlet steady while the wing rotates around it.
     look.copy(dropped).addScaledVector(releaseOffset,.76*(1-track)*bodySize/releaseSpan)
     if(ripe<1)look.lerp(delta.copy(plant.organ.aim).add(worldOffset),1-ripe)
-    look.y-=lift
+    if(landing&&pose){
+      // Frame the midpoint of the roll. Hold this aim through the first
+      // bounce, including changes in radius as an asymmetric body turns.
+      if(v===1)look.set(end.x,touchdown,end.z).addScaledVector(landing.travel,.46)
+      else look.addScaledVector(landing.travel,(.46-pose.remaining)*smooth(v))
+    }else look.y-=lift
     // Let gravity lead the camera by a fraction of the frame as the
     // seed breaks free. Rebounds happen independently of the lens.
     const lag=-Math.expm1(-fall.height*(1-q)/(.15*height))*(1-smooth(elapsed/Math.min(.62,.58*airborneSeconds)))
     look.y+=height*((wing?0:-.065)*u*(1-smooth(v*2.45))+.118*smooth(1-q)+(wing?.083:.15)*lag)
+    // Anticipate the floor, leaving room for the subject to travel
+    // through the lower part of the frame on the last airborne samples.
+    look.y-=.19*height*smooth((v-.68)/.24)*(1-Math.exp(-Math.max(0,flightY-touchdown)/(.35*height)))
     look.x-=height*.067*Math.sin(pi*v)**2
     target.lerp(look,dolly)
-    const settle=carrier?smooth((exposure-.51)/.49):smooth((sinceContact-.085)/(timing.settleSeconds-.085))
+    const settle=carrier?smooth((exposure-.56)/.44):smooth((sinceContact-.29)/(timing.settleSeconds-.29))
     const landingDistance=arrival.subVectors(landingEye,landingAim).length()
     target.lerp(landingAim,travel(distance*pull,landingDistance,settle))
     eye.lerp(arrival.normalize(),settle).normalize()
@@ -175,7 +160,10 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
     const impact=prop&&t>=contactAt?Math.exp(-5*sinceContact)*(1-w):0
     const floating=prop?smooth(sinceContact/.23):0
     const environment=smooth(((1-q)-.39)/.57)
-    return {blur:close?.82+.18*u:u,impact,floating,parentOpacity,focus,environment,worldOffset,fruitShadow}
+    // Hold the fruit-sized light through impact. Tighten it only when
+    // the wall has decayed, ending on the exact growth-zero projection.
+    const shadowHeight=mix(Math.max(seedHeight,2.42*flyingSpan),seedHeight,settle)
+    return {shadowHeight,blur:close?.82+.18*u:u,impact,floating,parentOpacity,focus,environment,worldOffset,fruitShadow}
   }
   function dispose(){
     plant.group.position.set(0,0,0);plant.group.visible=true
@@ -183,7 +171,7 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
     plant.organ.update(s,true,0,0,-1)
     group.removeFromParent()
   }
-  return {group,seed,timing,move,showParent,dispose}
+  return {group,seed,timing,touchdown,move,showParent,dispose}
 }
 export type ReplayFrame=ReturnType<ReturnType<typeof dispersal>['move']>
 export type ReplayScene=ReplayFrame & {seed:Specimen}

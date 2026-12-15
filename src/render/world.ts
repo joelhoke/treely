@@ -198,13 +198,14 @@ export function shadowLight(compact:boolean,dir:T.Vector3){
   source.castShadow=true
   source.shadow.mapSize.set(resolution,resolution)
   source.shadow.bias=-.00029
-  source.shadow.radius=2
+  // PCFSoft uses a fixed footprint. Keep the map in plant coordinates
+  // through an orbit and scale the clip planes down to millimetre seeds.
   function shadowBounds(h:number,w:number,offset?:T.Vector3){
     const extent=Math.max(h*.76,w*.73)
     source.target.position.set(offset?.x??0,h*.5,offset?.z??0)
     source.position.copy(source.target.position).addScaledVector(dir,extent*2.2)
     const cam=source.shadow.camera
-    cam.near=.001;cam.far=extent*4.5;cam.left=cam.bottom=-extent;cam.right=cam.top=extent
+    cam.near=extent*.05;cam.far=extent*4.5;cam.left=cam.bottom=-extent;cam.right=cam.top=extent
     cam.updateProjectionMatrix()
     source.shadow.normalBias=extent*.00145
   }
@@ -282,7 +283,7 @@ export function environment(scene:T.Scene,compact:boolean,blades:T.BufferGeometr
     // Keep the parent's entire shadow in the map as the camera descends.
     // Shrinking its projection around the seed would clip the tree mid-fade.
     if(transition&&transition.parentOpacity>0)shadowBounds(s.height,s.spread,transition.worldOffset)
-    else shadowBounds(h,w)
+    else shadowBounds(transition?.shadowHeight??h,w)
     fog.color.set(p.sky)
     // A portrait viewport or open panel backs the camera away from the
     // specimen. Keep the same depth of haze behind the tree as it moves.

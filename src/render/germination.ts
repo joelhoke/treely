@@ -1,8 +1,10 @@
 import {rootSucker,type ParentBark} from './sucker.js'
+import {shootRadius,woodPoint} from './attachment.js'
+import {supportSurface} from './impact.js'
 import {restingShell} from '../engine/dispersal.js'
 import {blueAril} from './traveler.js'
 import * as T from 'three'
-import {randomSource,clamp,smooth,type Specimen,type Species} from '../engine/index.js'
+import {randomSource,clamp,mix,smooth,type Specimen,type Species} from '../engine/index.js'
 const {cos,sin,PI}=Math
 const V=T.Vector3
 const attr=(a:number[],n:number)=>new T.Float32BufferAttribute(a,n)
@@ -37,7 +39,7 @@ function blade(slender:boolean) {
 }
 // Dimensions in this group are fractions of dispersal-unit length. The
 // magnification for a 2 mm birch seed is set by the camera, never the mesh.
-export function germination(p:Species,seed:number,bark?:ParentBark){
+export function germination(p:Species,seed:number,bark?:ParentBark,timber?:T.BufferGeometry){
   if(p.origin.route==='sucker')return rootSucker(p,seed,bark)
   const group=new T.Group(),shell=new T.Group()
   const o=p.origin,acorn=o.kind==='acorn',palm=o.route==='palm',prop=o.route==='propagule'
@@ -96,20 +98,23 @@ export function germination(p:Species,seed:number,bark?:ParentBark){
   }
   coat.computeVertexNormals()
   const body=mesh(shell,coat,skin)
-  let upper:T.Mesh|undefined
-  if(pit){
+  let upper:T.Mesh|undefined,inside:T.Mesh|undefined
+  if(pit||lift||palm||o.route==='retained'&&!floater){
     // Split the lathed surface on the suture. Hinge the upper half at
     // the far end while a radicle and shoot emerge at the near end.
-    const rim=coat.clone(),index=coat.index!.array
+    const rim=coat.clone(),kernel=coat.clone(),index=coat.index!.array
     const half=index.length/2
     rim.setIndex(new T.BufferAttribute(index.slice(half),1))
     coat.setIndex(new T.BufferAttribute(index.slice(0,half),1))
     skin.side=T.DoubleSide
     upper=mesh(shell,rim,skin)
     upper.rotation.z=-PI/2
-    const inside=mesh(shell,new T.SphereGeometry(1,28,16),new T.MeshStandardMaterial({color:p.form==='avocado'?'#e7d295':'#b28a53'}))
-    inside.scale.set(.435,o.width*.31,o.width*.31)
-    inside.position.x=-.49
+    // Follow every cross-section, including the flattened floaters and
+    // deeply notched grains. A generic ellipsoid can pierce a closed coat.
+    inside=mesh(shell,kernel,new T.MeshStandardMaterial({color:p.form==='avocado'?'#e7d295':'#b28a53'}))
+    inside.name='Seed interior'
+    inside.rotation.z=-PI/2
+    inside.scale.set(.82,1,.82)
   }
   shell.name='Dispersal unit'
   if(prop){
@@ -174,43 +179,70 @@ export function germination(p:Species,seed:number,bark?:ParentBark){
       hair.rotation.z=1.02+.86*rnd();hair.scale.set(.012,.61+rnd()*.7,.012)
     }
   }
-  const green=new T.MeshStandardMaterial({color:0x95ad4c,roughness:.82})
+  const support=supportSurface(shell)
+  const green=new T.MeshLambertMaterial({color:0x95ad4c})
   const ivory=new T.MeshStandardMaterial({color:0xf5d8a2})
   const bladeMat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.83})
   const traveler=p.form==='traveler'
-  const n=o.cotyledons||(traveler?1:palm?3:2)
-  const thin=n>3||p.form==='maple'||o.route==='spear'&&!traveler
-  const sheet=blade(thin)
-  const leaves=Array.from({length:n},()=>mesh(group,sheet,bladeMat))
-  const normal=new V(),side=new V(),tangent=new V()
-  function tube(material:T.Material){
-    const res=20,N=9
-    const g=new T.BufferGeometry()
-    const idx:number[]=[]
-    for(let i=1;i<=res;i++)for(let j=0;j<N;j++){
-      const k=i*N+j,r=i*N+(j+1)%N
-      idx.push(k-N,r-N,r,k-N,r,k)
+  const cotyledons=o.cotyledons
+  const n=cotyledons+(traveler?1:palm?3:2)
+  const thin=cotyledons>3||p.form==='maple'||o.route==='spear'&&!traveler
+  const sheet=blade(thin),first=thin?blade(cotyledons>3||o.route==='spear'):sheet
+  const leaves=Array.from({length:n},(_,i)=>{
+    const cot=i<cotyledons
+    const leaf=mesh(group,cot?sheet:first,bladeMat)
+    leaf.name=cot?'Cotyledon':'First true leaf'
+    return leaf
+  })
+  const normal=new V(),side=new V(),tangent=new V(),front=new V(0,0,1)
+  function tube(material:T.Material,name:string){
+    const res=20,N=material===green&&timber?64:12
+    const g=new T.BufferGeometry(),idx:number[]=[]
+    const ends=(res+1)*N
+    for(let j=0;j<N;j++){
+      const next=(j+1)%N
+      idx.push(ends,next,j,ends+1,res*N+j,res*N+next)
+      for(let i=1;i<=res;i++){
+        const k=i*N+j,r=i*N+next
+        idx.push(k-N,r-N,r,k-N,r,k)
+      }
     }
-    const pos=new T.BufferAttribute(new Float32Array((res+1)*N*3),3)
+    const pos=new T.BufferAttribute(new Float32Array((ends+2)*3),3)
     g.setAttribute('position',pos);g.setIndex(idx)
-    const stem=mesh(group,g,material)
-    stem.frustumCulled=false
-    return (curve:T.CubicBezierCurve3,radius:number,visible:boolean)=>{
-      stem.visible=visible
+    const tube=mesh(group,g,material),pt=new V(),base=new V(),top=new V()
+    tube.name=name;tube.frustumCulled=false
+    return (curve:T.CubicBezierCurve3,radius:number,visible:boolean,join=0)=>{
+      tube.visible=visible
       if(!visible)return
-      const pt=new V()
+      pos.setXYZ(ends,...curve.v0.toArray());pos.setXYZ(ends+1,...curve.v3.toArray())
       for(let i=0;i<=res;i++){
         const t=i/res
         curve.getPoint(t,pt);curve.getTangent(t,tangent)
-        normal.crossVectors(tangent,new V(0,0,1)).normalize()
+        normal.crossVectors(tangent,front).normalize()
         side.crossVectors(tangent,normal).normalize()
         const rr=radius*(1-.32*t)
         for(let j=0;j<N;j++){
           const f=j*PI*2/N
-          pos.setXYZ(i*N+j,pt.x+rr*(cos(f)*normal.x+sin(f)*side.x),pt.y+rr*(cos(f)*normal.y+sin(f)*side.y),pt.z+rr*(cos(f)*normal.z+sin(f)*side.z))
+          base.copy(normal).multiplyScalar(cos(f)).addScaledVector(side,sin(f)).multiplyScalar(rr)
+          if(join&&timber){
+            const rings=timber.getAttribute('position')
+            top.fromBufferAttribute(rings,j).multiplyScalar(radius*(1-t))
+            top.addScaledVector(tangent.fromBufferAttribute(rings,N+1+j),radius*.68*t)
+            base.lerp(top,join)
+          }
+          pos.setXYZ(i*N+j,pt.x+base.x,pt.y+base.y,pt.z+base.z)
         }
       }
       pos.needsUpdate=true;g.computeVertexNormals()
+      if(join&&timber){
+        const normals=g.getAttribute('normal'),rings=timber.getAttribute('normal')
+        for(let i=0;i<ends;i++){
+          const t=Math.floor(i/N)/res
+          base.fromBufferAttribute(rings,i%N).lerp(top.fromBufferAttribute(rings,N+1+i%N),t)
+          normal.fromBufferAttribute(normals,i).lerp(base,join).normalize()
+          normals.setXYZ(i,normal.x,normal.y,normal.z)
+        }
+      }
     }
   }
   // A compact section of the germination site recedes before the woody graph.
@@ -256,11 +288,13 @@ export function germination(p:Species,seed:number,bark?:ParentBark){
       needle.position.set(-.49+1.3*cos(angle),.065,1.21*sin(angle))
     }
   }
-  const stem=tube(green),root=tube(ivory)
-  const roots=Array.from({length:prop?7:0},()=>tube(ivory))
+  const stem=tube(green,'Emerging shoot'),root=tube(ivory,'Radicle')
+  const roots=Array.from({length:prop?7:0},()=>tube(ivory,'Anchor root'))
   const lean=.73+.42*rnd(),curl=rnd()-.5
   const unfurl=leaves.map(()=>({delay:.013*rnd(),roll:.38*(rnd()-.5)}))
-  function update(s:Specimen,foliage:boolean){
+  const mouth=new V(),junction=new V(),tip=new V(),pivot=new V(),ground=new V()
+  const shellCenter=new V(),atNode=new V()
+  function update(s:Specimen,foliage:boolean,time=0,wind=0){
     const m=s.maturity,v=s.seedling
     group.visible=v.visible
     if(!group.visible)return
@@ -272,26 +306,50 @@ export function germination(p:Species,seed:number,bark?:ParentBark){
     const water=v.water/L
     const e=v.extension/L,base=prop?0:floater?Math.max(rest.base,water+.27*rest.base):rest.base
     const arch=sin(PI*v.rise)*lean,hook=lift?arch:.34*arch
-    const tip=new V(.23*hook,Math.max(base,e),.39*curl*hook)
-    const drop=pit?0:v.release
-    if(upper){
-      const split=smooth((m-.012)/.059)*(p.form==='avocado'?.54:.36)
+    const drop=lift?clamp((m-.108)/.043):0
+    const r=shootRadius(s)/L,rootRadius=.68*r*smooth(v.root*4)
+    const split=upper?smooth((m-(floater?.052:.008))/.047)*(p.form==='avocado'?.49:pit?.31:.16):0
+    if(upper&&inside){
       upper.rotation.z=-PI/2+split
       upper.position.set(cos(split)-1,sin(split),0)
+      // The embryo moves with the kernel as the coat opens. Keep the
+      // junction just inside its nose, even on wide-opening stones.
+      const tilt=split*.5
+      inside.rotation.z=-PI/2+tilt
+      inside.position.set(cos(tilt)-1,sin(tilt),0)
+      mouth.set(0,-.2*rootRadius,0).applyQuaternion(inside.quaternion).add(inside.position)
     }
     const buried=smooth((m-.218)/.089)
-    shell.visible=buried<1
-    // The empty coat peels off to one side before falling past the
-    // cotyledons. A short roll decays on the ground beside the stem.
-    const tumble=sin(PI*drop),slip=lift?1-smooth((drop-.07)/.86):0
-    const roll=lift?smooth((m-.14)/.022):0
-    shell.position.set(prop?v.drift/L:tip.x*slip+1.35*drop+.18*roll,
-      prop?Math.max(e,.82*v.rise):base+(lift?(tip.y-base)*(1-drop*drop)+.22*tumble:0),
-      tip.z*slip-drop*(.32+.27*curl))
-    shell.rotation.set(.28*tumble,drop*(.31+.41*curl)+.27*roll,prop?v.pitch:rest.angle+(lift?-1.36*v.rise+drop*1.36+.27*tumble:0))
-    if(floater){
-      shell.position.x+=v.drift/L
-      shell.rotation.z+=.11*sin(m*94)*(v.drift/L)
+    shell.visible=prop?!s.active:buried<1
+    shell.rotation.set(0,0,prop?v.pitch:rest.angle-(lift?1.36*v.rise:0))
+    if(floater)shell.rotation.z+=.11*sin(m*94)*(v.drift/L)
+    shell.position.set(prop||floater?v.drift/L:0,prop?Math.max(e,.82*v.rise):base,0)
+    junction.copy(mouth).applyQuaternion(shell.quaternion).add(shell.position)
+    tip.set(.23*hook,e,.39*curl*hook)
+    if(lift){
+      tip.y=Math.max(junction.y,e)
+      if(floater)tip.x+=v.drift/L
+      shell.position.add(tip).sub(junction)
+      junction.copy(tip)
+      if(drop>0){
+        // Peel away from the axis, accelerate under gravity, then tumble
+        // about the centre. The lower rim follows the soil as it rocks.
+        shellCenter.set(-.5,0,0).applyQuaternion(shell.quaternion).add(shell.position)
+        const peel=smooth(drop/.39),flight=clamp((drop-.2)/.8)
+        const roll=smooth((m-.151)/.023),rock=sin(roll*PI*2)*(1-roll)
+        shellCenter.x-=.64*peel+.67*drop+.18*roll
+        shellCenter.z-=drop*(.4+.27*curl)
+        shell.rotation.set(.39*sin(PI*drop)+.13*rock,(.31+.41*curl)*drop+.28*roll,
+          rest.angle-1.36+1.36*drop+.23*sin(PI*drop)+.14*rock)
+        pivot.set(-.5,0,0).applyQuaternion(shell.quaternion)
+        const floor=support(shell.quaternion,shell.scale)+pivot.y
+        shellCenter.y=mix(shellCenter.y+.2*sin(PI*drop),floor,flight*flight)+.073*Math.abs(rock)
+        shell.position.copy(shellCenter).sub(pivot)
+      }
+    }else if(!prop){
+      // Grow from the kernel toward the first node on all three axes.
+      // A short palm shoot must clear even a tall nut before bending away.
+      tip.addScaledVector(junction,1-v.rise)
     }
     if(prop){
       tip.copy(shell.position)
@@ -303,28 +361,52 @@ export function germination(p:Species,seed:number,bark?:ParentBark){
       }
     }
     shell.position.y-=buried*(prop?1.1:o.width*.91)
-    const r=clamp(.0013/L,.028,.126)
-    const h=tip.y
-    const shoot=smooth((m-.029)/.026)*(1-smooth((m-.19)/.067))
-    stem(new T.CubicBezierCurve3(new V(),new V(-.25*hook,h*.53,0),new V(-.66*hook,h*.78+.76*hook,.32*curl*hook),tip),
-      (palm?.059:r)*shoot,!prop&&shoot>0)
-    const baseY=base*(1-v.rise),radicle=smooth(v.root*4)*(1-smooth((m-.18)/.08))
-    root(new T.CubicBezierCurve3(new V(0,baseY,0),new V(.34*v.root,baseY,0),new V(.24*v.root,baseY-.43*v.root,.12*v.root),new V(.26*v.root,baseY-(fork?3.1:.89)*v.root,.17*v.root)),
-      r*.68*radicle,!prop&&!palm&&radicle>0)
-    const len=palm?.87:prop?.26:clamp(.043/L,.54,5.6)
+    // A radicle first emerges through the aperture. The shoot grows
+    // between that same junction and the seed as the hypocotyl lifts.
+    ground.copy(junction).multiplyScalar(1-smooth(v.rise*(lift?4.2:1.28)))
+    const shoot=new T.CubicBezierCurve3(ground,ground.clone().lerp(tip,.36).add(new V(-.26*hook,0,0)),
+      ground.clone().lerp(tip,.74).add(new V(-.64*hook,.53*hook,.31*curl*hook)),tip)
+    if(!lift){
+      // A retained seed stays beside the stem. Bend out of the opening
+      // at the tip of the shoot without curling back through the kernel.
+      shoot.v1.x=shoot.v2.x=ground.x
+      shoot.v1.z=shoot.v2.z=ground.z
+    }
+    // Turn the root onto the shoot's tangent as the two meet. The young
+    // shoot starts at the root's width and thickens as it straightens.
+    const emergence=smooth(v.rise*7)
+    const exit=new V(.16,-.08,0).lerp(new V().subVectors(ground,shoot.v1).setLength(.21),emergence)
+    const rootTip=new V(.18*v.root,base*(1-v.rise)-(fork?3.1:.98)*v.root,.12*v.root)
+    const radicle=rootRadius*(1-smooth((m-.18)/.08))
+    root(new T.CubicBezierCurve3(ground,exit.multiplyScalar(v.root).add(ground),
+      rootTip.clone().add(new V(.08*v.root,.38*v.root,0)),rootTip),radicle,!prop&&radicle>0)
+    const girth=r*mix(.68,1,smooth(v.rise)),join=smooth((m-.11)/.025)
+    stem(shoot,girth*emergence,!prop&&!s.active&&emergence>0,join)
+    if(s.active)woodPoint(atNode,s,4,time,wind).divideScalar(L)
+    // On palms the first blades stay on the elongating leader while
+    // there is too little space between frond nodes for open leaflets.
+    const len=palm?.87+.18*Math.max(0,s.height/L-1):prop?.26:clamp(.043/L,.54,5.6)
     for(let i=0;i<n;i++){
-      const leaf=leaves[i]
+      const leaf=leaves[i],cot=i<cotyledons,j=cot?i:i-cotyledons
       const {delay,roll}=unfurl[i]
-      const opening=smooth((m-(prop?.096:.086)-delay)/.055)
-      const spent=smooth((m-.199-.019*(i%3))/.069)
+      const start=cot?(lift?.112:.086):cotyledons?.128:prop?.096:.083
+      const opening=smooth((m-start-delay*.52-(cot?.001:.014)*j)/(cot?.031:.046))
+      const spent=smooth((m-(cot?.165:palm?.211:.202)-.008*(j%4))/.056)
       leaf.visible=foliage&&opening>0&&spent<1
       if(!leaf.visible)continue
-      const spread=(traveler?.36:palm?.45:prop?.92:n>3?1.32:1.04)*smooth((opening-.08)/.92)
+      const rank=cot?cotyledons:n-cotyledons
+      const insertion=cot?.867:1-.066*(rank-1-j)
+      if(s.active){
+        const node=Math.max(.00001,s.centers[5]/L)
+        leaf.position.copy(atNode).multiplyScalar(insertion*(palm?1:Math.min(1,e/node)))
+      }else if(prop)leaf.position.copy(tip)
+      else shoot.getPoint(insertion,leaf.position)
+      const spread=(traveler?.39:palm?.51:prop?.92:cot?1.24:.88)*opening
+      const angle=1.29+(cot?0:PI/2)+j*2*PI/rank
       leaf.rotation.order='YXZ'
-      leaf.rotation.set(spread*(1+.08*sin(i*51.3))+.22*smooth((m-.16)*12)+.69*spent,
-        i*2*PI/n+1.29+roll*(1-opening),.05*sin(i)+roll*sin(PI*opening))
-      leaf.position.copy(tip)
-      const length=len*(.86+.14*sin(i*8.6))*opening*(1-spent)
+      leaf.rotation.set(.19+spread*(1+.08*sin(i*51.3))+.32*spent,
+        angle+roll*(1-opening),.05*sin(i)+roll*sin(PI*opening))
+      const length=Math.min(len*(cot?.83:1),leaf.position.y*1.4)*(.88+.12*sin(i*8.6))*opening*(1-spent)
       leaf.scale.set(length*(.21+.79*opening),length,length)
     }
   }

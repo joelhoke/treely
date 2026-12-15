@@ -6,6 +6,7 @@ import {woodPoint} from './attachment.js'
 import {leafTile,type LeafSurface} from './textures.js'
 import {flowerStudy} from './flower.js'
 import {pericarp} from './pericarp.js'
+import {supportSurface} from './impact.js'
 import {travelerSeat} from './traveler.js'
 import type {germination} from './germination.js'
 const V=T.Vector3,pi=Math.PI
@@ -34,6 +35,9 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   const intact=o.kind==='twin'||o.kind==='float'
   const wings=shell.children.filter(child=>child.name==='Long calyx wing')
     .map(child=>({child,scale:child.scale.clone()}))
+  // A replay can begin in any season. Sample the full calyx before
+  // ripening changes its scale on the attached unit.
+  const ripeWings=wings.length?supportSurface(unit):undefined
   const coat=intact?shell.children[0] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>:null
   const coatColor=coat?.material.color.clone(),unripe=new T.Color('#79a33a')
   if(coat)coat.material=coat.material.clone()
@@ -62,7 +66,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   if(form==='traveler')start.z+=1.76*p.display!.fruitLength
   start.y=releaseHeight
   // The tip enters the socket, including the cherry's recessed stem end.
-  const insertion=carrier?.kind==='round'?.385*size:form==='cherry'?.408*size:carrier?.47*size:.445*L
+  const insertion=form==='orange'?.478*size:carrier?.kind==='round'?.385*size:form==='cherry'?.408*size:carrier?.47*size:.445*L
   const joint=start.clone().add(new V(0,insertion,0))
   const d=p.display
   const holder=d&&!carrier?part(borne,fruitGeometry(d.kind,true,form),d.fruitColor):null
@@ -241,6 +245,11 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
       cone.position.copy(joint);cone.position.y+=length*.44
     }
   }
+  // Include the tracked petal, stalk and seed meshes in the same light
+  // pass as their instanced neighbours, including after detachment.
+  group.traverse(child=>{
+    if(child instanceof T.Mesh)child.castShadow=child.receiveShadow=true
+  })
   group.name='Reproductive site'
   group.userData={branch:site.branch,site:site.site,index:site.index}
   borne.name='Persistent attachment'
@@ -343,7 +352,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     group.removeFromParent()
   }
   update(s,true,0,0,-1)
-  return {group,unit,fruit,borne,detach:()=>{
+  return {group,unit,fruit,borne,ripeWings,detach:()=>{
     if(intact)ripen(1)
     blossom?.detach(true)
   },seed,subject,start,rest,from,end,site,aim,releaseSpan,releaseOffset,get span(){return span},coating,update,restore,dispose}

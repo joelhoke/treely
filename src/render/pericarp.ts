@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {supportSurface} from './impact.js'
 import {clamp,mix,randomSource,smooth,type Species} from '../engine/index.js'
 
 const ramp=(v:number,a:number,b:number)=>smooth((v-a)/(b-a))
@@ -67,29 +68,91 @@ export function pericarp(fruit:Body,p:Species,seed:number){
     vertexColors:true,roughness:.83,alphaTest:.48,color:
       f==='cannonball'?'#cbe0cd':hard?'#d5b37c':f==='avocado'?'#c6d779':stone||f==='orange'?'#ffb754':'#edd59e'}))
   tissue.name='Inner fruit wall';tissue.frustumCulled=false;fruit.add(tissue)
+  // Three's standard depth material tests texture alpha only. The holes
+  // in both walls come from the fourth vertex-colour component.
+  const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,vertexColors:true})
+  depth.onBeforeCompile=shader=>{
+    shader.vertexShader='varying float wallAlpha;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nwallAlpha=color.a;')
+    shader.fragmentShader='varying float wallAlpha;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',
+      'diffuseColor.a*=wallAlpha;\n#include <alphatest_fragment>')
+  }
+  fruit.customDepthMaterial=tissue.customDepthMaterial=depth
   const inside=lining.getAttribute('position'),flesh=lining.getAttribute('color')
   const companions=new T.Group()
   companions.name='Companion seeds'
   fruit.add(companions)
   const many=f==='grandidier'||f==='cannonball'||f==='pomegranate'||f==='cacao',pod=f==='brazil'
   const n=f==='breadfruit'?14:f==='durian'?7:f==='tamarind'||f==='starfruit'||f==='persimmon'?4:many?56:pod?8:f==='coffee'?1:f==='apple'||f==='pear'?5:f==='orange'?4:0
-  const kernel=new T.SphereGeometry(1,12,9)
+  const kernel=new T.SphereGeometry(1,16,12)
+  const pip=kernel.getAttribute('position')
+  for(let i=0;i<pip.count;i++){
+    const x=pip.getX(i),y=pip.getY(i),z=pip.getZ(i)
+    const taper=1-(f==='cacao'?.12:.38)*y
+    const furrow=.21*Math.exp(-65*x*x)
+    pip.setXYZ(i,x*taper+.13*y*y,y,z*(.88-furrow)*taper)
+  }
+  kernel.computeVertexNormals()
   const coat=new T.MeshStandardMaterial({color:f==='pomegranate'?'#c52928':f==='coffee'?'#a6ab79':f==='cacao'||f==='orange'?'#fff2cf':'#603821',roughness:many?.31:.66})
   const radius=f==='breadfruit'?.057:f==='durian'?.086:f==='tamarind'?.234:many?.055:pod?.095:f==='coffee'?.17:.038
-  for(let i=0;i<n;i++){
-    const item=new T.Mesh(kernel,coat)
-    const a=i*2.4,rad=f==='breadfruit'||f==='durian'?.226:f==='coffee'?.225:many?.22+rnd()*.115:pod?.268:.105
-    item.position.set(cos(a)*rad,many||f==='breadfruit'||f==='durian'?(i/n-.5)*.54:0,sin(a)*rad)
-    if(f==='tamarind'){
-      const y=(i<2?i-2:i-1)*.159
-      item.position.set(.46*(1-4*y*y),y,0)
-    }
-    const r=radius
-    item.scale.set(r,r*(f==='tamarind'?.24:f==='coffee'?1.38:1.54),r*.81)
-    item.rotation.set(.22*sin(a),-a,.22*cos(a))
+  // Freed pips and scraps move in ground coordinates. Cancel the parent's
+  // tilt and anisotropic scale so a fallen pod cannot rotate the floor.
+  const flake=new T.DodecahedronGeometry(1,0)
+  const rind=new T.MeshStandardMaterial({color:hard?'#7e5537':'#a77139',roughness:.94})
+  const floorOf=[kernel,flake].map(g=>supportSurface(new T.Mesh(g,coat)))
+  companions.matrixAutoUpdate=false
+  const surface=new T.Vector3()
+  const scatter=Array.from({length:n+(hard?7:11)},(_,i)=>{
+    const chip=i>=n,angle=i*2.39996+.23*rnd()
+    const item=new T.Mesh(chip?flake:kernel,chip?rind:coat)
+    item.name=chip?'Fruit wall fragment':'Companion seed'
+    item.castShadow=item.receiveShadow=true
     companions.add(item)
+    const radial=chip?.37:f==='breadfruit'||f==='durian'||f==='coffee'?.225:many?.142+rnd()*.066:pod?.268:.105
+    const origin=new T.Vector3(cos(angle)*radial,!chip&&(many||f==='breadfruit'||f==='durian')?(i/n-.5)*.54:0,sin(angle)*radial)
+    // A scrap peels off the collapsing wall, which may already be well
+    // below the surface of the ripe fruit at its release time.
+    let vertex=-1,nearest=Infinity
+    if(chip)for(let j=0;j<count;j++){
+      const d=surface.fromBufferAttribute(pos,j).distanceToSquared(origin)
+      if(d<nearest){nearest=d;vertex=j}
+    }
+    if(f==='tamarind'&&!chip){
+      const y=(i<2?i-2:i-1)*.159
+      origin.set(.46*(1-4*y*y),y,0)
+    }
+    const r=chip?.031+.052*rnd():radius*(.89+.18*rnd())
+    const shape=chip?new T.Vector3(1,.16+.2*rnd(),.41+.42*rnd()):
+      new T.Vector3(1,f==='tamarind'?.48:f==='coffee'?1.38:1.54,.78)
+    const start=(chip?.31:.21)+rnd()*.24
+    return {item,origin,vertex,shape:shape.multiplyScalar(r),angle,chip,start,duration:.103+.115*rnd(),
+      range:.32+.51*rnd(),spin:(rnd()-.5)*4.1,retire:.7+.08*rnd()}
+  })
+  const vertical=new T.Vector3(),normal=new T.Vector3(),inverse=new T.Quaternion()
+  function debris(e:number,slump:number){
+    companions.visible=e>.12&&e<.94
+    if(!companions.visible)return
+    fruit.updateMatrix()
+    companions.matrix.copy(fruit.matrix).invert()
+    companions.matrixWorldNeedsUpdate=true
+    const width=fruit.scale.x
+    for(const {item,origin,vertex,shape,angle,chip,start,duration,range,spin,retire} of scatter){
+      const t=clamp((e-start)/duration),roll=1-(1-t)**2
+      const life=(1-ramp(e,retire,retire+.15))*(chip?ramp(e,start-.04,start+.02):ramp(e,.12,.2))
+      item.visible=life>0
+      if(!item.visible)continue
+      item.scale.copy(shape).multiplyScalar(width*life)
+      item.rotation.set(chip?.38*(1-t):mix(.22*sin(angle),PI/2,roll),-angle+spin*roll,.28*cos(angle)*(1-t)+.19*sin(t*12)*(1-t),'YXZ')
+      const floor=floorOf[+chip](item.quaternion,item.scale)
+      item.position.copy(origin).applyMatrix4(fruit.matrix)
+      item.position.y=mix(item.position.y,floor,slump)
+      if(chip)item.position.lerp(surface.fromBufferAttribute(pos,vertex).applyMatrix4(fruit.matrix),1-roll)
+      item.position.x+=width*range*roll*cos(angle)
+      item.position.z+=width*range*roll*sin(angle)
+      const hop=Math.max(0,sin((t-.61)*PI/.39))*(1-t)*width*.24
+      item.position.y=mix(Math.max(floor,item.position.y),floor,clamp(t/.61)**2)+hop
+    }
   }
-  const prior=companions.children.map(c=>c.position.clone())
   const tint=new T.Color(),old=new T.Color('#745337'),bruise=new T.Color('#5b3924')
   const baked=Array.from({length:count},(_,i)=>{
     const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
@@ -100,44 +163,43 @@ export function pericarp(fruit:Body,p:Species,seed:number){
     return {x,y,z,a,seam,patch,time,blush:f==='peach'?clamp(.47+.64*x+.32*y+.11*patch):0}
   })
   const blushColor=new T.Color('#ed5250')
-  let last=-1
-  function update(e:number){
-    if(last===e)return
-    last=e
+  let last=-1,previousDamage=-1
+  function update(e:number,damage=0,spot?:T.Vector3){
+    if(last===e&&previousDamage===damage)return
+    last=e;previousDamage=damage
     const slump=ramp(e,.14,.75)
     const opening=f==='cannonball'?ramp(e,.01,.22):ramp(e,.12,.64)
-    const tilt=hard?opening:slump
     const cavity=hard?.934:.89
     if(calyx)calyx.visible=e<.14
     const cap=fruit.getObjectByName('Persistent calyx')
     if(cap)cap.visible=e<.29
     tissue.visible=e>0&&e<.93
-    companions.visible=e>.06&&e<.92
-    companions.children.forEach((item,i)=>{
-      const where=prior[i]
-      item.position.copy(where)
-      item.position.x*=1+tilt*.69
-      item.position.z*=1+tilt*.53
-      const r=radius*(1-ramp(e,.74,.93))
-      const settled=ramp(e,.28+.015*sin(i),.59+.031*cos(i))
-      const surface=['apple','orange','brazil'].includes(f)?.426:.49
-      item.position.y=mix(where.y,-surface+r*.77,settled)
-      item.rotation.x=mix(.22*sin(i*2.4),PI/2,settled)
-      item.rotation.z=.22*cos(i*2.4)*(1-settled)
-      item.scale.set(r,r*(f==='tamarind'?.24:f==='coffee'?1.38:1.54),r*.81)
-    })
+    // Local normal gives height in metres. Its inverse-scale counterpart
+    // converts a vertical collapse in metres back into the rind frame.
+    vertical.set(0,1,0).applyQuaternion(inverse.copy(fruit.quaternion).invert())
+    normal.copy(vertical).multiply(fruit.scale)
+    vertical.divide(fruit.scale)
+    const center=spot?fruit.position.y:.5
+    const width=fruit.scale.x
     for(let i=0;i<count;i++){
       const {x,y,z,a,seam,patch,time,blush}=baked[i]
-      const exposed=ramp(e,time,time+.23)
+      const bruiseAt=spot&&!hard?damage*Math.exp(-8*((x-spot.x)**2+(y-spot.y)**2+(z-spot.z)**2))*(1+.27*patch):0
+      const exposed=ramp(e,time-.13*bruiseAt,time+.22-.13*bruiseAt)
       const dry=ramp(e,.12+.19*patch,.55+.19*patch)
-      const fold=hard?opening:slump*(.88+.13*patch)
-      const stretch=hard?1+fold*(.47+.84*(.5+y)):1+fold*(.09+.14*patch)
-      const px=x*stretch+fold*.022*sin(22*a)
-      const pz=z*stretch+fold*.03*cos(17*a)
-      const py=mix(y,-.48+(hard?.18:.082)*(.5+y)+.043*patch,fold)
-      pos.setXYZ(i,px,py,pz)
-      inside.setXYZ(i,px*cavity,(py+.5)*cavity-.5,pz*cavity)
-      tint.setScalar(1).lerp(blushColor,blush).lerp(bruise,dry*(hard?.34:.88))
+      const fold=hard?opening:ramp(e,.11+.10*patch,.73+.13*patch)
+      const stretch=hard?1+fold*(.24+.57*(.5+y)):1+fold*(.12+.15*patch)
+      const dent=1-.071*bruiseAt
+      const px=x*stretch*dent+fold*.022*sin(22*a)
+      const pz=z*stretch*dent+fold*.03*cos(17*a)
+      const py=y*dent
+      const height=center+normal.x*px+normal.y*py+normal.z*pz
+      const target=width*(.011+(hard?.19:.069)*(.5+y)+.043*patch+.014*sin(8*a))
+      const sink=fold===0?0:height-Math.max(0,mix(height,target,fold))
+      const dx=px-vertical.x*sink,dy=py-vertical.y*sink,dz=pz-vertical.z*sink
+      pos.setXYZ(i,dx,dy,dz)
+      const low=(1-cavity)*center*fold
+      inside.setXYZ(i,dx*cavity-vertical.x*low,dy*cavity-vertical.y*low,dz*cavity-vertical.z*low)
+      tint.setScalar(1).lerp(blushColor,blush).lerp(bruise,clamp(dry*(hard?.34:.88)+bruiseAt*.88))
       tint.multiplyScalar(1+patch*.4*dry)
       const seamOpen=hard?ramp(e,time,time+.09)*(1-ramp(seam,0,opening*(.28+.42*(y+.5))+.029)):0
       const end=hard?ramp(e,.69+.09*patch+.11*(.5-y),.91+.055*patch):ramp(e,.73+.12*patch,.9+.08*patch)
@@ -146,6 +208,7 @@ export function pericarp(fruit:Body,p:Species,seed:number){
       tint.setScalar(1).lerp(old,dry*.71)
       flesh.setXYZW(i,tint.r,tint.g,tint.b,1-Math.max(loss,hard?0:exposed*.568))
     }
+    debris(e,slump)
     updateHairs?.(slump)
     skin.needsUpdate=pos.needsUpdate=flesh.needsUpdate=inside.needsUpdate=true
     g.computeVertexNormals()
@@ -153,6 +216,6 @@ export function pericarp(fruit:Body,p:Species,seed:number){
   }
   update(0)
   return {update,hard,dispose(){
-    kernel.dispose();coat.dispose();lining.dispose();tissue.material.dispose()
+    flake.dispose();rind.dispose();depth.dispose();kernel.dispose();coat.dispose();lining.dispose();tissue.material.dispose()
   }}
 }

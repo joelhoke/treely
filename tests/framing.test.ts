@@ -95,7 +95,7 @@ test('the atlas playback curve preserves replay anchors, seeking and physical pl
       const rim=p.display!.fruitLength/2,halfSeed=clock.size/2
       assert.ok(fallAt(approachSeconds+.1)+halfSeed<rim,'kernel still inside')
       assert.ok(fallAt(approachSeconds+.18)-halfSeed>rim,'kernel clears the capsule')
-      assert.ok(clock.fall.height-fallAt(contactSeconds-.1)<2*clock.size,'final approach')
+      assert.ok(Math.abs(fallAt(contactSeconds-.1)-clock.fall.at(clock.fall.seconds-.1).distance)<1e-8,'final approach at physical speed')
     }
   }
 })

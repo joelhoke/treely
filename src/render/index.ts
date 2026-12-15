@@ -86,7 +86,8 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
   const openingBounds=new T.Box3(),openingFocus=new T.Vector2()
   const sphere=new T.Sphere(),axis=new T.Vector3()
   let shape:Plant|undefined,last:Specimen|undefined,options:DrawOptions={},manual=false
-  let pickMesh:T.Mesh|undefined, currentShadow=-Infinity
+  let pickMesh:T.Mesh|undefined,shadowDetail=false
+  const shadowSight=new T.Vector4()
   const pivot=new T.Vector3()
   const orbit=interactive?new OrbitControls(camera,canvas):null
   if(orbit) {
@@ -365,10 +366,21 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
       })
     }
     world.sky.visible=world.terrain.visible=!opts.transparent
-    if(descent||swapped||changed||last!==s||opts.barkFocus!==options.barkFocus||opts.reproductiveFocus!==options.reproductiveFocus||shot!==options.dispersal||opts.azimuth!==options.azimuth||key!==options.lighting||opts.order!==options.order||opts.foliage!==options.foliage||opts.reproductive!==options.reproductive||
-      opts.renewal!==options.renewal||opts.wind!==options.wind||Math.abs(time-currentShadow)>.22) {
+    // Cache the light-space pose, independent of orbit, zoom and pixel ratio.
+    // Wind is frozen on the replay parent. An advancing water or sky clock
+    // alone also leaves every caster in place.
+    const wind=shot===undefined&&s.active?(opts.wind??1):0
+    const moving=wind!==0&&time!==(options.time??0)
+    const growth=last?.maturity!==s.maturity||last.season!==s.season||last.origin!==s.origin
+    const visibility=!sight.equals(shadowSight)||opts.order!==options.order||opts.foliage!==options.foliage||
+      opts.reproductive!==options.reproductive||opts.transparent!==options.transparent||opts.litter!==options.litter||
+      ((opts.quality??1)<.9)!==((options.quality??1)<.9)
+    if(changed||swapped||growth||moving||visibility||descent||shot!==options.dispersal||
+      opts.dispersalPacing!==options.dispersalPacing||opts.azimuth!==options.azimuth||key!==options.lighting||
+      opts.renewal?.progress!==options.renewal?.progress||opts.renewal?.from!==options.renewal?.from||
+      (opts.wind??1)!==(options.wind??1)){
       gpu.shadowMap.needsUpdate=true
-      currentShadow=time
+      shadowSight.copy(sight)
     }
     last=s;options={...opts,lighting:key}
     render()
@@ -460,11 +472,15 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     }
     const section=shape?.sprout.section
     const fade=section?.visible&&last&&!options.transparent?1-parentOpacity(last.maturity):0
-    if(amount<=.002&&!fade){gpu.render(scene,camera);return}
     // The tracked flower is separate. Swap only the out-of-focus canopy
     // during this pass, keeping the normal mesh for export and comparisons.
     const tracked=shape&&target.distanceToSquared(shape.organ.aim)<shape.organ.span**2
     const background=(study||manual&&tracked)&&amount>.62?shape?.display:undefined
+    if(shadowDetail!==!!background){
+      shadowDetail=!!background
+      gpu.shadowMap.needsUpdate=true
+    }
+    if(amount<=.002&&!fade){gpu.render(scene,camera);return}
     background?.defocus(true)
     try{lens.render(gpu,scene,camera,distance,amount,focus)}
     finally{background?.defocus(false)}
@@ -489,7 +505,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     if(film&&passing&&last&&passing.parentOpacity>0&&passing.parentOpacity<1){
       film.showParent(false)
       try{
-        world.shadowBounds(extent(film.seed),film.seed.spread)
+        world.shadowBounds(passing.shadowHeight,film.seed.spread)
         gpu.shadowMap.needsUpdate=true
         world.reflect(gpu,camera)
         lens.render(gpu,scene,camera,distance,amount,focus,1-passing.parentOpacity)

@@ -1,6 +1,6 @@
 import {Vector3,InstancedBufferAttribute,DynamicDrawUsage,type BufferGeometry} from 'three'
 import {clamp,smooth,shedsLeaves,leafSeason,type FoliageTraits,type Specimen} from '../engine/index.js'
-import {bladeLimit,juvenileScale,woodPoint,gust} from './attachment.js'
+import {bladeLimit,juvenileScale,leafletOpening,woodPoint,gust,fitBlade,firstFlush,juvenileGuard} from './attachment.js'
 export {prevailing,gust} from './attachment.js'
 
 const V=Vector3,step=1/60
@@ -17,7 +17,7 @@ uniform float gloss;
 attribute vec3 air;
 attribute vec4 detail;
 vec3 bladeNormal;
-vec3 deform(vec3 base,vec3 x,vec3 y,float seed){
+vec3 deform(vec3 base,vec3 x,vec3 y,float seed,float curve){
   vec3 n=normalize(cross(x,y));
   float l=length(y), w=length(x), t=position.y, u=position.x;
   float load=pressure(base,uTime);
@@ -29,11 +29,11 @@ vec3 deform(vec3 base,vec3 x,vec3 y,float seed){
   float turn=flow*(.085*push+.021*flutter)+detail.x;
   float twist=flow*mechanics.z*(.21*load*dot(normalize(x),windDirection)+.13*flutter)+detail.z;
   float rim=detail.w*u*u;
-  float sag=position.z+t*(turn+t*bend+rim);
+  float sag=position.z*curve+t*(turn+t*bend+rim);
   // Partial derivatives in blade coordinates keep highlights and depth
   // synchronized as the midrib bends and the two margins twist.
-  vec3 du=x+n*(t*(twist*w+2.*detail.w*u*l)-normal.x*l);
-  vec3 dv=y+n*(l*(turn+2.*bend*t+rim-normal.y)+twist*u*w);
+  vec3 du=x+n*(t*(twist*w+2.*detail.w*u*l)-normal.x*curve*l);
+  vec3 dv=y+n*(l*(turn+2.*bend*t+rim-normal.y*curve)+twist*u*w);
   bladeNormal=normalize(cross(du,dv));
   return x*u+y*t+n*(l*sag+twist*u*w*t);
 }
@@ -57,6 +57,7 @@ export class Blade {
   response=0
   frequency=0
   fold=0
+  curvature=1
   constructor(readonly index:number,readonly phase:number,readonly traits:FoliageTraits){}
   orient(base:Vector3,along:Vector3,across:Vector3){
     this.base.copy(base);this.along.copy(along);this.across.copy(across)
@@ -72,7 +73,7 @@ export class Blade {
       const flutter=flow?this.traits.flutter*tipWave(time,t,this.phase,this.frequency,load):0
       const turn=this.q[0]+flow*(.085*pressure+.021*flutter)
       const twist=this.q[2]+flow*this.traits.torsion*(.21*spin+.13*flutter)
-      const bend=turn+t*(this.q[1]-this.traits.droop+flow*(.22*pressure+.046*flutter))+u*u*(this.q[3]+4*(1-t)*this.fold)
+      const bend=turn+t*(this.q[1]-this.traits.droop*this.curvature+flow*(.22*pressure+.046*flutter))+u*u*(this.q[3]+4*(1-t)*this.fold*this.curvature)
       this.points[k].copy(this.base).addScaledVector(this.along,t).addScaledVector(this.across,u)
         .addScaledVector(this.normal,t*(bend*this.length+u*this.width*twist))
     }
@@ -232,8 +233,13 @@ export function neighborhood(meshes:{geometry:BufferGeometry,visible:boolean}[],
         if(p.form!=='brazil'||seed*317.65%1>=.43)scale*=smooth((season-.022-.087*shift)/(.125-.012*shift))
       }
       along.fromBufferAttribute(y,i)
-      const size=scale*juvenileScale(bladeLimit(s),along.length()*scale)
-      leaf.orient(a,along.multiplyScalar(size),across.fromBufferAttribute(x,i).multiplyScalar(size*(.18+.82*scale)))
+      scale*=firstFlush(s.phase,meta.getW(i)/(2*Math.PI),site.getW(i))
+      let size=scale*juvenileScale(bladeLimit(s),along.length()*scale)
+      if(layer.mesh.geometry.userData.pinnate)size*=leafletOpening(s,k,size*along.length())
+      const height=c[k-3]+(c[k+1]-c[k-3])*site.getY(i)
+      along.multiplyScalar(size);across.fromBufferAttribute(x,i).multiplyScalar(size*(.18+.82*scale))
+      leaf.curvature=fitBlade(across,along,height,layer.mesh.geometry.userData.curve,juvenileGuard(s.maturity))
+      leaf.orient(a,along,across)
       if(!layer.mesh.visible||!live(layer,i))leaf.wanted=false
     }
     springs.advance(time,wind,direction)

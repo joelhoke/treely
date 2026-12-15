@@ -223,9 +223,11 @@ The [wood and its attachments](src/render/attachment.ts) sample the same gusts a
 
 [ProcThreeTree](https://github.com/SamG-Coder/ProcThreeTree) informed the visual review of leaf variation, wind and branch collars. Treely generates its own [blade outlines and pigment](src/render/textures.ts) and [vein relief](src/render/venation.ts). Most broadleaf canopies share a four-blade texture atlas with their shoot studies. The shadow pass and GLB exports use the same blade choices. The four baked conifer sprays retain their original sheets.
 
-The visible and shadow passes share an anchored surface. Normals follow its derivatives. The interactive renderer ranks visible cohorts near the camera target. Up to 72 blades on desktop or 24 in compact mode integrate angular springs at 60 Hz. Each tests its tip and two margins for soft contact, with limited tangential friction. New and retiring blades fade between the two levels of motion over a quarter second. Sampled contact can miss an intersection between probes. Broad fans use a ribbed surface and needle sprays represent many individual needles.
+The visible and shadow passes use the same anchored surface, wind time, blade detail, alpha cutouts and close-up visibility. Normals follow the surface derivatives. Animated poses refresh the light map as they are drawn. A stationary pose can reuse the map across camera moves. The projection follows the plant, with a 2048-pixel square map on desktop and 1024 in compact mode. During landing the light covers the falling body until it settles, then tightens to the germination view.
 
-A pause holds the time coordinate. A reverse time jump, long gap, large stage change or new model clears transient spring state. Zero wind returns the undeformed pose. Replay uses a stable parent, and static PNG and GLB exports use the resting tree. Neither rendering nor contact changes branch measurements, Tallo estimates or CSV columns. For close-ups the renderer clears obstructing foliage near the focal organ, and can suppress enlarged neighboring palm flowers. These display adjustments leave the underlying tree intact.
+The interactive renderer ranks visible cohorts near the camera target. Up to 72 blades on desktop or 24 in compact mode integrate angular springs at 60 Hz. Each tests its tip and two margins for soft contact, with limited tangential friction. New and retiring blades fade between the two levels of motion over a quarter second. Sampled contact can miss an intersection between probes. Broad fans use a ribbed surface and needle sprays represent many individual needles.
+
+Pausing growth leaves the breeze running. Pausing the breeze in Inspect holds the wind clock and its shadows. A reverse time jump, long gap, large stage change or new model clears transient spring state. Zero wind returns the undeformed pose. Replay uses a stable parent, and static PNG and GLB exports use the resting tree. Neither rendering nor contact changes branch measurements, Tallo estimates or CSV columns. For close-ups the renderer clears obstructing foliage near the focal organ, and can suppress enlarged neighboring palm flowers. These display adjustments leave the underlying tree intact.
 
 ## How the model grows
 
@@ -238,6 +240,10 @@ Shed axes leave the measured graph at their release time. The renderer reconstru
 ## Germination and season
 
 Each species profile includes a starting structure, nominal length, aspect ratio, route, exposed cotyledon count and an example habitat. Stone pine uses a lifted seed coat, a whorl of ten cotyledons and juvenile needles. See the [European Atlas of Forest Tree Species](https://ies-ows.jrc.ec.europa.eu/efdac/download/Atlas/pdf/Pinus_pinea.pdf) and [cotyledon study](https://doi.org/10.1051/forest:2006071). For oak and ginkgo, cotyledons remain in the seed. See [oak emergence](https://research.fs.usda.gov/download/treesearch/68.pdf) and [ginkgo biology](https://doi.org/10.1111/1365-2745.13856). The [coconut](https://doi.org/10.3390/plants11233293) opens as a whole fruit and [red mangrove](https://www.floridamuseum.ufl.edu/southflorida/habitats/mangroves/species/) starts with a live propagule. Exposed cotyledons and the first foliage are simplified. Most lengths, root paths, initial leaf positions, habitat scenes and all stage timings are estimates. Dormancy and a complete below-ground root system are outside this model.
+
+The radicle and emerging shoot share a junction just inside the tip of the kernel. As a split coat opens, the kernel turns through half the opening angle. A retained seed stays beside the stem as the shoot curls outward. In species that lift the coat, the shoot carries it until it peels away. At 13.5% maturity the first woody segment takes over the shoot’s end rings and taper. The renderer gradually introduces bark as that segment thickens. These display radii leave architectural measurements unchanged.
+
+The order of cotyledon expansion, first true leaves and cotyledon retirement follows the general sequence illustrated by [Penn State Extension](https://extension.psu.edu/seed-and-seedling-biology). Species profiles determine how many cotyledons appear above the surface. Leaf insertion, opening and retirement overlap at staggered times. Before wind is applied, young blades have space reserved for their curvature and margins above the soil. On pinnate palms, leaflet length also depends on the spacing of attachments along the frond.
 
 ### Starting in place
 
@@ -300,7 +306,19 @@ For a vertical drop from rest Treely uses [quadratic drag](https://hyperphysics.
 
 The library defaults to physical time. Its cinematic clock caps the airborne interval at three seconds at 1×. For longer falls, a quintic curve compresses the middle of the trajectory and keeps the first 0.35 and last 0.65 seconds of that clock at physical speed.
 
-The atlas eases playback through release, touchdown and the first rebound. It spends more frames on the ends of the fall and fewer in the middle. The release and contact times stay fixed. A paused link, a scrub and playback at the same point show the same pose. With seed 42, Kapok completes the cinematic lifecycle in 26.8 seconds.
+The atlas gives small seeds extra time to clear a capsule. This adjustment ends within 0.93 seconds and before the last 35% of the airborne interval. The final approach and rebounds follow the replay clock without an additional slowdown. Release remains at 0.46 and contact at 0.86. A paused link, a scrub and playback at the same point show the same pose. Seed growth takes 20 seconds at 1×.
+
+On land, the lowest point on the rotated mesh determines contact. The difference from the nominal radius blends in over the flight with zero slope at both ends. Seeded rotation, lateral travel, rocking and up to three diminishing hops are evaluated directly from time. The camera holds its aim over the first bounce. Water entries use the separate drift and anchoring sequence.
+
+[Stropek and Gołacki’s apple impact study](https://www.sciencedirect.com/science/article/abs/pii/S0925521415301939) relates impact speed to permanent deformation and bruising. It tested substantially lower speeds against a rigid plate. Treely uses that qualitative relationship to place a bruise at the initial contact and vary compression with lost energy. All [soil contact parameters](src/render/impact.ts) are illustrative. The model caps rebound speed by both a fraction of incoming speed and a maximum hop height. Later rebounds retain 37% of the preceding upward speed.
+
+| Body | Speed fraction | Height limit in body lengths | Peak compression |
+|---|---:|---:|---:|
+| Soft fruit | 0.056 | 0.12 | 13.5% |
+| Hard shell | 0.26 | 0.65 | 1.9% |
+| Compact seed | 0.15 | 0.34 | 4.1% |
+| Fibrous husk | 0.082 | 0.16 | 7.7% |
+| Winged unit | 0.039 | 0.025 | 0% |
 
 The camera frames the ripe capsule or cone until the seed separates. It follows the seed into the landing view, where the same geometry begins germination. Early growth framing uses a smooth curve through sampled plant outlines. The first leaves unfold in proportion to their supporting shoot. Horoeka's long juvenile blades need space to the sides as they grow downward. These visual choices leave the measured branch coordinates unchanged.
 
