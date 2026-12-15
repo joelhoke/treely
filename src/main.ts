@@ -47,6 +47,7 @@ let index=Math.max(0,catalog.findIndex(p=>p.id===args.get('species')))
 let seed=args.has('seed')?Number(args.get('seed'))>>>0:42
 let maturity=args.has('t')?Math.max(0,Math.min(1,Number(args.get('t'))||0)):1
 let setting:Setting=args.get('setting')==='habitat'?'habitat':'terrarium'
+let terrariumMode:NonNullable<DrawOptions['terrariumMode']>=args.get('theme')==='light'?'light':'dark'
 const presets:Record<Setting,Lighting>={terrarium:'studio',habitat:'golden-hour'}
 let explicitLight=Object.hasOwn(lights,args.get('light')||'')
 let lighting:Lighting=explicitLight?args.get('light') as Lighting:presets[setting]
@@ -112,7 +113,9 @@ function choose(i:number,{phase,keepStage=false,direction=0}:{phase?:number;keep
   s=model.sample({maturity,season,lifecycle})
   selected=-1;reproductive=true
   windTime=0;lastStats=-1;last=0
-  document.querySelector('h1')!.textContent=p.name
+  const title=document.querySelector('h1')!
+  title.textContent=p.name
+  title.classList.toggle('long',p.name.length>18)
   $('latin').textContent=p.scientific
   show('index',two(index+1)+' <span>/ '+catalog.length+'</span>')
   show('region',icon('pin',14)+p.region)
@@ -244,7 +247,13 @@ function updateTimeline(force=false){
     [maturity<.038||s.height===0?[lengthLabel,...size(s.seedling.length)]:['Height',...size(s.height)]]
   if(!release&&s.spread>=.012)fields.push(['Crown',...size(s.spread)],['DBH',s.dbh?fmt(s.dbh*100,1):'—',s.dbh?'cm':''])
   $('mobileSize').textContent=fields[0].slice(1).join(' ')
-  $('stats').innerHTML=fields.map(([key,value,unit])=>`<div><small>${key}</small><strong>${value} <span>${unit}</span></strong></div>`).join('')
+  // Keep each measurement's contrast while its value changes during growth.
+  const stats=$('stats')
+  while(stats.childElementCount>fields.length)stats.lastElementChild!.remove()
+  fields.forEach(([key,value,unit],i)=>{
+    const field=stats.children[i]??stats.appendChild(document.createElement('div'))
+    field.innerHTML=`<small>${key}</small><strong>${value} <span>${unit}</span></strong>`
+  })
   if(open==='inspect'){updateInspector();refreshDetail()}
 }
 function cameraPose(){
@@ -271,7 +280,55 @@ function reset(){
 }
 function refreshSetting(){
   app.dataset.setting=setting
+  app.dataset.theme=setting==='terrarium'?terrariumMode:'dark'
+  $('appearance').hidden=setting!=='terrarium'
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content=app.dataset.theme==='light'?'#e6eae1':setting==='terrarium'?'#070b0d':'#253434'
   for(const id of ['terrarium','habitat'])$(id).setAttribute('aria-pressed',String(id===setting))
+  for(const mode of ['light','dark'])$(mode+'Mode').setAttribute('aria-pressed',String(mode===terrariumMode))
+}
+function updateQuery(key:string,value:string){
+  const url=new URL(location.href)
+  url.searchParams.set(key,value)
+  history.replaceState(history.state,'',url)
+}
+function changeMode(value:typeof terrariumMode){
+  if(value===terrariumMode)return
+  terrariumMode=value
+  refreshSetting()
+  updateQuery('theme',terrariumMode)
+  dirty=true
+}
+
+// The camera can move from an ivory backdrop into dark soil. Sample a small
+// copy of the scene only when the view changes, never for the breeze alone.
+const preview=document.createElement('canvas')
+preview.width=96;preview.height=54
+let labelTimer=0,lastSample=0
+function updateLabels(){
+  labelTimer=0
+  if(app.dataset.theme!=='light'||document.hidden||app.classList.contains('cinema'))return
+  lastSample=performance.now()
+  const ctx=preview.getContext('2d',{willReadFrequently:true})!
+  const {width:w,height:h}=preview
+  ctx.drawImage(canvas,0,0,w,h)
+  const pixels=ctx.getImageData(0,0,w,h).data
+  const sx=w/canvas.clientWidth,sy=h/canvas.clientHeight
+  const labels=document.querySelectorAll('.brand,#atlas,#index,#mobileSize,h1,#latin,#region,#stats>div,#stageNote,#stageInfo,#track,#speed')
+  const bounds=Array.from(labels,label=>label.getBoundingClientRect())
+  labels.forEach((label,i)=>{
+    const {left,top,right,bottom,width}=bounds[i]
+    if(!width)return
+    let dark=0,total=0
+    for(let y=Math.max(0,Math.floor(top*sy));y<Math.min(h,bottom*sy);y++){
+      for(let x=Math.max(0,Math.floor(left*sx));x<Math.min(w,right*sx);x++){
+        const k=4*(x+y*w)
+        if(.2126*pixels[k]+.7152*pixels[k+1]+.0722*pixels[k+2]<142)dark++
+        total++
+      }
+    }
+    // Keep each caption a single colour and avoid toggling at the boundary.
+    label.classList.toggle('on-dark',dark>total*(label.classList.contains('on-dark')?.16:.28))
+  })
 }
 function changeSetting(value:Setting){
   if(value===setting)return
@@ -286,9 +343,7 @@ function changeSetting(value:Setting){
     refreshLight()
   }
   refreshSetting()
-  const url=new URL(location.href)
-  url.searchParams.set('setting',setting)
-  history.replaceState(history.state,'',url)
+  updateQuery('setting',setting)
   dirty=true;lastAction=performance.now()
 }
 function refreshLight(){
@@ -823,6 +878,8 @@ function attach(){
   refreshSetting()
   bind('terrarium',()=>changeSetting('terrarium'))
   bind('habitat',()=>changeSetting('habitat'))
+  bind('lightMode',()=>changeMode('light'))
+  bind('darkMode',()=>changeMode('dark'))
   bind('prev',()=>stepSpecies(-1));bind('next',()=>stepSpecies(1))
   bind('lifecycle',()=>playLifecycle(model.species.rootOrigin?'seed':undefined))
   bind('rootLifecycle',()=>playLifecycle('root'))
@@ -898,7 +955,7 @@ function attach(){
   }
   r.orbit?.addEventListener('start',pinView)
   r.orbit?.addEventListener('change',()=>{if(pinned&&!tracking){dirty=true;lastAction=performance.now()}})
-  const anchorObserver=new ResizeObserver(positionSeasons)
+  const anchorObserver=new ResizeObserver(()=>{positionSeasons();dirty=true})
   anchorObserver.observe(document.querySelector('header')!)
   anchorObserver.observe(document.querySelector('footer')!)
   window.onresize=()=>{positionSeasons();dirty=true}
@@ -1014,8 +1071,10 @@ function frame(ms:number){
       frames=frameBudget=0
     }
   }
+  if(dirty&&app.dataset.theme==='light'&&!labelTimer)
+    labelTimer=window.setTimeout(updateLabels,Math.max(0,lastSample+140-performance.now()))
   dirty=false
-  r.draw(s,{setting,lighting,azimuth,panelShift,panelLift,dispersal:flight,autoFrame:!pinned||tracking,
+  r.draw(s,{setting,terrariumMode,lighting,azimuth,panelShift,panelLift,dispersal:flight,autoFrame:!pinned||tracking,
     reproductiveFocus:tracking&&study!=='bark',barkFocus:tracking&&study==='bark',focusTravel,
     renewal:transition?.renewal?.(transitionTime)??heldRenewal,speciesTurn:turn,
     time:windTime,wind,contactQuality:contacts,reproductive,selected,

@@ -20,6 +20,8 @@ export type Setting='terrarium'|'habitat'
 export interface DrawOptions {
   /** The atlas uses the display case. Embedders retain their outdoor default. */
   setting?:Setting
+  /** Studio backdrop and case finish, independent of the light on the tree. */
+  terrariumMode?:'light'|'dark'
   lighting?:Lighting
   azimuth?:number
   time?:number
@@ -76,7 +78,9 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
   // The seeded meadow stays identical through a species turn.
   let blades:T.BufferGeometry|undefined
   let setting:Setting|undefined,scene=new T.Scene()
-  const buildWorld=()=>setting==='terrarium'?terrarium(scene,compact):
+  // Both scenes in a species dissolve share the same studio.
+  const lightMode={value:false}
+  const buildWorld=()=>setting==='terrarium'?terrarium(scene,compact,lightMode):
     environment(scene,compact,blades??=meadowGeometry(compact))
   let world:ReturnType<typeof buildWorld>
   let film:ReturnType<typeof dispersal>|undefined
@@ -205,6 +209,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     }
     if(orbit)orbit.enabled=shot===undefined
     const nextSetting=opts.setting??'habitat'
+    lightMode.value=opts.terrariumMode==='light'
     const swapped=nextSetting!==setting
     if(swapped){
       finishTurn()

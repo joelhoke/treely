@@ -25,7 +25,8 @@ npm run dev
 
 ## Explore
 
-- **Terrarium** shows each tree in a glass case under studio light. Zoom through the glass or open a close-up to see the details. **[Habitat](http://127.0.0.1:5173/?setting=habitat)** opens the outdoor scene at golden hour. Switching preserves the individual, stage, season and any lighting you chose. Link to either with `?setting=terrarium` or `?setting=habitat`.
+- **Terrarium** shows each tree in a glass case under studio light. Use the sun and moon beside Terrarium to compare the [light studio](http://127.0.0.1:5173/?theme=light) and the [default dark studio](http://127.0.0.1:5173/?theme=dark) from the same camera angle. The choice stays in the URL and applies to PNG exports. Zoom through the glass or open a close-up to see the details.
+- **[Habitat](http://127.0.0.1:5173/?setting=habitat)** opens the outdoor scene at golden hour. Switching environments preserves the individual, stage, season and any lighting you chose. Link to either with `?setting=terrarium` or `?setting=habitat`.
 - **Species** opens in Grid. Search by common name, scientific name, alias, family, region, island or establishment terms such as “root sucker”, “host fork” or “bird cache”. Try “Dracaena marginata”, “Lord Howe” or “Rapa Nui”. The [flowering gallery](http://127.0.0.1:5173/?species=prunus-persica&view=flowers) previews 121 trees in bloom. Selecting a card opens a mature tree at the chosen phase. Thumbnails use seed 42.
 - Switch to [Globe](http://127.0.0.1:5173/?view=globe) to browse representative origins. Drag to rotate, pinch or scroll to zoom, and choose a numbered group to see nearby trees. The list offers a locator and a link to the range source. With the globe focused, use the arrow keys, **+**, **−**, **Home** and **Space**. Both views share the filters, including 28 island endemics, 24 conifers and 10 houseplants. Selecting a species preserves your seed, lighting and environment. The globe loads on demand. Tree rendering pauses while you browse.
 - The left and right buttons and arrow keys turn the camera 90° as one tree fades into the next. If you adjusted the view, the trees share the turn and the new one arrives at your chosen angle. **Inspect** stays open and updates for the new tree.
@@ -74,7 +75,7 @@ console.log(catalog.map(p => p.id), rows.length, image.size, asset.size)
 
 On trees with `tree.species.rootOrigin`, use `tree.sample({ maturity: 0.08, lifecycle: 'root' })` for the alternate route. The default sample still follows `tree.species.origin`. Read `specimen.origin` for the active route. Root selections survive a JSON round trip and appear in GLB metadata.
 
-Use `renderer.draw(specimen, { setting: 'terrarium' })` for the atlas presentation. The rendering library defaults to `'habitat'` for existing callers. Pass the setting on every draw. The `transparent` flag hides the entire environment in either setting.
+Use `renderer.draw(specimen, { setting: 'terrarium', terrariumMode: 'light' })` for the light studio. The case defaults to `'dark'`. Both modes use the same lighting presets. The rendering library defaults to `'habitat'` for existing callers. Pass the options on every draw. The `transparent` flag hides the entire environment in either setting.
 
 Use a steady time in seconds to hold a breeze pose, or `wind: 0` for rest. The renderer keeps up to 72 nearby blades in the contact simulation, or 24 with `compact: true`. The app lowers this budget first on slow frames. The [motion notes](DATA.md#wind-and-leaf-contact) cover the independent implementation and its limitations.
 

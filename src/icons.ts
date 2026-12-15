@@ -16,6 +16,7 @@ const paths:Record<string,string>={
   shuffle:'<path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 4-2 5-4m4-6c1-1 2-2 4-2h3m-3-3 3 3-3 3"/>',
   'golden-hour':'<path d="M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 4v3M4 9l2 2m14-2-2 2m-16 3 1 0m18 0 1 0"/>',
   daylight:'<circle cx="12" cy="12" r="4.4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  moon:'<path d="M20.7 14.2A9 9 0 0 1 9.8 3.3a9 9 0 1 0 10.9 10.9Z"/>',
   overcast:'<path d="M18 19H7a5 5 0 1 1 0-10 6 6 0 0 1 11.7 2A4 4 0 1 1 18 19Z"/>',
   studio:'<path d="m12 2 9 5v10l-9 5-9-5V7Z M12 12 3 7m9 5 9-5m-9 5v10"/>',
   inspect:'<path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1"/>',
