@@ -1,11 +1,11 @@
-import {Blade,Springs,prevailing,bladeBudget} from './wind.js'
+import {Blade,Springs,prevailing,bladeBudget,gust,tipWave} from './wind.js'
 import * as T from 'three'
 import {ginkgoSpur} from './ginkgo.js'
 import {pineStudy} from './bakes.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { randomSource,type Species } from '../engine/index.js'
 import {thinSurface} from './fruit.js'
-import { leafTexture } from './textures.js'
+import {leafSurface,leafTile} from './textures.js'
 
 /** Isolated 3D shoot study at leaf scale. Only allocate it while the inspector is open. */
 export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,seed=42,compact=false) {
@@ -23,10 +23,10 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,s
   key.position.set(-3,5,4)
   scene.add(new T.HemisphereLight(0xf6fffa,0xd1dbaf,2.15),key,group)
   const twig=new T.MeshStandardMaterial({color:palm?0x95834b:p.colors[0],roughness:.88})
-  const skin=leafTexture(p,juvenile,needles)
-  const blade=new T.MeshStandardMaterial({map:skin,alphaTest:.41,side:T.DoubleSide,roughness:.78,vertexColors:true})
+  const skin=leafSurface(p,juvenile,needles)
+  const blade=new T.MeshStandardMaterial({map:skin.map,normalMap:skin.normal,alphaTest:.41,side:T.DoubleSide,roughness:.78,vertexColors:true})
   if(!fan){
-    blade.bumpMap=skin;blade.bumpScale=needles?.00024:.00077
+    if(needles){blade.bumpMap=skin.map;blade.bumpScale=.00024}
     blade.roughness=['rubber','fiddle','umbrella','pear','cherry','coffee','magnolia'].includes(f)?.53:.7
     thinSurface(blade,false)
   }
@@ -123,6 +123,7 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,s
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(coords,3))
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx)
+  if(skin.map.userData.leafAtlas)for(const {index} of blades)leafTile(geo,index%4,index*85,85)
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals()
   if(!fan)group.add(new T.Mesh(geo,blade))
   else geo.dispose()
@@ -197,9 +198,10 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,s
     if(!fan&&group.children.some(o=>(o as T.Mesh).geometry===geo)){
       for(const leaf of blades){
         const {q,normal,length,width,index,phase}=leaf
+        const load=gust(leaf.base,time,direction)
         for(let j=0;j<=16;j++){
           const t=j/16
-          const flutter=.076*p.foliage.flutter*wind*Math.sin(8*time+phase-3*t)
+          const flutter=.076*p.foliage.flutter*wind*tipWave(time,t,phase,8,load)
           for(let k=0;k<=4;k++){
             const id=index*85+j*5+k,u=k/4-.5
             const motion=t*(length*(q[0]+(q[1]+flutter)*t+q[3]*u*u)+width*q[2]*u)
@@ -218,7 +220,7 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,s
     group.children.forEach(mesh=>(mesh as T.Mesh).geometry.dispose())
     const sheath=group.getObjectByName('Stipule') as T.Mesh<T.BufferGeometry,T.Material>|undefined
     sheath?.material.dispose()
-    twig.dispose();skin.dispose();blade.dispose();gpu.dispose();gpu.forceContextLoss()
+    twig.dispose();skin.map.dispose();skin.normal?.dispose();blade.dispose();gpu.dispose();gpu.forceContextLoss()
   }
   return Object.assign(dispose,{animate})
 }

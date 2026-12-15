@@ -1,37 +1,29 @@
 import {Vector3,InstancedBufferAttribute,DynamicDrawUsage,type BufferGeometry} from 'three'
 import {clamp,smooth,shedsLeaves,leafSeason,type FoliageTraits,type Specimen} from '../engine/index.js'
-import {bladeLimit,juvenileScale,woodPoint} from './attachment.js'
+import {bladeLimit,juvenileScale,woodPoint,gust} from './attachment.js'
+export {prevailing,gust} from './attachment.js'
 
 const V=Vector3,step=1/60
 export const bladeBudget=(compact:boolean)=>compact?24:72
-export function prevailing(seed:number){
-  const angle=(Math.imul(seed,2654435761)>>>0)*Math.PI/2147483648
-  return new V(Math.cos(angle),.12,Math.sin(angle)).normalize()
-}
-
-// The large eddies travel downwind. The smaller ripple runs across the
-// front. Both evaluations use the same metre coordinates and seconds.
-export function gust(p:Vector3,t:number,d:Vector3){
-  const along=p.dot(d),cross=p.z*d.x-p.x*d.z
-  return .51+.32*Math.sin(1.93*t-.83*along+.28*p.y)+.19*Math.sin(3.12*t-1.54*along+cross*.57)
+// Let the petiole lead, the tip lag, and the fast ripple die back in a lull.
+// Match this wave in the contact samples, the isolated study and the shader.
+export function tipWave(time:number,t:number,phase:number,frequency:number,load:number){
+  const wave=time*(frequency+1.05*Math.cos(phase*1.78))
+  return t*(.16+.98*load)*(.72*Math.sin(wave+phase*4.7-2.8*t)+.28*Math.sin(1.63*wave+phase*1.9-4.7*t))
 }
 export const windShader=`
-uniform vec3 windDirection;
 uniform vec4 mechanics;
 uniform float gloss;
 attribute vec3 air;
 attribute vec4 detail;
 vec3 bladeNormal;
-float pressure(vec3 p){
-  float along=dot(p,windDirection),crosswind=p.z*windDirection.x-p.x*windDirection.z;
-  return .51+.32*sin(1.93*uTime-.83*along+.28*p.y)+.19*sin(3.12*uTime-1.54*along+crosswind*.57);
-}
 vec3 deform(vec3 base,vec3 x,vec3 y,float seed){
   vec3 n=normalize(cross(x,y));
   float l=length(y), w=length(x), t=position.y, u=position.x;
-  float flutter=mechanics.w*sin(uTime*(6.2+air.z*3.)+seed*4.7-2.8*t);
+  float load=pressure(base,uTime);
+  float wave=uTime*(6.2+air.z*3.+1.05*cos(seed*1.78));
+  float flutter=mechanics.w*t*(.16+.98*load)*(.72*sin(wave+seed*4.7-2.8*t)+.28*sin(1.63*wave+seed*1.9-4.7*t));
   float flow=breeze*air.x*air.y;
-  float load=pressure(base);
   float push=dot(n,windDirection)*load;
   float bend=flow*(push*.22+.046*flutter)+detail.y;
   float turn=flow*(.085*push+.021*flutter)+detail.x;
@@ -40,7 +32,7 @@ vec3 deform(vec3 base,vec3 x,vec3 y,float seed){
   float sag=position.z+t*(turn+t*bend+rim);
   // Partial derivatives in blade coordinates keep highlights and depth
   // synchronized as the midrib bends and the two margins twist.
-  vec3 du=x+n*t*(twist*w+2.*detail.w*u*l);
+  vec3 du=x+n*(t*(twist*w+2.*detail.w*u*l)-normal.x*l);
   vec3 dv=y+n*(l*(turn+2.*bend*t+rim-normal.y)+twist*u*w);
   bladeNormal=normalize(cross(du,dv));
   return x*u+y*t+n*(l*sag+twist*u*w*t);
@@ -64,6 +56,7 @@ export class Blade {
   exposure=1
   response=0
   frequency=0
+  fold=0
   constructor(readonly index:number,readonly phase:number,readonly traits:FoliageTraits){}
   orient(base:Vector3,along:Vector3,across:Vector3){
     this.base.copy(base);this.along.copy(along);this.across.copy(across)
@@ -71,15 +64,15 @@ export class Blade {
     this.length=along.length();this.width=across.length()
     return this
   }
-  sample(flow=0,pressure=0,spin=0,time=0){
+  sample(flow=0,pressure=0,spin=0,time=0,load=0){
     // Contacts see the same baseline curvature and tip wave as the GPU.
     // The isolated study owns the whole surface and omits this extra term.
     for(let k=0;k<3;k++){
       const t=k===1?.94:.68,u=(k-1)*.34
-      const flutter=flow?this.traits.flutter*Math.sin(time*this.frequency+this.phase*4.7-2.8*t):0
+      const flutter=flow?this.traits.flutter*tipWave(time,t,this.phase,this.frequency,load):0
       const turn=this.q[0]+flow*(.085*pressure+.021*flutter)
       const twist=this.q[2]+flow*this.traits.torsion*(.21*spin+.13*flutter)
-      const bend=turn+t*(this.q[1]-this.traits.droop+flow*(.22*pressure+.046*flutter))+u*u*this.q[3]
+      const bend=turn+t*(this.q[1]-this.traits.droop+flow*(.22*pressure+.046*flutter))+u*u*(this.q[3]+4*(1-t)*this.fold)
       this.points[k].copy(this.base).addScaledVector(this.along,t).addScaledVector(this.across,u)
         .addScaledVector(this.normal,t*(bend*this.length+u*this.width*twist))
     }
@@ -90,7 +83,7 @@ export class Blade {
     const force=this.exposure*wind*(1-.72*stiffness)/inertia
     const load=gust(this.base,time,direction),pressure=load*this.normal.dot(direction)
     const push=pressure*force
-    const ripple=Math.sin(this.phase+time*10/inertia)*force*flutter
+    const ripple=tipWave(time,1,this.phase,10/inertia,load)*force*flutter
     for(let i=0;i<4;i++){
       const goal=i===0?.16*push:i===1?.25*push+.04*ripple:i===2?torsion*(.19*ripple+.21*push):.12*ripple
       const omega=(10+12*stiffness+i*3)/inertia
@@ -98,7 +91,7 @@ export class Blade {
       this.q[i]=clamp(this.q[i]+step*this.v[i],-.62,.62)
     }
     this.weight=clamp(this.weight+step*(this.wanted?4:-4))
-    this.sample(this.exposure*wind*this.response,pressure,load*this.across.dot(direction)/Math.max(.00001,this.width),time)
+    this.sample(this.exposure*wind*this.response,pressure,load*this.across.dot(direction)/Math.max(.00001,this.width),time,load)
   }
 }
 
@@ -222,6 +215,7 @@ export function neighborhood(meshes:{geometry:BufferGeometry,visible:boolean}[],
           leaf.exposure=layer.air.getX(i)
           leaf.response=layer.air.getY(i)
           leaf.frequency=6.2+3*layer.air.getZ(i)
+          leaf.fold=layer.mesh.geometry.userData.fold
           blades.set(index,leaf);sources.set(index,layer)
         }
         if(leaf)leaf.wanted=true

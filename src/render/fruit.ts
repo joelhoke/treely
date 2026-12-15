@@ -157,17 +157,19 @@ export function dressFruit(mat:T.MeshStandardMaterial,form:string,assets:OrganTe
 }
 
 export function thinSurface(mat:T.MeshStandardMaterial,petal:boolean){
+  const atlas=mat.map?.userData.leafAtlas
   mat.onBeforeCompile=s=>{
     s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
-      float edge=abs(vMapUv.x-.5)*2.;
+      vec2 localUv=${atlas?'fract(vMapUv*2.)':'vMapUv'};
+      float edge=abs(localUv.x-.5)*2.;
       float rear=max(0.,dot(-normal,directionalLights[0].direction));
       vec3 light=directionalLights[0].color;
-      float thickness=smoothstep(.01,.74,vMapUv.y)*(.42+.58*edge);
+      float thickness=smoothstep(.01,.74,localUv.y)*(.42+.58*edge);
       outgoingLight+=diffuseColor.rgb*light*rear*thickness*`+(petal?'.067':'.095')+`;
       vec3 shoulder=max(outgoingLight-.66,vec3(0.));
       outgoingLight-=shoulder-shoulder/(1.+2.95*shoulder);
       #include <opaque_fragment>
     `)
   }
-  mat.customProgramCacheKey=()=>petal?'treely-petal':'treely-blade'
+  mat.customProgramCacheKey=()=>petal?'treely-petal':atlas?'treely-blade-atlas':'treely-blade'
 }

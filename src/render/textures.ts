@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {bakedShoot} from './bakes.js'
+import {leafDetail,oakOutline,vein} from './venation.js'
 import { clamp, randomSource, type Species } from '../engine/index.js'
 const {PI,sin,cos,floor}=Math
 function sheet(n:number) {
@@ -69,11 +70,45 @@ export function bark(p:Species) {
   return t
 }
 
-export function leafTexture(p:Species,juvenile=false,single=false) {
-  const n=512,c=sheet(n),f=p.form,rng=randomSource(819)
+export function leafSurface(p:Species,juvenile=false,single=false) {
+  const f=p.form
+  const spray=single||['pine','sequoia','larch','spruce','norfolk','yakushima','bermuda','azores','cypress','redwood','araucaria'].includes(f)
+  const atlas=!spray&&!['coco','traveler','ginkgo','palm','kentia','chonta','marginata','corn','ponytail','dragon','joshua','cabbage'].includes(f)
+  const n=atlas?768:512,c=sheet(n),size=atlas?n/2:n
   const tile=!single&&!juvenile&&bakedShoot(f)
-  if(tile){c.drawImage(tile,0,0,n,n);return texture(c)}
-  c.scale(n,n);c.translate(.5,1);c.scale(1,-1)
+  if(tile)c.drawImage(tile,0,0,n,n)
+  else for(let i=0;i<(atlas?4:1);i++){
+    c.save()
+    c.translate((i%2+.5)*size,n-Math.floor(i/2)*size);c.scale(size,-size)
+    c.beginPath();c.rect(-.5,0,1,1);c.clip()
+    if(atlas){
+      // Vary lean, width and length about the same petiole insertion.
+      c.transform([.99,.94,.96,.91][i],0,[0,.017,-.012,.024][i],[.995,.978,.957,.989][i],0,0)
+    }
+    drawLeaf(c,p,juvenile,single,i)
+    c.restore()
+  }
+  const map=texture(c)
+  map.userData.leafAtlas=atlas
+  if(spray)return {map,normal:null}
+  const relief=sheet(n)
+  leafDetail(c,relief,p.count)
+  const normal=new T.CanvasTexture(relief.canvas)
+  normal.anisotropy=map.anisotropy
+  return {map,normal}
+}
+export type LeafSurface=ReturnType<typeof leafSurface>
+
+// Non-instanced studies and static exports use the same four UV quadrants
+// as the canopy and its alpha-tested shadow pass.
+export function leafTile(g:T.BufferGeometry,tile:number,start=0,count=g.getAttribute('uv').count){
+  const uv=g.getAttribute('uv')
+  for(let i=start;i<start+count;i++)
+    uv.setXY(i,(uv.getX(i)+tile%2)*.5,(uv.getY(i)+Math.floor(tile/2))*.5)
+}
+
+function drawLeaf(c:CanvasRenderingContext2D,p:Species,juvenile:boolean,single:boolean,variant:number){
+  const f=p.form,rng=randomSource(819+variant*313)
   c.lineCap='round'
   const line=(x:number,y:number,u:number,v:number,w:number,col:string)=>{
     c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.lineWidth=w;c.strokeStyle=col;c.stroke()
@@ -82,8 +117,16 @@ export function leafTexture(p:Species,juvenile=false,single=false) {
   const leaflet=(x:number,y:number,a:number,len:number,w:number)=>{
     c.save();c.translate(x,y);c.rotate(a)
     c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-w,len*.4,-w,len*.67,0,len);c.bezierCurveTo(w,len*.67,w,len*.4,0,0)
-    c.fillStyle=tone(71+25*rng());c.fill()
-    line(0,0,0,len*.85,.004,'#f7ffe78e');c.restore()
+    c.fillStyle=tone(74+19*rng());c.fill()
+    if(w>.05){
+      c.clip()
+      for(let i=0;i<7;i++)for(const side of [-1,1]){
+        const t=(i+.43+rng()*.4)/9
+        vein(c,0,len*t,side*w*.76,len*(t+.18),.0027,2,side*.1)
+      }
+      vein(c,0,0,0,len,.0065)
+    }else line(0,0,0,len*.85,.004,'#f7ffe78e')
+    c.restore()
   }
   if(single){
     c.beginPath();c.moveTo(-.34,0);c.lineTo(.34,0);c.quadraticCurveTo(.52,.56,0,1);c.quadraticCurveTo(-.52,.56,-.34,0)
@@ -124,9 +167,9 @@ export function leafTexture(p:Species,juvenile=false,single=false) {
     }
   } else if(['cassia','spathodea','toromiro','sausage','rambutan'].includes(f)){
     const odd=['spathodea','toromiro','sausage'].includes(f),pairs=f==='toromiro'?9:odd?6:5
-    line(0,0,0,odd?.75:.81,.018,'#bab997')
+    line(0,0,0,odd?.75:.711,.018,'#bab997')
     for(let i=0;i<pairs;i++)for(const side of [-1,1])
-      leaflet(0,.115+i*(odd?.62/(pairs-1):.166),side*(1.17-.08*i),.37+.075*sin(PI*i/pairs),f==='toromiro'?.053:odd?.08:.111)
+      leaflet(0,.115+i*(odd?.62:.596)/(pairs-1),side*(1.2-.081*i+.081*(rng()-.5)),.365+.075*sin(PI*i/pairs),f==='toromiro'?.053:odd?.08:.103)
     if(odd)leaflet(0,.72,0,.28,.084)
   } else if(f==='horse'){
     line(0,0,0,.365,.025,'#bdb481')
@@ -153,7 +196,9 @@ export function leafTexture(p:Species,juvenile=false,single=false) {
     const fingers=f==='umbrella'?5:f==='ipe'?2:3
     for(let i=-fingers;i<=fingers;i++)leaflet(0,.38,i*(fingers===5?.44:.51),.61-Math.abs(i)*.054,f==='money'?.095:.072)
   } else {
-    const g=c.createLinearGradient(-.46,.12,.33,1);g.addColorStop(0,'#9f9f7b');g.addColorStop(.48,'#e9eaca');g.addColorStop(.51,'#cbcfad');g.addColorStop(1,'#ffffec')
+    const g=c.createLinearGradient(-.47,0,.47,0)
+    g.addColorStop(0,'#e5e6bd');g.addColorStop(.27,'#c7d2ac');g.addColorStop(.48,'#edf0cd')
+    g.addColorStop(.516,'#c5cba1');g.addColorStop(.77,'#e2e6bf');g.addColorStop(1,'#d0d7a6')
     c.fillStyle=g
     const stick=f==='ginkgo'?.484:f==='maple'||f==='japanese'?.29:f==='tulip'?.27:['palm','dragon','araucaria','marginata','corn','ponytail','joshua','kentia','chonta','traveler'].includes(f)?0:.105
     if(stick){
@@ -161,7 +206,10 @@ export function leafTexture(p:Species,juvenile=false,single=false) {
       line(0,0,0,stick+.055,f==='ginkgo'?.027:width,'#b6b88c')
     }
     c.beginPath()
-    if(f==='ginkgo'){
+    let lobes:number[][]=[]
+    if(f==='oak'){
+      lobes=oakOutline(c,stick,variant)
+    }else if(f==='ginkgo'){
       c.moveTo(0,stick)
       for(let j=-70;j<=70;j++){
         const t=j/70,a=t*1.216,r=.474+.018*cos(9*t)+.008*sin(25*t)+.004*cos(56*t)-.048*Math.exp(-Math.abs(t)*37)
@@ -229,21 +277,21 @@ export function leafTexture(p:Species,juvenile=false,single=false) {
         if(f==='magnolia'||f==='avocado')w=w**.86*(.83+.36*t)
         if(f==='mango'||f==='cacao')w*=1.05-.17*t-.11*Math.exp(-((t-.88)**2)/.007)
         if(f==='orange')w=t<.17?.13*sin(t/.17*PI):sin((t-.17)/.83*PI)**.66
-        if(f==='oak')w=w**.66*(.79+.195*sin(t*29))*(.73+.48*t)
         if(f==='birch')w=Math.min(1,t*3.5)*(1-t)*1.4+sin(t*121)*.041
         if(f==='palm'||f==='dragon')w=(1-t)**.45*(.84+.43*sin(PI*t))
         if(f==='araucaria')w=1-t*t
         if(f==='banyan'||f==='mangrove'||f==='brazil'||(f==='gum'&&juvenile))w=sin(PI*t)**.5
         if(f==='willow')w+=.023*sin(t*164)
-        const edge=1+.018*sin(19*t+side)+.009*sin(51*t+side*4)
+        const edge=1+.024*sin(19*t+side+variant)+.012*sin(51*t+side*4+variant*3)
         c.lineTo(.464*w*side*edge+(f==='gum'&&!juvenile?.1*sin(t*PI):.012*sin(2*PI*t)),y)
       }
     }
     c.closePath();c.fill()
+    c.lineWidth=.004;c.strokeStyle='#f6eaaa93';c.stroke()
     if(f==='marginata'){c.strokeStyle='#bd2939';c.lineWidth=.049;c.stroke()}
     c.save();c.clip()
-    const joint=c.createLinearGradient(0,stick,0,stick+.23)
-    joint.addColorStop(0,'#28231293');joint.addColorStop(1,'#59402200')
+    const joint=c.createLinearGradient(0,stick,0,stick+.32)
+    joint.addColorStop(0,'#342f176e');joint.addColorStop(1,'#59402200')
     c.fillStyle=joint;c.fillRect(-.5,0,1,1)
     if(f==='ginkgo'){
       for(let j=-11;j<=11;j++)for(const step of [-1,1])for(const k of [-1,1]){
@@ -253,17 +301,30 @@ export function leafTexture(p:Species,juvenile=false,single=false) {
         line(X(.14,a),Y(.14,a),X(.27,b),Y(.27,b),.003,'#edf6c7')
         line(X(.27,b),Y(.27,b),X(.55,d),Y(.55,d),.002,'#ffffe4')
       }
+    }else if(f==='oak'){
+      for(const [x,y,base] of lobes)vein(c,0,base,x,y,.006,9,.073*Math.sign(x))
+      for(const side of [-1,1])vein(c,0,.79,side*.14,.944,.004,5)
+      vein(c,0,stick,0,.99,.014)
+    }else if(f==='maple'){
+      for(const side of [-1,1]){
+        vein(c,0,.306,side*.422,.759,.009,10,side*.03)
+        vein(c,0,.306,side*.365,.272,.007,8)
+        for(const [x,y,a,b] of [[.066,.377,.23,.78],[.2,.511,.488,.632],[.12,.294,.4,.38],[0,.55,.185,.818],[0,.696,.127,.918]])
+          vein(c,side*x,y,side*a,b,.005,6)
+      }
+      vein(c,0,stick,0,1,.013,12)
+    }else if(['orchid','maga','commonFig','cucumber','japanese'].includes(f)){
+      const step=f==='japanese'?.609:f==='commonFig'||f==='cucumber'?.79:.38
+      for(let k=-Math.floor(1.9/step);k<=Math.floor(1.9/step);k++)
+        vein(c,0,stick,.8*sin(k*step),stick+.8*cos(k*step),.008,11)
     }else{
-      line(0,stick,0,1,f==='fiddle'?.022:.009,'#feffd1')
-      if(['orchid','maga','commonFig','cucumber','japanese'].includes(f))for(let k=-4;k<=4;k++)
-        line(0,stick,.8*sin(k*.38),stick+.89*cos(k*.38),.008,'#ffffe9bd')
-      if(['plumeria','traveler','corn','marginata'].includes(f))for(let k=0;k<33;k++)for(const sign of [-1,1]){
+      const parallel=['plumeria','traveler','corn','marginata'].includes(f)
+      if(parallel)for(let k=0;k<33;k++)for(const sign of [-1,1]){
         const t=(k+.5)/34
         if(['corn','marginata'].includes(f))line(sign*t*.31,0,sign*t*.05,.94,.003,'#fffede77')
         else line(0,t,.51*sign,t+.103,.006,'#feffdb99')
       }
-      for(const side of [-1,1]){
-        if(f==='maple')for(const [x,y] of [[.44,.76],[.39,.27]])line(0,.31,side*x,y,.008,'#fffdd2')
+      if(!parallel)for(const side of [-1,1]){
         if(f==='dogwood')for(let j=0;j<6;j++){
           const y=stick+j*.115
           c.beginPath();c.moveTo(0,y);c.quadraticCurveTo(side*(.67-.088*j),y+.13,side*.105,.93)
@@ -271,19 +332,12 @@ export function leafTexture(p:Species,juvenile=false,single=false) {
         }
         else for(let j=0;j<10;j++){
           const t=(j+.26+rng()*.34)/11,y=stick+t*(1-stick)
-          const x=side*(.26+.21*sin(PI*t)),rise=(1-y)*(.23+.11*rng())
-          const mid=y+rise*.61
-          c.beginPath();c.moveTo(0,y)
-          c.quadraticCurveTo(x*.55,mid,x,y+rise*1.18)
-          c.lineWidth=f==='fiddle'?.011:.0044-.002*t;c.strokeStyle='#fffedaab';c.stroke()
-          for(let k=1;k<=4;k++){
-            const u=.15*k+.04*rng(),base=y+rise*1.2*u
-            line(x*u,base,x*(u+.19),base+.025+.043*rng(),.0018,'#faffe45c')
-          }
+          const x=side*(.31+.19*sin(PI*t)),rise=(1-y)*(.23+.1*rng())
+          vein(c,0,y,x,y+rise,f==='fiddle'?.011:.0057-.002*t,8,side*(.085+.06*rng()))
         }
       }
+      vein(c,0,stick,0,1,f==='fiddle'?.024:.013)
     }
     c.restore()
   }
-  return texture(c)
 }

@@ -5,6 +5,44 @@ const ramp=(v:number,a:number,b:number)=>smooth((v-a)/(b-a))
 const {sin,cos,PI}=Math
 type Body=T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
 
+// The hairs are separate instances. Store each ripe pose relative to the
+// nearest vertex on the rind so seeks rebuild it from the same attachment.
+function bindHairs(fruit:Body,skin:T.BufferAttribute){
+  const hairs=fruit.getObjectByName('Rind hairs'),g=fruit.geometry
+  if(!(hairs instanceof T.InstancedMesh)||!(g instanceof T.SphereGeometry))return
+  const {widthSegments:w,heightSegments:h}=g.parameters,pos=g.getAttribute('position')
+  const center=new T.Vector3(),root=new T.Vector3(),pose=new T.Matrix4(),shade=new T.Color()
+  const anchors=Array.from({length:hairs.count},(_,i)=>{
+    const local=new T.Matrix4()
+    hairs.getMatrixAt(i,local)
+    center.setFromMatrixPosition(local)
+    const u=(Math.atan2(center.z,-center.x)/(2*PI)+1)%1
+    const v=Math.acos(center.y/center.length())/PI
+    const k=Math.round(v*h)*(w+1)+Math.round(u*w)
+    local.setPosition(center.sub(root.fromBufferAttribute(pos,k)))
+    return {k,local}
+  })
+  hairs.frustumCulled=false
+  hairs.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  return (slump:number)=>{
+    const length=1-smooth((slump-.04)/.86)
+    let count=0
+    for(const {k,local} of anchors){
+      const alpha=skin.getW(k),cut=fruit.material.alphaTest
+      const size=length*smooth((alpha-cut)/(1-cut))
+      if(size<=0)continue
+      pose.makeScale(size,size*(1-.75*slump),size)
+      pose.setPosition(root.fromBufferAttribute(pos,k)).multiply(local)
+      hairs.setMatrixAt(count,pose)
+      hairs.setColorAt(count++,shade.fromBufferAttribute(skin,k))
+    }
+    hairs.count=count
+    hairs.visible=count>0
+    hairs.instanceMatrix.needsUpdate=true
+    if(hairs.instanceColor)hairs.instanceColor.needsUpdate=true
+  }
+}
+
 /** The skin and pulp stay wrapped around the same seed. The visible front
  * erodes first so a section through the inside is legible. Hard coverings
  * part in sections instead of following the soft-fruit collapse. */
@@ -22,6 +60,7 @@ export function pericarp(fruit:Body,p:Species,seed:number){
   fruit.material.vertexColors=true
   fruit.material.side=T.DoubleSide;fruit.material.alphaTest=.48
   fruit.frustumCulled=false
+  const updateHairs=f==='rambutan'?bindHairs(fruit,skin):undefined
   // A pulp layer just under the skin exposes the seed cavity progressively.
   const lining=g.clone()
   const tissue=new T.Mesh(lining,new T.MeshStandardMaterial({side:T.DoubleSide,
@@ -100,6 +139,7 @@ export function pericarp(fruit:Body,p:Species,seed:number){
       tint.setScalar(1).lerp(old,dry*.71)
       flesh.setXYZW(i,tint.r,tint.g,tint.b,1-Math.max(loss,hard?0:exposed*.568))
     }
+    updateHairs?.(slump)
     skin.needsUpdate=pos.needsUpdate=flesh.needsUpdate=inside.needsUpdate=true
     g.computeVertexNormals()
     if(tissue.visible)lining.computeVertexNormals()

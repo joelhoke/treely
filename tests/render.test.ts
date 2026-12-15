@@ -5,7 +5,58 @@ import {createCanvas} from '@napi-rs/canvas'
 import {catalog,generateTree} from '../src/engine/index.js'
 import {bakedShoot,preloadShoots} from '../src/render/bakes.js'
 import {corolla,petalGrid} from '../src/render/bloom.js'
-import {plant} from '../src/render/plants.js'
+import {plant,skeleton,bakeWood} from '../src/render/plants.js'
+import {leafSurface} from '../src/render/textures.js'
+
+test('scaffold collars follow the live trunk, retaining the parent grain on the inner rim',()=>{
+  const model=generateTree({species:'quercus-robur',seed:42}),g=skeleton(model)
+  const limb=model.axes.filter(b=>b.order===1&&b.kind==='branch'&&b.shed>1).sort((a,b)=>b.radius[0]-a.radius[0])[0]
+  const site=model.axes[limb.parent].offset+limb.site
+  const info=g.getAttribute('info'),blend=g.getAttribute('fork')
+  const rim:number[]=[],shoulder:number[]=[]
+  for(let i=0;i<info.count;i++){
+    if(info.getY(i)!==limb.id||!blend.getX(i))continue
+    assert.equal(info.getW(i),site)
+    if(blend.getX(i)>.97)rim.push(i)
+    if(blend.getX(i)>.35&&blend.getX(i)<.65)shoulder.push(i)
+  }
+  assert.ok(rim.length&&shoulder.length)
+  for(const maturity of [.56,1]){
+    const s=model.sample({maturity}),wood=bakeWood(g,s,1)
+    const center=new T.Vector3().fromArray(s.centers,4*site),radius=s.centers[4*site+3]
+    const distance=(i:number)=>{
+      const v=new T.Vector3().fromBufferAttribute(wood.getAttribute('position'),i).sub(center)
+      return Math.hypot(v.x,v.z)/radius
+    }
+    const average=(indices:number[])=>indices.reduce((sum,i)=>sum+distance(i),0)/indices.length
+    assert.ok(Math.abs(average(rim)-1)<.13,'Collar must meet the trunk at both ages')
+    assert.ok(average(shoulder)>average(rim),'Branch rounds out of the trunk')
+    assert.ok(wood.index!.array.every(i=>info.getZ(i)===1))
+    wood.dispose()
+  }
+  g.dispose()
+})
+
+test('oak blades have four repeatable silhouettes, relief and a common petiole',t=>{
+  const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
+  Object.defineProperty(globalThis,'document',{value:{createElement:()=>createCanvas(512,512)},configurable:true})
+  t.after(()=>{if(prior)Object.defineProperty(globalThis,'document',prior);else Reflect.deleteProperty(globalThis,'document')})
+  const p=catalog.find(p=>p.form==='oak')!
+  const {map,normal}=leafSurface(p)
+  assert.ok(normal&&map.userData.leafAtlas)
+  assert.equal(normal.colorSpace,T.NoColorSpace)
+  const n=map.image.width/2,areas=new Set()
+  for(let tile=0;tile<4;tile++){
+    const x=(tile%2)*n,y=Math.floor(tile/2)*n
+    const pixels=map.image.getContext('2d')!.getImageData(x,y,n,n).data
+    const relief=normal.image.getContext('2d')!.getImageData(x,y,n,n).data
+    assert.ok(pixels[4*((n-1)*n+n/2)+3]>128)
+    areas.add(pixels.filter((v,i)=>i%4===3&&v>128).length)
+    assert.ok(relief.some((v,i)=>i%4===0&&Math.abs(v-128)>36))
+  }
+  assert.equal(areas.size,4)
+  map.dispose();normal.dispose()
+})
 
 test('all flowering forms use a complete study grid and a smaller defocused mesh',()=>{
   assert.deepEqual(petalGrid,{steps:12,across:8})
@@ -59,8 +110,9 @@ test('Inspect keeps its study, maps and full canopy for export through a season 
       const {organ,display,pieces}=tree
       const [flowers,fruit]=display!.batches
       const petals=organ.group.getObjectByName('Floral parts')!.children[0].children[0] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
-      const maps=[pieces[1].material.map!,petals.material.map!,organ.fruit!.material.map!,organ.fruit!.material.normalMap!]
+      const maps=[pieces[1].material.map!,petals.material.map!,organ.fruit!.material.map!,organ.fruit!.material.normalMap!,pieces[1].material.normalMap!]
       assert.equal(pieces.at(-1)!.material.map,maps[0])
+      assert.equal(pieces.at(-1)!.material.normalMap,maps[4])
       assert.equal(flowers.material.map,maps[1])
       assert.equal(fruit.material.map,maps[2])
       const counts=maps.map(()=>0)
@@ -84,7 +136,7 @@ test('Inspect keeps its study, maps and full canopy for export through a season 
         }
       }
       tree.dispose()
-      assert.deepEqual(counts,[1,1,1,1])
+      assert.deepEqual(counts,[1,1,1,1,1])
     }
   }finally{
     if(prior)Object.defineProperty(globalThis,'document',prior)

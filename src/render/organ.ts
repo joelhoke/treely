@@ -2,6 +2,7 @@ import * as T from 'three'
 import {replayTiming,smooth,fruitDevelopment,type BloomRenewal,type Specimen} from '../engine/index.js'
 import {fruitGeometry,dressFruit,organTextures,thinSurface,type OrganTextures} from './fruit.js'
 import {woodPoint} from './attachment.js'
+import {leafTile,type LeafSurface} from './textures.js'
 import {flowerStudy} from './flower.js'
 import {pericarp} from './pericarp.js'
 import {travelerSeat} from './traveler.js'
@@ -9,7 +10,7 @@ import type {germination} from './germination.js'
 const V=T.Vector3,pi=Math.PI
 
 /** The tree owns this node throughout growth, inspection and replay. */
-export function makeOrgan(sprout:ReturnType<typeof germination>,leafMap:T.Texture|null,s:Specimen,bark:T.Texture|null=null,shared?:OrganTextures){
+export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurface|null,s:Specimen,bark:T.Texture|null=null,shared?:OrganTextures){
   const p=s.model.species,o=p.origin,L=o.mm/1000,form:string=p.form
   const assets=shared??organTextures(form)
   const seed=s.model.sample({maturity:0,season:s.season})
@@ -158,9 +159,10 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,leafMap:T.Textur
         leaf.position.copy(base)
         leaf.rotation.order='ZXY'
         leaf.rotation.set(side>0?.74:-.53,.1,side*(pi*.5-.34))
-        leaf.material.map=leafMap
-        if(leafMap){
-          leaf.material.bumpMap=leafMap;leaf.material.bumpScale=.000041
+        if(foliage){
+          if(foliage.map.userData.leafAtlas)leafTile(skin,side>0?1:2)
+          leaf.material.map=foliage.map
+          leaf.material.normalMap=foliage.normal
           thinSurface(leaf.material,false)
         }
         leaf.material.side=T.DoubleSide;leaf.material.alphaTest=.35

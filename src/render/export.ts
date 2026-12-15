@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { bakeWood,bladeAt,palette,pigmentAt,type Plant } from './plants.js'
+import {leafTile} from './textures.js'
 import { specimenAttribution, type Specimen } from '../engine/index.js'
 import type { DrawOptions } from './index.js'
 
@@ -92,25 +93,38 @@ export async function glb(source:Plant,s:Specimen,settings:DrawOptions,instanced
     if(!piece.visible)continue
     const geo=piece.geometry
     const mat=new T.MeshStandardMaterial({map:piece.material.map,roughness:.84,alphaTest:piece.material.alphaTest,side:T.DoubleSide})
+    mat.normalMap=piece.material.normalMap
+    mat.normalScale.copy(piece.material.normalScale)
     release.push(mat)
     if(j===0){
-      mat.normalMap=piece.material.normalMap
-      mat.normalScale.copy(piece.material.normalScale)
       const g=bakeWood(geo,s,settings.order)
       g.deleteAttribute('info');release.push(g)
       const mesh=new T.Mesh(g,mat);mesh.name='Timber'
       if(g.index?.count)group.add(mesh)
-    }else {
+      continue
+    }
+    // Core glTF and EXT_mesh_gpu_instancing both use mesh-level UVs. Group
+    // by the same quadrant as the live shader without duplicating textures.
+    const variants=mat.map?.userData.leafAtlas?4:1
+    const batches=Array.from({length:variants},()=>[] as number[])
+    const info=geo.getAttribute('instanceInfo')
+    for(let i=0;i<info.count;i++){
+      if(settings.order!=null&&settings.order>=0&&info.getY(i)!==settings.order)continue
+      const tile=variants===1?0:Math.min(3,Math.floor(info.getW(i)*2/Math.PI))
+      batches[tile].push(i)
+    }
+    for(const [tile,ids] of batches.entries()){
+      if(!ids.length)continue
       const g=new T.BufferGeometry()
       for(const k of ['position','normal','uv'])g.setAttribute(k,geo.getAttribute(k).clone())
+      if(variants>1)leafTile(g,tile)
       g.setIndex(geo.getIndex()!.clone());g.normalizeNormals()
-      const mesh=new T.InstancedMesh(g,mat,geo.getAttribute('site').count)
+      const mesh=new T.InstancedMesh(g,mat,ids.length)
       mesh.name=j===1?'Foliage':'Juvenile foliage'
       release.push(mesh,g)
       const basis=new T.Matrix4(),tint=new T.Color()
       let count=0
-      for(let i=0;i<geo.getAttribute('site').count;i++){
-        if(settings.order!=null&&settings.order>=0&&geo.getAttribute('instanceInfo').getY(i)!==settings.order)continue
+      for(const i of ids){
         if(!bladeAt(geo,s,i,basis))continue
         mesh.setMatrixAt(count,basis)
         const occlusion=.59+.69*T.MathUtils.clamp(basis.elements[13]/s.height,0,1)

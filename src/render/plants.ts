@@ -1,14 +1,16 @@
 import {windShader,prevailing,neighborhood} from './wind.js'
-import {bladeLimit,juvenileScale,woodPoint} from './attachment.js'
+import {bladeLimit,juvenileScale,sway,windField} from './attachment.js'
 import {organTextures} from './fruit.js'
 import {makeOrgan} from './organ.js'
 import {makeDisplay} from './bloom.js'
 import * as T from 'three'
 import {germination} from './germination.js'
 import { leafSeason, shedsLeaves, randomSource, clamp, smooth, mix, type BloomRenewal, type Model, type Specimen } from '../engine/index.js'
+import {axisExtension} from '../engine/development.js'
 import { surfaces,trunkSurface } from './bark.js'
+import {joinBranch,sides} from './junction.js'
 import {bakedShoot,preloadShoots} from './bakes.js'
-import { leafTexture } from './textures.js'
+import {leafSurface} from './textures.js'
 const {PI,cos,sin}=Math
 const TAU=2*PI
 const V=T.Vector3
@@ -16,10 +18,12 @@ const attr=(a:number[],n:number)=>new T.Float32BufferAttribute(a,n)
 const inst=(a:number[],n:number)=>new T.InstancedBufferAttribute(new Float32Array(a),n)
 export function skeleton(m:Model) {
   const pos:number[]=[],normal:number[]=[],uv:number[]=[],meta:number[]=[],indices:number[]=[]
+  const starts:number[]=[],bark:number[]=[]
   const rng=randomSource(m.seed+9823)
   const tangent=new V(),u=new V(),v=new V(),radial=new V(),unitNormal=new V()
   for(const b of m.axes) {
-    const N=b.order===0?64:b.order===1?16:b.order===2?9:b.order===3?5:4
+    const N=sides(b)
+    starts.push(pos.length/3)
     const k=b.path.length-1
     let len=rng()
     const collar=b.order&&b.kind==='branch'&&b.shed>1&&b.order<3
@@ -40,7 +44,6 @@ export function skeleton(m:Model) {
         const scale=1+(.046*sin(5*a+j*.38)+.027*cos(11*a+j*.51)+.021*sin(21*a+j*.84))*(b.order<2?1:.3)
           +(b.order===0?.23*Math.exp(-.82*j)*cos(a*7):0)
           +(m.species.form==='cork'&&b.order<3?.103*Math.sin(13*a+.5*sin(j*.57+a))-.058*Math.cos(19*a+.2*j):0)
-          +(collar?.38*Math.exp(-.79*j)*(1+.21*cos(3*a)):0)
           +(b.order===0&&['palm','kentia','chonta','coco','traveler','marginata','corn'].includes(m.species.form)?.029*sin(j*3.8):0)
           -(b.order===0?furrow*Math.pow(.5+.5*sin(16*a+j*.18+sin(7*a-j*.33)),3):0)
         const z=pos.length/3
@@ -48,12 +51,22 @@ export function skeleton(m:Model) {
         unitNormal.copy(radial).addScaledVector(tangent,.07).normalize()
         normal.push(unitNormal.x,unitNormal.y,unitNormal.z)
         uv.push(i/N*tiles+b.id*.391,len/scaleUV)
-        meta.push(b.offset+j,b.id,b.order,b.kind==='root'?1:0)
-        if(j && i)indices.push(z-N-2,z-N-1,z,z-N-2,z,z-1)
+        meta.push(b.offset+j,b.id,b.order,0)
+        if(!collar&&j&&i)indices.push(z-N-2,z-N-1,z,z-N-2,z,z-1)
       }
     }
+    if(collar)joinBranch({pos,normal,uv,meta,indices,starts,bark},b,m.axes[b.parent])
   }
   const g=new T.BufferGeometry()
+  const parentBark=new T.BufferAttribute(new Float32Array(pos.length),3)
+  // Two normalized channels for bark weight and branch-to-parent radius.
+  const fork=new T.BufferAttribute(new Uint16Array(pos.length/3*2),2,true)
+  for(let i=0;i<bark.length;i+=6){
+    parentBark.setXYZ(bark[i],bark[i+1],bark[i+2],bark[i+3])
+    fork.setXY(bark[i],bark[i+4],clamp(bark[i+5]))
+  }
+  g.setAttribute('parentBark',parentBark)
+  g.setAttribute('fork',fork)
   g.setAttribute('position',attr(pos,3));g.setAttribute('normal',attr(normal,3));g.setAttribute('uv',attr(uv,2))
   g.setAttribute('info',attr(meta,4));g.setIndex(indices)
   return g
@@ -91,13 +104,17 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
   const dragon=f==='dragon',scale=f==='araucaria'
   // A lamina bends along its length. The petiole is its local origin.
   const rows=fan?14:p.foliage.droop>.3?10:palm||dragon||['fiddle','plumeria','rubber'].includes(f)?6:f==='ginkgo'&&!compact?4:2
-  const cols=fan?32:1
+  const aspect=p.leafWidth/p.leafLength
+  const fold=!needles&&!fan&&!palm&&aspect>.24?.23*Math.min(1,aspect):0
+  const cols=fan?32:fold?2:1
   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
     const v=j/rows
     const curve=p.foliage.droop
     const u=i/cols,k=(cols+1)*j+i
     const pleat=f==='coco'?(i%2?.021:-.021)*v:0
-    positions.push(u-.5,v,-curve*v*v+pleat);normals.push(0,2*v*curve,1);uv.push(u,v)
+    const x=u-.5,cup=4*fold*v*(1-v)
+    positions.push(x,v,-curve*v*v+pleat+cup*x*x)
+    normals.push(-2*cup*x,2*v*curve-4*fold*(1-2*v)*x*x,1);uv.push(u,v)
     if(i&&j)indices.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1)
   }
   const x=new V(),y=new V(),tangent=new V()
@@ -255,6 +272,7 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
     }
   }
   const g=new T.InstancedBufferGeometry()
+  g.userData.fold=fold
   g.setAttribute('position',attr(positions,3));g.setAttribute('normal',attr(normals,3));g.setAttribute('uv',attr(uv,2));g.setIndex(indices)
   g.setAttribute('site',inst(data,4));g.setAttribute('bladeX',inst(dx,3));g.setAttribute('bladeY',inst(dy,3))
   g.setAttribute('tint',inst(colors,3));g.setAttribute('instanceInfo',inst(meta,4))
@@ -275,17 +293,31 @@ uniform vec3 fallA,fallB;
 vec4 readNode(float k) {
   return texelFetch(centers,ivec2(int(k)%256,int(k)/256),0);
 }
-vec3 sway(vec3 x){
- float h=clamp(x.y/heightTree,0.,1.);
- return x+vec3(1.,.08,.36)*(heightTree*.0029*breeze*h*h*(sin(1.38*uTime+h*3.3)+.64*sin(uTime*2.05+x.z*.65+x.x*.29)));
-}
+${windField}
 varying vec3 vPigment;
 varying float vHighlight;
 `
 const woody=`
 attribute vec4 info;
+attribute vec3 parentBark;
+attribute vec2 fork;
+uniform float elongation;
+varying vec3 vParentBark;
 vec3 grow(){
   vec4 node=readNode(info.x);
+  vParentBark=vec3(parentBark.xy,fork.x);
+  if(fract(info.x)>0.)node=mix(node,readNode(floor(info.x)+1.),fract(info.x));
+  // Branches extend faster than their parents thicken. Hold the flare
+  // at the live bark radius, relaxing back to the unmodified shoot.
+  if(parentBark.z>0.){
+    vec4 root=readNode(info.w);
+    float scale=parentBark.z/elongation;
+    float free=smoothstep(2.,3.8,distance(node.xyz,root.xyz)*scale);
+    node.xyz=mix(root.xyz,node.xyz,mix(min(1.,root.w*scale),1.,free));
+    float rim=root.w*fork.y;
+    float grown=smoothstep(.24,.62,node.w/max(1e-8,rim));
+    node.w=mix(node.w,max(node.w,rim),fork.x*grown);
+  }
   vHighlight=abs(info.y-selected)<.1?1.:0.;
   vPigment=vec3(mix(.72,1.,smoothstep(0.,.07,node.y/heightTree)));
   vPigment*=mix(vec3(1.09,2.9,.67),vec3(1.),smoothstep(.025,.10,phase));
@@ -366,33 +398,53 @@ vec3 grow(){
   }
   vec3 anchor=mix(sway(readNode(site.x-1.).xyz),sway(node.xyz),site.y);
   float opening=bladeLimit>0.?inversesqrt(1.+g*g*dot(bladeY,bladeY)/(bladeLimit*bladeLimit)):1.;
-  return anchor+opening*g*deform(base,bladeX*(.18+.82*g),bladeY,instanceInfo.w);
+  return anchor+opening*g*deform(anchor,bladeX*(.18+.82*g),bladeY,instanceInfo.w);
 }`
 type Uniforms=Record<string,T.IUniform>
 function flexible(mat:T.MeshLambertMaterial|T.MeshDepthMaterial,uniforms:Uniforms,leaf:boolean) {
+  const atlas=leaf&&!!mat.map?.userData.leafAtlas
   mat.onBeforeCompile=(shader)=>{
     Object.assign(shader.uniforms,uniforms)
     shader.vertexShader=common+(leaf?leafy:woody)+'\n'+shader.vertexShader
       .replace('#include <begin_vertex>','vec3 transformed = grow();')
+    if(atlas)shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      float tile=min(3.,floor(instanceInfo.w*(2./3.14159265)));
+      vMapUv=.5*(vMapUv+vec2(mod(tile,2.),floor(tile*.5)));
+      #ifdef USE_NORMALMAP
+        vNormalMapUv=vMapUv;
+      #endif`)
     if(leaf&&mat instanceof T.MeshLambertMaterial)shader.vertexShader=shader.vertexShader
       .replace('vec3 transformed = grow();','vec3 transformed = posed;')
       .replace('#include <beginnormal_vertex>','vec3 posed = grow(); vec3 objectNormal=bladeNormal;')
     if(mat instanceof T.MeshLambertMaterial){
-      if(leaf)shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`
-        #include <normal_fragment_maps>
-        vec3 tangentU=normalize(dFdx(vViewPosition)*dFdy(vMapUv.y)-dFdy(vViewPosition)*dFdx(vMapUv.y));
-        vec3 geom=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
-        float ridge=dot(sampledDiffuseColor.rgb,vec3(.27,.63,.1));
-        normal=normalize(mix(normal,geom,.24)+tangentU*(.42*(vMapUv.x-.5)+.64*dFdx(ridge)));
-      `)
+      if(!leaf)shader.fragmentShader='varying vec3 vParentBark;\n'+shader.fragmentShader
+        .replace('#include <map_fragment>',`
+          #include <map_fragment>
+          if(vParentBark.z>0.){
+            sampledDiffuseColor.rgb=mix(sampledDiffuseColor.rgb,texture2D(map,vParentBark.xy).rgb,vParentBark.z);
+            diffuseColor.rgb=diffuse*sampledDiffuseColor.rgb;
+          }`)
+        .replace('#include <normal_fragment_maps>',`
+          #include <normal_fragment_maps>
+          if(vParentBark.z>0.){
+            mat3 frame=getTangentFrame(-vViewPosition,nonPerturbedNormal,vParentBark.xy);
+            vec3 grain=texture2D(normalMap,vParentBark.xy).xyz*2.-1.;
+            grain.xy*=normalScale;
+            normal=normalize(mix(normal,frame*grain,vParentBark.z));
+          }`)
       shader.fragmentShader='uniform float gloss, heightTree; varying vec3 vPigment; varying float vHighlight;\n'+shader.fragmentShader
         .replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=vPigment;')
         .replace('#include <opaque_fragment>',`
-          ${leaf?`float rear = max(0.0, dot(normalize(vViewPosition),-directionalLights[0].direction));
-          vec3 sun=directionalLights[0].direction;
-          float spec=pow(max(0.,dot(normal,normalize(sun+normalize(vViewPosition)))),24.);
-          outgoingLight+=diffuseColor.rgb*(vec3(.076,.095,.072)+vec3(.154,.123,.062)*pow(rear,3.));
-          outgoingLight+=gloss*spec*sqrt(max(vec3(0.),outgoingLight))*vec3(.83,.93,.75);
+          ${leaf?`vec3 sun=directionalLights[0].direction;
+          float rear=max(0.,dot(-normal,sun));
+          float facing=max(0.,dot(normal,normalize(sun+normalize(vViewPosition))));
+          float ridge=smoothstep(.69,.97,sampledDiffuseColor.g);
+          float spec=pow(facing,mix(28.,12.,ridge))*(gl_FrontFacing?1.:.44);
+          if(!gl_FrontFacing)outgoingLight*=vec3(1.045,1.08,1.16);
+          outgoingLight+=diffuseColor.rgb*(vec3(.068,.08,.053)+directionalLights[0].color*
+             vec3(.101,.085,.037)*rear*(1.-.49*ridge));
+          outgoingLight+=gloss*spec*(1.-.5*ridge)*sqrt(max(vec3(0.),outgoingLight))*vec3(.83,.93,.75);
           `:`
           // Close-range response of scanned bark. The sampled pigment and
           // deviation from the trunk normal distinguish cracks from ridges.
@@ -415,7 +467,7 @@ function flexible(mat:T.MeshLambertMaterial|T.MeshDepthMaterial,uniforms:Uniform
           #include <opaque_fragment>`)
     }
   }
-  mat.customProgramCacheKey=()=>leaf?'treely-leaf':'treely-wood'
+  mat.customProgramCacheKey=()=>atlas?'treely-leaf-atlas':leaf?'treely-leaf':'treely-wood'
 }
 export function palette(f:string){
   const [a,b]=f==='japanese'?['#f53418','#9c0722']:f==='dogwood'||f==='pear'?['#df5126','#971431']:f==='cypress'?['#c97321','#a03913']:f==='maple'?['#fa9518','#b6230d']:f==='oak'?['#b14d1a','#dd9d2a']:
@@ -434,13 +486,13 @@ export function plant(m:Model,compact=false){
   const {stiffness,damping,torsion,flutter}=m.species.foliage
   const direction=prevailing(m.seed)
   const sight=new T.Vector4(0,0,0,0)
-  const u={sight:{value:sight},bladeLimit:{value:0},mechanics:{value:new T.Vector4(stiffness,damping,torsion,flutter)},windDirection:{value:direction},
+  const u={sight:{value:sight},bladeLimit:{value:0},elongation:{value:1},mechanics:{value:new T.Vector4(stiffness,damping,torsion,flutter)},windDirection:{value:direction},
     gloss:{value:['rubber','fiddle','umbrella','magnolia','coffee'].includes(m.species.form)?.39:.12},retained:{value:m.species.form==='brazil'?.43:0},season:{value:-1},fallA:{value:a},fallB:{value:b},litter:{value:1},centers:{value:texture},phase:{value:1},uTime:{value:0},heightTree:{value:1},breeze:{value:1},selected:{value:-1},isolate:{value:-1}}
   const pieces:T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>[]=[]
-  function add(g:T.BufferGeometry,map:T.Texture,leaves:boolean){
+  function add(g:T.BufferGeometry,{map,normal}:{map:T.Texture,normal:T.Texture|null},leaves:boolean){
     const threshold=leaves?m.species.form==='pine'&&pieces.length>1?.154:.34:0
-    const mat=new T.MeshLambertMaterial({map,side:leaves?T.DoubleSide:T.FrontSide,alphaTest:threshold})
-    if(!leaves) {mat.normalMap=surface.normal;mat.normalScale.setScalar(surface.strength)}
+    const mat=new T.MeshLambertMaterial({map,normalMap:normal,side:leaves?T.DoubleSide:T.FrontSide,alphaTest:threshold})
+    if(!leaves)mat.normalScale.setScalar(surface.strength)
     flexible(mat,u,leaves)
     const depth=new T.MeshDepthMaterial({map:leaves?map:null,depthPacking:T.RGBADepthPacking,side:T.DoubleSide,alphaTest:threshold})
     flexible(depth,u,leaves)
@@ -450,22 +502,22 @@ export function plant(m:Model,compact=false){
     mesh.castShadow=mesh.receiveShadow=true
     group.add(mesh); pieces.push(mesh)
   }
-  add(skeleton(m),surface.map,false)
-  const leaf=leafTexture(m.species)
+  add(skeleton(m),surface,false)
+  const leaf=leafSurface(m.species)
   const form=m.species.form
   // Update the existing sheet in place. Its alpha is shared with the shadow
   // material, the flush cohort and the leaves on the tracked spur.
   const foliageReady=bakedShoot(form)?Promise.resolve():preloadShoots(form).then(()=>{
     const tile=bakedShoot(form)
     if(disposed||!tile)return
-    const c=leaf.image.getContext('2d')!
+    const c=leaf.map.image.getContext('2d')!
     c.resetTransform();c.clearRect(0,0,512,512);c.drawImage(tile,0,0,512,512)
-    leaf.needsUpdate=true
+    leaf.map.needsUpdate=true
   })
   const sky=canopyLight(m)
   add(foliage(m,false,false,false,compact,sky),leaf,true)
-  if(['pine','gum','horoeka'].includes(m.species.form))add(foliage(m,true),leafTexture(m.species,true),true)
-  if(m.species.form==='pine')add(foliage(m,true,true),leafTexture(m.species,true,true),true)
+  if(['pine','gum','horoeka'].includes(m.species.form))add(foliage(m,true),leafSurface(m.species,true),true)
+  if(m.species.form==='pine')add(foliage(m,true,true),leafSurface(m.species,true,true),true)
   const extra=pieces.length
   if(!['palm','dragon','araucaria','plumeria','marginata','corn','ponytail','fiddle','rubber','umbrella','money','horoeka','coco','traveler','kentia','chonta','joshua','cabbage'].includes(m.species.form))
     add(foliage(m,false,false,true,compact,sky),leaf,true)
@@ -490,6 +542,7 @@ export function plant(m:Model,compact=false){
     }
     pieces[0].visible=s.active>0
     u.phase.value=s.phase
+    u.elongation.value=axisExtension(s.phase)
     u.bladeLimit.value=bladeLimit(s)
     u.season.value=!shedsLeaves(m.species.form)||s.maturity<.152?-1:leafSeason(m.species,s.season)
     u.litter.value=Number(litter)
@@ -509,6 +562,7 @@ export function plant(m:Model,compact=false){
     disposed=true;display?.dispose();organ.dispose();sprout.dispose();surface.dispose()
     assets.dispose();texture.dispose()
     for(const map of new Set(pieces.map(m=>m.material.map)))map?.dispose()
+    for(const normal of new Set(pieces.slice(1).map(m=>m.material.normalMap)))normal?.dispose()
     for(const mesh of pieces){
       mesh.geometry.dispose();mesh.material.dispose();mesh.customDepthMaterial?.dispose()
     }
@@ -516,22 +570,40 @@ export function plant(m:Model,compact=false){
   return {group,pieces,motion,sight,update,dispose,display,organ,sprout,ready:Promise.all([surface.ready,foliageReady]).then(()=>{})}
 }
 export type Plant=ReturnType<typeof plant>
-// Reproduce the shader's undeformed geometry for picking and portable asset export.
+// Match grow() at the current pose for picking, or at rest for portable exports.
 export function bakeWood(g:T.BufferGeometry,s:Specimen,order=-1,time=0,wind=0) {
-  const out=g.clone(),info=g.getAttribute('info'),attr=out.getAttribute('position')
-  const c=s.centers,center=new V()
-  let last=-1
+  const out=new T.BufferGeometry(),info=g.getAttribute('info')
+  for(const key of ['position','normal','uv','info'])out.setAttribute(key,g.getAttribute(key).clone())
+  const attr=out.getAttribute('position')
+  const c=s.centers,center=new V(),next=new V(),parent=g.getAttribute('parentBark'),fork=g.getAttribute('fork')
+  const elongation=axisExtension(s.phase)
+  let last=-1,r=0,flare=0
   for(let i=0;i<attr.count;i++){
-    const j=info.getX(i)*4
-    const r=c[j+3]
-    if(j!==last){woodPoint(center,s,j,time,wind);last=j}
-    attr.setXYZ(i,center.x+attr.getX(i)*r,center.y+attr.getY(i)*r,center.z+attr.getZ(i)*r)
+    const at=info.getX(i),j=Math.floor(at)*4,t=at%1
+    if(at!==last){
+      center.fromArray(c,j)
+      r=c[j+3]
+      if(t){center.lerp(next.fromArray(c,j+4),t);r=mix(r,c[j+7],t)}
+      flare=0
+      if(parent.getZ(i)){
+        const root=4*info.getW(i),scale=parent.getZ(i)/elongation
+        next.fromArray(c,root)
+        const free=smooth((center.distanceTo(next)*scale-2)/1.8)
+        center.lerp(next,(1-free)*(1-Math.min(1,c[root+3]*scale)))
+        const rim=c[root+3]*fork.getY(i)
+        flare=Math.max(0,rim-r)*smooth((r/Math.max(1e-8,rim)-.24)/.38)
+      }
+      sway(center,s,time,wind)
+      last=at
+    }
+    const radius=r+fork.getX(i)*flare
+    attr.setXYZ(i,center.x+attr.getX(i)*radius,center.y+attr.getY(i)*radius,center.z+attr.getZ(i)*radius)
   }
   const old=g.getIndex()!,idx:number[]=[]
   for(let i=0;i<old.count;i+=3){
     const a=old.getX(i),b=old.getX(i+1),z=old.getX(i+2)
     if(order!==-1 && info.getZ(a)!==order)continue
-    if(c[info.getX(a)*4+3]>0||c[info.getX(z)*4+3]>0)idx.push(a,b,z)
+    if(c[Math.floor(info.getX(a))*4+3]>0||c[Math.floor(info.getX(z))*4+3]>0)idx.push(a,b,z)
   }
   out.setIndex(idx);out.computeBoundingSphere()
   return out

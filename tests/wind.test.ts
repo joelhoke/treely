@@ -3,12 +3,32 @@ import assert from 'node:assert/strict'
 import {Vector3 as V,InstancedBufferGeometry} from 'three'
 import {createCanvas} from '@napi-rs/canvas'
 import {catalog,generateTree,toCSV,toJSON} from '../src/engine/index.js'
-import {Blade,contact,gust,prevailing,Springs,bladeBudget} from '../src/render/wind.js'
+import {Blade,contact,gust,prevailing,Springs,bladeBudget,tipWave} from '../src/render/wind.js'
 import {plant,bakeWood} from '../src/render/plants.js'
 import {woodPoint} from '../src/render/attachment.js'
 
 const traits=catalog[2].foliage
 const blade=(id=0,z=0)=>new Blade(id,.31,traits).orient(new V(0,0,z),new V(0,1,0),new V(.5,0,0))
+
+test('wind follows the seeded direction, keeps forks together and subsides at the petiole',()=>{
+  for(const seed of [42,179]){
+    const model=generateTree({species:'quercus-robur',seed}),s=model.sample({maturity:1})
+    const limb=model.axes.find(b=>b.kind==='branch'&&b.order===1&&b.shed>1)!
+    const joint=4*(model.axes[limb.parent].offset+limb.site)
+    const tip=4*(limb.offset+limb.path.length-1)
+    const mean=new V(),rest=new V().fromArray(s.centers,tip)
+    for(let i=0;i<360;i++){
+      const t=i/30
+      assert.deepEqual(woodPoint(new V(),s,0,t,1),new V().fromArray(s.centers))
+      assert.deepEqual(woodPoint(new V(),s,joint,t,1),woodPoint(new V(),s,4*limb.offset,t,1))
+      mean.add(woodPoint(new V(),s,tip,t,1).sub(rest))
+      assert.equal(Math.abs(tipWave(t,0,.52,8,1)),0)
+      assert.ok(Math.abs(tipWave(t,1,.52,8,.1))<=Math.abs(tipWave(t,1,.52,8,1)))
+    }
+    assert.ok(mean.normalize().dot(prevailing(seed))>.94)
+    assert.deepEqual(woodPoint(new V(),s,tip,2,0),rest)
+  }
+})
 
 test('fixed step springs travel with the gust and return to rest',()=>{
   const direction=prevailing(42)

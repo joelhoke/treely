@@ -73,6 +73,8 @@ export function development(p:Species,m:number,season=fullLeaf){
   }
   return {phase,seedling,reproduction:reproductiveState(p.display,m,season),season:season===1?0:season,seasonName:seasonName(p,season===1?0:season)}
 }
+// The growing centerlines, attached bark and shed limbs share this scale.
+export const axisExtension=(phase:number)=>.32+.68*phase**.67
 export interface Debris {id:number,elapsed:number,airborne:boolean,points:Float32Array}
 const cache=new WeakMap<Branch,{shape:Float32Array,center:number[],bearing:number,slope:number}>()
 // Evaluate the parent chain exactly at separation. The transform is a function
@@ -82,7 +84,7 @@ function atRelease(m:Model,b:Branch){
   if(existing)return existing
   let base=b
   while(base.parent>=0&&m.axes[base.parent].shed===base.shed)base=m.axes[base.parent]
-  const t=b.shed,scale=.32+.68*t**.67
+  const t=b.shed,scale=axisExtension(t)
   const stout=t*(.13+.87*smooth(t*1.72))
   function get(a:Branch){
     const out=new Float32Array(a.path.length*4)

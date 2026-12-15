@@ -8,6 +8,34 @@ import {makeDisplay} from '../src/render/bloom.js'
 import {dispersal} from '../src/render/dispersal.js'
 import {makeOrgan} from '../src/render/organ.js'
 import {germination} from '../src/render/germination.js'
+import {fruitGeometry} from '../src/render/fruit.js'
+import {pericarp} from '../src/render/pericarp.js'
+import {structures} from '../src/render/structures.js'
+import {woodPoint} from '../src/render/attachment.js'
+
+test('rambutan hairs follow the collapsing rind and rewind with it',()=>{
+  const p=catalog.find(p=>p.form==='rambutan')!
+  const fruit=new T.Mesh(fruitGeometry(p.display!.kind,true,p.form),new T.MeshStandardMaterial())
+  const parts=structures(p.form,new T.Group(),fruit,new T.Mesh())
+  const rind=pericarp(fruit,p,42)
+  const hairs=fruit.getObjectByName('Rind hairs') as T.InstancedMesh
+  const ripe=hairs.instanceMatrix.array.slice()
+  assert.ok(hairs.visible&&hairs.count>0)
+  rind.update(.46)
+  const soft=hairs.instanceMatrix.array.slice(0,16*hairs.count)
+  assert.ok(hairs.count>0&&soft.length<ripe.length)
+  const top=new T.Box3().setFromBufferAttribute(fruit.geometry.getAttribute('position')).max.y
+  for(let i=0;i<hairs.count;i++)assert.ok(soft[16*i+13]<top+.04,'Hair above the rind')
+  rind.update(.69)
+  assert.equal(hairs.count,0)
+  assert.equal(hairs.visible,false)
+  rind.update(.46)
+  assert.deepEqual(hairs.instanceMatrix.array.slice(0,16*hairs.count),soft)
+  rind.update(0)
+  assert.ok(hairs.visible)
+  assert.deepEqual(hairs.instanceMatrix.array.slice(0,16*hairs.count),ripe)
+  parts.dispose();rind.dispose();fruit.material.dispose();fruit.geometry.dispose()
+})
 
 // Check the photographed geometry, including the outside of a fruit or the
 // tip of a rotating wing, rather than just its nominal tracking pivot.
@@ -65,10 +93,7 @@ for(const pacing of ['physical','cinematic'] as const)test(`all species stay fra
           organ.update(stage,true,time,1,-1)
           group.updateMatrixWorld(true)
           assert.ok(organ.group.visible,species.id)
-          const anchor=new T.Vector3().fromArray(stage.centers,offset)
-          const h=anchor.y/stage.height
-          const dx=stage.height*.0029*h*h*(Math.sin(1.38*time+h*3.3)+.64*Math.sin(time*2.05+anchor.z*.65+anchor.x*.29))
-          anchor.addScaledVector(new T.Vector3(1,.08,.36),dx)
+          const anchor=woodPoint(new T.Vector3(),stage,offset,time,1)
           const point=(mesh:T.Mesh<T.TubeGeometry>,at:number)=>mesh.localToWorld(mesh.geometry.parameters.path.getPoint(at))
           assert.ok(point(spur,0).distanceTo(anchor)<1e-7,species.id+' tracked spur on live branch')
           assert.ok(point(spur,1).distanceTo(point(stalk,0))<1e-7,species.id+' stalk on tracked spur')
@@ -234,10 +259,7 @@ test('each canopy fruit joins a woody spur on a live branch through wind and sea
           const site=sites[i],k=site.offset
           if(i===chosen.index||!s.centers[k+3])continue
           const label=p.id+' on '+site.branch+':'+site.site
-          const point=new T.Vector3().fromArray(s.centers,k)
-          const h=point.y/s.height
-          const x=s.height*.0029*wind*h*h*(Math.sin(1.38*time+h*3.3)+.64*Math.sin(time*2.05+point.z*.65+point.x*.29))
-          point.addScaledVector(new T.Vector3(1,.08,.36),x)
+          const point=woodPoint(new T.Vector3(),s,k,time,wind)
           if(p.display!.site!=='stem')woodId+=Math.min(3,site.site)
           wood.getMatrixAt(woodId++,m)
           const thickness=new T.Vector3().setFromMatrixScale(m).x

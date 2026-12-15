@@ -78,6 +78,8 @@ task('exports',async()=>{
     const asset=await loader.parseAsync(await glb.arrayBuffer(),'')
     check(asset.scene.children[0]?.children.length>=1,'Expected geometry')
     let foliage=0,meshes=0
+    const tiles=new Set<number>()
+    const atlas=['maple','rambutan','fiddle','japanese'].includes(p.form)
     check(asset.scene.children[0].userData.season===season,'GLB season')
     check(j.attribution?.tallo?.licenseUrl && JSON.stringify(asset.scene.children[0].userData.attribution)===JSON.stringify(j.attribution),'GLB and JSON credits')
     check(j.season===season,'JSON season')
@@ -91,12 +93,22 @@ task('exports',async()=>{
           foliage++
           check(obj.geometry.attributes.color?.count===obj.geometry.attributes.position.count,'Foliage colors')
           check(obj.material.map,'Expected foliage map')
+          if(atlas){
+            check(obj.material.normalMap,'Expected leaf relief')
+            const uv=obj.geometry.attributes.uv
+            const x=uv.getX(0),y=uv.getY(0)
+            tiles.add(x+2*y)
+            for(let i=0;i<uv.count;i++){
+              check(uv.getX(i)>=x&&uv.getX(i)<=x+.5&&uv.getY(i)>=y&&uv.getY(i)<=y+.5,'Mixed leaf tiles')
+            }
+          }
         }
         check(obj.material.isMeshStandardMaterial,'Expected PBR')
-        obj.material.map?.dispose();obj.geometry.dispose();obj.material.dispose()
+        obj.material.map?.dispose();obj.material.normalMap?.dispose();obj.geometry.dispose();obj.material.dispose()
       }
     })
     check(meshes>0,'Visible mesh')
+    if(atlas&&t===1&&season===.39)check(tiles.size===4,'Missing leaf variants')
     if(s.reproduction?.bloom)check(!!asset.scene.getObjectByName('Flowers'),'Missing flowers')
     if(s.reproduction?.fruit){
       check(!!asset.scene.getObjectByName('Fruit'),'Missing fruit')
@@ -107,18 +119,23 @@ task('exports',async()=>{
       check((node?.position.length()??Infinity)<1e-6,'Wind displaced the exported site')
     }
     if(t>=.27)check(season===.947?foliage===0:foliage>0,'Canopy season '+p.name)
-    if(p===catalog[0]&&t===1){
+    if((p===catalog[0]||p.form==='maple'&&season===.39)&&t===1){
       const compact=await loader.parseAsync(await (await r.glb({instanced:true})).arrayBuffer(),'')
       check(compact.scene.children[0].userData.attribution.treely.licenseUrl===j.attribution.treely.licenseUrl,'Instanced GLB license')
-      let instances=0
+      let instances=0,blades=0
       compact.scene.traverse((obj:any)=>{
         if(obj.isInstancedMesh){
           check(obj.count===obj.instanceColor?.count,'Instance count')
+          if(atlas&&/foliage/i.test(obj.name)){
+            check(obj.material.normalMap,'Missing instanced leaf relief')
+            blades++
+          }
           instances+=obj.count
         }
-        if(obj.isMesh){obj.material.map?.dispose();obj.material.dispose();obj.geometry.dispose()}
+        if(obj.isMesh){obj.material.map?.dispose();obj.material.normalMap?.dispose();obj.material.dispose();obj.geometry.dispose()}
       })
       check(instances>0,'Instanced foliage expected')
+      if(atlas)check(blades===4,'Expected one instance batch per leaf tile')
       const img=await createImageBitmap(await r.png())
       check(img.width===3840&&img.height===3405,'4K image size')
       log.innerText+='PNG '+img.width+' × '+img.height+'\n'

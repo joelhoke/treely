@@ -1,4 +1,4 @@
-import {development,fall,type Debris} from './development.js'
+import {axisExtension,development,fall,type Debris} from './development.js'
 import { getSpecies, modelVersion, type Species } from './catalog.js'
 
 export type Point = [number,number,number]
@@ -62,7 +62,7 @@ function sample(model:Model,maturity:number,season?:number):Specimen {
   const state=development(model.species,maturity,season)
   const t=state.phase,debris:Debris[]=[]
   height=state.seedling.extension
-  const stout=t*(.13+.87*smooth(t*1.72)), elongate=.32+.68*pow(t,.67)
+  const stout=t*(.13+.87*smooth(t*1.72)), elongate=axisExtension(t)
   // Primary growth gives the new leader a green stem before secondary
   // thickening takes over. A palm first establishes a wide basal axis.
   const {origin}=model.species
