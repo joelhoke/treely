@@ -606,7 +606,7 @@ function sources(){
     <div class="line"><h3>${number(p.survey.n)} paired Tallo ${p.survey.n===1?'record':'records'}</h3>
     <p>${tallo.changes}</p>
     <a href="${tallo.licenseUrl}" target="_blank" rel="noopener noreferrer">Tallo license · ${tallo.license} ${icon('external',16)}</a></div>
-    <div class="line"><h3>Bark reference</h3><a href="https://polyhaven.com/a/${donor}" target="_blank" rel="noopener noreferrer">Poly Haven · ${donor.replaceAll('_',' ')} ${icon('external',16)}</a><p class="note">CC0 surface scan, tinted and scaled for this study. The source tree may be a different species.</p></div>
+    <div class="line"><h3>Bark reference</h3><a href="https://polyhaven.com/a/${donor}" target="_blank" rel="noopener noreferrer">Poly Haven · ${donor.replaceAll('_',' ')} ${icon('external',16)}</a><p class="note">Treely models the bark of each species as it grows. This CC0 scan supplies fine grain and may come from another species.</p></div>
     <details><summary>Model parameters</summary>${Object.entries(p.params).map(([key,d])=>`<div class="param"><b>${d.value} ${d.unit}</b>${key}<small>${d.evidence} · ${d.source}</small></div>`).join('')}</details>
     <p class="note line">Treely ${model.version} · Illustrative development. Stages carry no age estimate. Reported dimensions describe the generated skeleton. ${scaleNote}</p>
     <span class="label">Licenses</span>

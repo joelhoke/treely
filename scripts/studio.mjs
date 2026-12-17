@@ -3,7 +3,7 @@ import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { mkdirSync, existsSync, writeFileSync } from 'node:fs'
 import { Matrix4, Color } from 'three'
 import { generateTree, toJSON } from '../src/engine/index.ts'
-import { surfaces,finishBark } from '../src/render/bark.ts'
+import {bakeGrain,surfaces,finishBark} from '../src/render/bark.ts'
 import { plant, bakeWood, bladeAt, palette, pigmentAt } from '../src/render/plants.ts'
 
 const [, , id='pinus-pinea', seed='42', t='1', tag='current'] = process.argv
@@ -49,9 +49,12 @@ for(const [i,mesh] of tree.pieces.entries()){
   const sheet=mesh.material.map.image
   if(i===0){
     const prefix='src/render/bakes/bark/'+surfaces[profile.form][0]
-    finishBark(sheet,profile,await loadImage(prefix+'-diff.webp'))
     const detail=createCanvas(1024,1024)
     detail.getContext('2d').drawImage(await loadImage(prefix+'-normal.webp'),0,0,1024,1024)
+    finishBark(sheet,profile,await loadImage(prefix+'-diff.webp'),detail,model.seed)
+    bakeGrain(sheet,profile,sample.phase)
+    binary('Bark-normals',g.getAttribute('normal').array)
+    binary('Bark-colors',g.getAttribute('color').array)
     writeFileSync(dir+'/normal.png',detail.toBuffer('image/png'))
   }
   if(i===1&&existsSync(tile)){
@@ -64,7 +67,7 @@ for(const [i,mesh] of tree.pieces.entries()){
   parts.push({name,copies,triangles:copies*g.index.count/3})
 }
 const {version,species,maturity,height,spread,dbh}=JSON.parse(toJSON(sample))
-const data={version,species,normalStrength:surfaces[profile.form][2],season:sample.season,seed:model.seed,maturity,height,spread,dbh,parts,maxAttachmentGap_m:gap,activeAxes:sample.active,
+const data={version,species,normalStrength:tree.pieces[0].material.normalScale.x,season:sample.season,seed:model.seed,maturity,height,spread,dbh,parts,maxAttachmentGap_m:gap,activeAxes:sample.active,
   targets:{height:profile.height,spread:profile.width,dbh:profile.diameter},sources:profile.refs}
 writeFileSync(dir+'/job.json',JSON.stringify(data,null,2))
 console.log(dir,parts)

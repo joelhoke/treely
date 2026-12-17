@@ -196,7 +196,7 @@ export function germination(p:Species,seed:number,bark?:ParentBark,timber?:T.Buf
   })
   const normal=new V(),side=new V(),tangent=new V(),front=new V(0,0,1)
   function tube(material:T.Material,name:string){
-    const res=20,N=material===green&&timber?64:12
+    const res=20,N=material===green&&timber?Number(timber.userData.stemSides):12
     const g=new T.BufferGeometry(),idx:number[]=[]
     const ends=(res+1)*N
     for(let j=0;j<N;j++){

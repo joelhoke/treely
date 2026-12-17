@@ -54,7 +54,7 @@ def material(name, is_leaf):
     tex.image=bpy.data.images.load(str(folder/(name+'.png')))
     tex.image.pack()
     tex.location=(-740,350)
-    if is_leaf:
+    if is_leaf or (folder/'Bark-colors.bin').exists():
         color=node('ShaderNodeVertexColor')
         color.layer_name='Pigment'
         color.location=(-735,50)
@@ -65,6 +65,8 @@ def material(name, is_leaf):
         connect(tex.outputs[0],mix.inputs[1])
         connect(color.outputs[0],mix.inputs[2])
         connect(mix.outputs[0],bsdf.inputs['Base Color'])
+        if not is_leaf:
+            return bark_normal(graph,bsdf,mat)
         clip=node('ShaderNodeMath')
         clip.operation='GREATER_THAN'
         clip.inputs[1].default_value=.34
@@ -76,23 +78,29 @@ def material(name, is_leaf):
         bsdf.inputs['Emission Strength'].default_value=.108
     else:
         connect(tex.outputs[0],bsdf.inputs['Base Color'])
-        if (folder/'normal.png').exists():
-            detail=node('ShaderNodeTexImage')
-            detail.image=bpy.data.images.load(str(folder/'normal.png'))
-            detail.image.colorspace_settings.name='Non-Color'
-            detail.image.pack()
-            detail.location=(-740,-110)
-            normal=node('ShaderNodeNormalMap')
-            normal.location=(-390,-200)
-            normal.inputs['Strength'].default_value=job.get('normalStrength',.85)
-            connect(detail.outputs[0],normal.inputs['Color'])
-            connect(normal.outputs[0],bsdf.inputs['Normal'])
-            return mat
+        return bark_normal(graph,bsdf,mat)
+    return mat
+
+def bark_normal(graph,bsdf,mat):
+    node=graph.nodes.new
+    connect=graph.links.new
+    if (folder/'normal.png').exists():
+        detail=node('ShaderNodeTexImage')
+        detail.image=bpy.data.images.load(str(folder/'normal.png'))
+        detail.image.colorspace_settings.name='Non-Color'
+        detail.image.pack()
+        detail.location=(-740,-220)
+        normal=node('ShaderNodeNormalMap')
+        normal.location=(-390,-200)
+        normal.inputs['Strength'].default_value=job.get('normalStrength',.85)
+        connect(detail.outputs[0],normal.inputs['Color'])
+        connect(normal.outputs[0],bsdf.inputs['Normal'])
+    else:
         bump=node('ShaderNodeBump')
         bump.location=(-390,-220)
         bump.inputs['Distance'].default_value=.047
         bump.inputs['Strength'].default_value=.56
-        connect(tex.outputs[0],bump.inputs['Height'])
+        connect(bsdf.inputs['Base Color'].links[0].from_socket,bump.inputs['Height'])
         connect(bump.outputs[0],bsdf.inputs['Normal'])
     return mat
 
@@ -125,10 +133,16 @@ for part in job['parts']:
     mesh.polygons.foreach_set('loop_start',np.arange(0,tri.size,3,dtype=np.int32))
     mesh.polygons.foreach_set('use_smooth',np.ones(len(tri),np.bool_))
     mesh.uv_layers.new(name='UVMap').data.foreach_set('uv',uv[tri.ravel()].ravel())
-    if leaves:
+    if not leaves and (folder/'Bark-colors.bin').exists():
+        colors=read('colors',3,np.uint8).astype(np.float32)/255.
+    if leaves or (folder/'Bark-colors.bin').exists():
         pigment=mesh.color_attributes.new(name='Pigment',type='FLOAT_COLOR',domain='POINT')
         pigment.data.foreach_set('color',np.column_stack([colors,np.ones(len(pos),np.float32)]).ravel())
     mesh.update()
+    if not leaves and (folder/'Bark-normals.bin').exists():
+        normals=read('normals',3)[:,[0,2,1]].copy()
+        normals[:,1]*=-1
+        mesh.normals_split_custom_set_from_vertices(normals.tolist())
     obj=add(name,mesh)
     obj.data.materials.append(material(name,leaves))
     obj['seed']=job['seed'];obj['species']=job['species'];obj['stage']=job['maturity']

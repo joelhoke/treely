@@ -24,7 +24,10 @@ function speciesFilter(){
 }
 async function capture(record:boolean){
   const only=speciesFilter()
-  for(const pass of ['adult','juvenile','growing','seed','bloom','autumn','winter'])for(const p of catalog){
+  const stages=['adult','juvenile','growing','seed','bloom','autumn','winter']
+  const requested=new URLSearchParams(location.search).get('stage')
+  if(requested)check(stages.includes(requested),'Unknown growth stage')
+  for(const pass of requested?[requested]:stages)for(const p of catalog){
     if(only.length&&!only.includes(p.id))continue
     if((pass==='autumn'||pass==='winter')&&phenology(p.form)==='evergreen')continue
     if(pass==='bloom'&&(!p.display||p.display.bloom==='cone'))continue
@@ -101,7 +104,12 @@ task('exports',async()=>{
       if(obj.isMesh) {
         check(!obj.isInstancedMesh,'Default GLB must be portable core glTF')
         meshes++
-        if(obj.name==='Timber')check(obj.material.map&&obj.material.normalMap,'Bark surface maps')
+        if(obj.name==='Timber'){
+          check(obj.material.map&&obj.material.normalMap,'Bark surface maps')
+          const {position,normal,uv,color,info,barkTint,barkShape}=obj.geometry.attributes
+          check(obj.material.vertexColors&&color.count===position.count&&normal.count===position.count&&uv.count===position.count,'Baked bark attributes')
+          check(!info&&!barkTint&&!barkShape,'Renderer attributes in GLB')
+        }
         if(/foliage/i.test(obj.name)){
           foliage++
           check(obj.geometry.attributes.color?.count===obj.geometry.attributes.position.count,'Foliage colors')

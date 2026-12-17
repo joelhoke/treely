@@ -2,6 +2,7 @@ import * as T from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { bakeWood,bladeAt,palette,pigmentAt,type Plant } from './plants.js'
 import {leafTile} from './textures.js'
+import {bakeGrain,grainStrength} from './bark.js'
 import { specimenAttribution, type Specimen } from '../engine/index.js'
 import type { DrawOptions } from './index.js'
 
@@ -102,6 +103,16 @@ export async function glb(source:Plant,s:Specimen,settings:DrawOptions,instanced
     release.push(mat)
     if(j===0){
       const g=bakeWood(geo,s,settings.order)
+      if(mat.map&&grainStrength(s.phase)<1){
+        const canvas=document.createElement('canvas')
+        canvas.width=mat.map.image.width;canvas.height=mat.map.image.height
+        canvas.getContext('2d')!.drawImage(mat.map.image,0,0)
+        bakeGrain(canvas,s.model.species,s.phase)
+        const map=new T.CanvasTexture(canvas)
+        map.wrapS=map.wrapT=T.RepeatWrapping
+        map.colorSpace=T.SRGBColorSpace
+        mat.map=map;release.push(map)
+      }
       mat.vertexColors=g.hasAttribute('color')
       g.deleteAttribute('info');release.push(g)
       const mesh=new T.Mesh(g,mat);mesh.name='Timber'

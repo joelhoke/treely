@@ -1,8 +1,9 @@
 import {additionFields} from '../engine/additions.js'
 import type {Form} from '../engine/registry.js'
 import * as T from 'three'
-import type { Species } from '../engine/index.js'
+import {randomSource,smooth,type Species} from '../engine/index.js'
 import { bark } from './textures.js'
+import {profiles} from './barkField.js'
 
 // The scan supplies surface structure. The species controls the colour,
 // longitudinal scale in metres, and relief strength. See DATA.md for donors.
@@ -40,7 +41,79 @@ export const surfaces:Record<Form,[string,number,number]>={
   redwood:['metasequoia_bark',2.42,1.33]
 }
 
-export function finishBark(canvas:HTMLCanvasElement,p:Species,source:CanvasImageSource){
+// The pale substrates leave room for the layers' linear-space pigments.
+const substrates:Partial<Record<Form,string>>={
+  sycamore:'#f4eed9',rainbow:'#fff9e2',paperBirch:'#f8f2e7'
+}
+export const barkBase=(p:Species)=>new T.Color(substrates[p.form]??p.colors[0])
+export const grainStrength=(phase:number)=>.052+.948*smooth((phase-.083)/.35)
+
+// Apply the young stem's reduced contrast to the exported map without
+// touching the live texture. Match the shader's linear-light interpolation.
+export function bakeGrain(canvas:HTMLCanvasElement,p:Species,phase:number){
+  const strength=grainStrength(phase)
+  if(strength>=1)return
+  const ctx=canvas.getContext('2d')!,img=ctx.getImageData(0,0,canvas.width,canvas.height)
+  const base=barkBase(p),color=new T.Color(),lookup=new Uint8ClampedArray(256*3)
+  for(let i=0;i<256;i++){
+    color.setScalar(i/255).convertSRGBToLinear().lerp(base,1-strength).convertLinearToSRGB()
+    color.multiplyScalar(255).toArray(lookup,i*3)
+  }
+  const a=img.data
+  for(let i=0;i<a.length;i+=4)for(let j=0;j<3;j++)a[i+j]=lookup[3*a[i+j]+j]
+  ctx.putImageData(img,0,0)
+}
+
+// Microrelief below the mesh resolution. Photographic and synthetic slopes
+// are composed in the same OpenGL tangent frame. Canvas rows run toward -V.
+function microrelief(a:Uint8ClampedArray,normal:HTMLCanvasElement,form:Form,seed:number){
+  const n=normal.width,ctx=normal.getContext('2d')!,img=ctx.getImageData(0,0,n,n)
+  const pixels=img.data,rng=randomSource(seed+3291),grid=Float32Array.from({length:65536},rng)
+  const height=new Float32Array(n*n)
+  const paper=form==='paperBirch'||form==='birch',plane=form==='sycamore'
+  function noise(u:number,v:number,nx:number,ny:number){
+    const x=u*nx,y=v*ny,i=Math.floor(x),j=Math.floor(y),f=smooth(x-i),g=smooth(y-j)
+    const a=(i+nx)%nx,b=(a+1)%nx,c=(j+ny)%ny,d=(c+1)%ny
+    return ((1-f)*grid[a+256*c]+f*grid[b+256*c])*(1-g)+((1-f)*grid[a+256*d]+f*grid[b+256*d])*g-.5
+  }
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const u=x/n,v=y/n,i=y*n+x
+    const warp=noise(u,v,17,13),fuzz=noise(u,v,139,121)
+    const s=u+.024*warp+.004*fuzz,t=v+.009*noise(u,v,26,9)+.002*fuzz
+    let tone,h
+    if(paper){
+      const line=noise(s,t,19,119)+.11*warp+.14*fuzz
+      const scar=smooth((line-.338)*11)
+      tone=1-.79*scar+.08*fuzz
+      h=-scar*1.25+.15*fuzz
+    }else if(plane){
+      const island=noise(s,t,24,23)+.57*noise(s,t,55,49)+.39*fuzz
+      const flake=smooth((island-.198)*17)
+      const scale=smooth((island+.15)*14)
+      tone=1-.14*flake-.086*scale+.08*fuzz+.1*warp
+      h=.45*flake+.31*scale+.24*fuzz
+    }else{
+      const strand=noise(u+.011*noise(u,v,13,3)+.002*warp,v,72,7)
+      const slit=smooth((strand-.18)*7)
+      tone=1-.29*slit+.093*warp+.15*fuzz
+      h=-1.17*slit+.26*fuzz
+    }
+    for(let c=0;c<3;c++)a[4*i+c]*=tone
+    height[i]=h
+  }
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const i=y*n+x,k=4*i
+    const dx=height[y*n+(x+n-1)%n]-height[y*n+(x+1)%n]
+    const dy=height[((y+1)%n)*n+x]-height[((y+n-1)%n)*n+x]
+    const z=Math.max(.25,pixels[k+2]/127.5-1)
+    const sx=(pixels[k]/127.5-1)/z+dx*.64,sy=(pixels[k+1]/127.5-1)/z+dy*.64
+    const gain=127.5/Math.sqrt(1+sx*sx+sy*sy)
+    pixels[k]=127.5+gain*sx;pixels[k+1]=127.5+gain*sy;pixels[k+2]=127.5+gain
+  }
+  ctx.putImageData(img,0,0)
+}
+
+export function finishBark(canvas:HTMLCanvasElement,p:Species,source:CanvasImageSource,normal:HTMLCanvasElement,seed:number){
   const n=canvas.width=canvas.height=1024
   const c=canvas.getContext('2d')!
   c.drawImage(source,0,0,n,n)
@@ -48,43 +121,21 @@ export function finishBark(canvas:HTMLCanvasElement,p:Species,source:CanvasImage
   const tones=[0,0,0],target=new T.Color(p.colors[0]).convertLinearToSRGB().toArray()
   for(let i=0;i<a.length;i+=4)for(let j=0;j<3;j++)tones[j]+=a[i+j]
   const ratio=tones.map((v,i)=>target[i]*255/(v/(n*n)))
-  const blend=['aspen','paperBirch','birch','gum','sequoia','ginkgo','baobab'].includes(p.form)?.89:.6
-  for(let i=0;i<a.length;i+=4)for(let j=0;j<3;j++){
-    a[i+j]*=1+blend*(ratio[j]-1)
+  // Do not paint the large plates into a repeating donor tile.
+  const f=p.form,kind=profiles[f].structure
+  const base=substrates[f]?barkBase(p).convertLinearToSRGB().multiplyScalar(255).toArray():undefined
+  const contrast=f==='sycamore'?.21:f==='rainbow'?.18:kind==='smooth'?.57:kind==='fibrous'?.77:.88
+  const blend=['aspen','paperBirch','birch','gum','sequoia','ginkgo','baobab'].includes(f)?.89:.65
+  for(let j=0;j<3;j++){
+    const mean=tones[j]/(n*n)
+    const center=base?.[j]??mean*1.055*(1+blend*(ratio[j]-1))
+    for(let i=j;i<a.length;i+=4)a[i]=center+(a[i]-mean)*contrast
   }
-  if(p.form==='sycamore'||p.form==='paperBirch'){
-    // Seamless islands of older bark, with a narrow raised edge.
-    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-      const u=x*2*Math.PI/n,v=y*2*Math.PI/n
-      const patch=Math.sin(4*u+Math.sin(8*v))+Math.cos(5*v+Math.sin(5*u))
-        +.49*Math.cos(9*u+11*v)+.22*Math.sin(23*u-9*v)+.093*Math.sin(57*v+37*u)
-      const birch=p.form==='paperBirch'
-      const mark=birch?Math.sin(v*24+.68*Math.cos(u*3))+.45*Math.cos(4*u+3*v):patch
-      const tone=birch?(mark>1.29?.37:1):mark<-.5?.69:mark<-.39?.54:mark<.44?.89:1.14
-      const i=(y*n+x)*4
-      for(let j=0;j<3;j++)a[i+j]=tone*(.31*a[i+j]+.69*(birch?245-j*8:226-j*17))
-    }
-  }
-  if(p.form==='rainbow'){
-    // Overlapping strips shed at different times. The remnant scan
-    // supplies microrelief and luminance underneath each new patch.
-    const ages=['#87a153','#bbac67','#a16d3d','#78484b','#786382','#aa7651','#78a873']
-      .map(hex=>new T.Color(hex).convertLinearToSRGB().toArray())
-    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-      const u=x/n*2*Math.PI,v=y/n*2*Math.PI
-      const strip=19*u+.61*Math.sin(4*v+2*u)+.26*Math.cos(9*v+4*u)
-      const age=Math.floor((strip+2*Math.sin(3*u+v))/Math.PI)
-      const peel=v+.31*Math.sin(21*u+v)+.18*Math.cos(89*u-2*v)+.083*Math.sin(201*u+7*v)
-      const band=Math.floor(3+2*Math.sin(peel+7*age)+.74*Math.cos(2*peel+age))
-      const pigment=ages[((age*11+band*3)%ages.length+ages.length)%ages.length]
-      const i=(y*n+x)*4,light=.32+.77*(a[i]+a[i+1]+a[i+2])/480
-      for(let c=0;c<3;c++)a[i+c]=.26*a[i+c]+.74*255*pigment[c]*light
-    }
-  }
+  if(['sycamore','paperBirch','birch','sequoia','redwood'].includes(f))microrelief(a,normal,f,seed)
   c.putImageData(img,0,0)
 }
 
-export function trunkSurface(p:Species){
+export function trunkSurface(p:Species,seed=42){
   const [id,,strength]=surfaces[p.form]
   // Allocate the final dimensions before WebGL's first upload. A tint covers
   // the short interval before decode; procedural synthesis is a failure path.
@@ -97,9 +148,9 @@ export function trunkSurface(p:Species){
   map.colorSpace=T.SRGBColorSpace
   function fallback(){
     const procedural=bark(p)
-    base.drawImage(procedural.image,0,0,1024,1024)
+    finishBark(placeholder,p,procedural.image,c,seed)
     procedural.dispose()
-    map.needsUpdate=true
+    normal.needsUpdate=map.needsUpdate=true
   }
   const c=document.createElement('canvas')
   c.width=c.height=1024
@@ -120,9 +171,8 @@ export function trunkSurface(p:Species){
     try {
       const [surface,detail]=await Promise.all([load(id+'-diff'),load(id+'-normal')])
       if(stopped)return
-      finishBark(map.image,p,surface)
-      c.width=c.height=1024
       ctx.drawImage(detail,0,0,1024,1024)
+      finishBark(map.image,p,surface,c,seed)
       normal.needsUpdate=map.needsUpdate=true
     } catch { if(!stopped){fallback();console.warn('Using procedural bark for '+p.name)} }
   })()

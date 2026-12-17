@@ -1,22 +1,30 @@
 import {Vector3 as V} from 'three'
+import type {Skin} from './barkField.js'
 import {clamp,mix,smooth,type Branch} from '../engine/index.js'
 
-export const sides=(b:Branch)=>b.order===0?64:b.order===1?(b.kind==='branch'&&b.shed>1?20:16):b.order===2?9:b.order===3?5:4
+export const sides=(b:Branch,stemSides=64)=>b.order===0?stemSides:b.order===1?(b.kind==='branch'&&b.shed>1?20:16):b.order===2?9:b.order===3?5:4
 export interface Timber {
   pos:number[],normal:number[],uv:number[],meta:number[],indices:number[]
   bark:number[],starts:number[]
+  stemSides:number
+  rows:Map<number,number[][]>
+  layers:Skin[]
+  seams:number[]
+  relief:{start:number,end:number,firstFace:number,lastFace:number}[]
+  tintedRims:number[]
 }
 
 // Project a point onto the actual tapered, fluted parent rings. Keep U
 // unwrapped around the outward direction, even across the trunk's UV seam.
 function parentSurface(g:Timber,parent:Branch,b:Branch){
-  const N=sides(parent),start=g.starts[parent.id],stride=N+1
+  const N=sides(parent,g.stemSides),start=g.starts[parent.id],stride=N+1
   const tiles=g.uv[2*(start+N)]-g.uv[2*start]
   const u=new V(),v=new V(),axis=new V(),r=new V(),origin=new V(),edge=new V()
   const delta=new V(),point=new V(),normal=new V()
   const outward=new V(...b.path[1]).sub(new V(...b.path[0]))
   const radius=(i:number)=>edge.fromArray(g.pos,3*i).length()
-  let x=0,y=0
+  const rows=g.rows.get(parent.id)
+  let x=0,y=0,pigment:Skin|undefined
   function project(p:V){
     let j=Math.min(b.site,parent.path.length-2),t=0
     // Walk from this fork, not from the base of the tree.
@@ -38,54 +46,32 @@ function parentSurface(g:Timber,parent:Branch,b:Branch){
     const angle=Math.atan2(r.dot(v),r.dot(u))/(2*Math.PI)
     const center=Math.atan2(outward.dot(v),outward.dot(u))/(2*Math.PI)
     const f=(angle-Math.floor(angle))*N,i=Math.min(N-1,Math.floor(f)),s=f-i
-    const lo=mix(radius(a+i),radius(a+i+1),s)*parent.radius[j]
-    const hi=mix(radius(z+i),radius(z+i+1),s)*parent.radius[j+1]
+    // Locate the two *rendered* rings. The axial pitch and angular
+    // offset of the grain vary at every corner of the enclosing cell.
+    const row=rows?.[j],k=t*(row?.length??1),l=Math.min(Math.floor(k),(row?.length??1)-1)
+    const low=(row?.[l]??a)+i,high=(row?.[l+1]??z)+i
+    const interpolate=(at:(i:number)=>number)=>mix(mix(at(low),at(low+1),s),mix(at(high),at(high+1),s),k-l)
+    pigment=g.layers[(k-l<.5?low:high)+(s<.5?0:1)]
+    const surfaceRadius=interpolate(radius)*mix(parent.radius[j],parent.radius[j+1],t)
+    const height=pigment?interpolate(q=>g.layers[q]?.height??0):0
     normal.copy(u).multiplyScalar(r.dot(u)).addScaledVector(v,r.dot(v)).normalize()
-    point.copy(origin).addScaledVector(normal,mix(lo,hi,t))
-    x=g.uv[2*a]+tiles*(angle+Math.round(center-angle))
-    y=mix(g.uv[2*a+1],g.uv[2*z+1],t)
+    point.copy(origin).addScaledVector(normal,surfaceRadius*(1+height))
+    x=interpolate(q=>g.uv[2*q])+tiles*(Math.floor(angle)+Math.round(center-angle))
+    y=interpolate(q=>g.uv[2*q+1])
     return delta.subVectors(p,point).dot(normal)
   }
-  return {project,normal,get u(){return x},get v(){return y}}
+  return {project,normal,get pigment(){return pigment},get u(){return x},get v(){return y}}
 }
 
 // Form the rounded union of the two skins in a narrow band about their
 // intersection. Offsetting along the normal bisector rounds the underside
 // as well as the crotch. Away from the fork the original tube is unchanged.
-export function joinBranch(g:Timber,b:Branch,parent:Branch){
-  const {pos,normal,meta,uv,indices,bark}=g,N=sides(b),stride=N+1
+export function joinBranch(g:Timber,b:Branch,parent:Branch,rings:number[]){
+  const {pos,normal,meta,bark}=g,N=sides(b)
   const surface=parentSurface(g,parent,b)
-  const R=parent.radius[b.site],r=b.radius[0],start=g.starts[b.id]
+  const R=parent.radius[b.site]
   const center=new V(),next=new V(),p=new V(),n=new V(),bisector=new V()
-  const rings=[start]
-  let length=0
-  for(let j=1;j<b.path.length;j++){
-    const a=start+(j-1)*stride,z=a+stride
-    const step=center.set(...b.path[j]).distanceTo(next.set(...b.path[j-1]))
-    // Extra rings interpolate existing growth nodes. No new buds or
-    // attachment sites, and no per-frame CPU rebuild of the wood.
-    const main=b.order===1
-    const count=length<(main?2:1.3)*R+1.3*r?clamp(Math.ceil(step/(r*(main?.26:.65))),1,main?10:5):1
-    for(let k=1;k<count;k++){
-      const t=k/count
-      rings.push(pos.length/3)
-      for(let i=0;i<=N;i++){
-        for(let c=0;c<3;c++){
-          pos.push(mix(pos[3*(a+i)+c],pos[3*(z+i)+c],t))
-          normal.push(mix(normal[3*(a+i)+c],normal[3*(z+i)+c],t))
-        }
-        for(let c=0;c<2;c++)uv.push(mix(uv[2*(a+i)+c],uv[2*(z+i)+c],t))
-        meta.push(b.offset+j-1+t,b.id,b.order,0)
-      }
-    }
-    rings.push(z);length+=step
-  }
-  for(let k=0;k<rings.length;k++){
-    const a=rings[k]
-    if(k)for(let i=1;i<=N;i++){
-      const h=rings[k-1]+i,l=a+i
-      indices.push(h-1,h,l,h-1,l,l-1)
-    }
+  for(const a of rings){
     const at=meta[4*a]-b.offset,j=Math.floor(at),t=at-j,z=Math.min(j+1,b.path.length-1)
     center.set(...b.path[j]).lerp(next.set(...b.path[z]),t)
     const reach=center.distanceTo(next.set(...b.path[0]))
@@ -110,7 +96,15 @@ export function joinBranch(g:Timber,b:Branch,parent:Branch){
       p.addScaledVector(surface.normal,(width*(1-w)**2-gap-.045*radius*w)*smooth(w*2))
       p.sub(center).divideScalar(radius).toArray(pos,3*i)
       n.lerp(surface.normal,w).normalize().toArray(normal,3*i)
-      bark.push(i,surface.u,surface.v,1/R,smooth((w-.12)/.59),radius/R)
+      const blend=smooth((w-.12)/.59)
+      bark.push(i,surface.u,surface.v,1/R,blend,radius/R)
+      const source=surface.pigment
+      if(source&&blend>0){
+        const target=g.layers[i]
+        if(!target)g.tintedRims.push(i)
+        g.layers[i]={height:0,lip:0,mask:1,delay:source.delay,
+          r:mix(target?.r??1,source.r,blend),g:mix(target?.g??1,source.g,blend),b:mix(target?.b??1,source.b,blend)}
+      }
     }
   }
 }

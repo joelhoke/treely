@@ -7,6 +7,7 @@ import {macroLens} from './macro.js'
 import {preloadShoots} from './bakes.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import {woodPoint} from './attachment.js'
+import {profiles} from './barkField.js'
 import {bladeBudget} from './wind.js'
 import { plant, bakeWood, type Plant } from './plants.js'
 import {terrarium,casePose} from './terrarium.js'
@@ -49,7 +50,7 @@ export interface DrawOptions {
   reproductiveFocus?:boolean
   /** Pose the tracked fruit during the transition to the next bloom. */
   renewal?:BloomRenewal
-  /** Keep the camera on the lower trunk. */
+  /** Keep the camera on the characteristic bark of this species. */
   barkFocus?:boolean
   /** Travel from a saved pose to a fixed destination or the current live framing. */
   focusTravel?:CameraPose & {progress:number,to?:CameraPose,
@@ -607,7 +608,8 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
   }
   function frameBark(tree:Specimen,room:number,time=options.time??0,wind=options.wind??1){
     const c=tree.centers,stem=tree.model.axes[0]
-    const y=Math.min(.24*tree.height,Math.max(1.3,.114*tree.height))
+    const focus=profiles[tree.model.species.form].focus
+    const y=Math.min(.24*tree.height,Math.max(1.3,focus*tree.height))
     let i=4
     while(i+4<stem.path.length*4&&c[i+1]<y&&c[i+7]>0)i+=4
     const f=Math.max(0,Math.min(1,(y-c[i-3])/Math.max(1e-6,c[i+1]-c[i-3])))

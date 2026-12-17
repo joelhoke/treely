@@ -19,7 +19,7 @@ sh scripts/blender/favorites.sh
 
 The final command rebuilds the five sets of views and updates the embedded measurements. It replaces the current generated pine scene. Keep original edits to that scene in a separate file. The historical `before` folder is a frozen snapshot from the first build. Its graph predates the final changes and cannot be regenerated using the current version alone.
 
-For an arbitrary species, seed and normalized maturity after germination, run the two stages separately. A fourth argument to the studio command sets a job directory label and the fifth sets season, as in `npm run studio -- ginkgo-biloba 57 0.75 autumn 0.656`. The Blender study includes the woody graph, branch foliage and bark normals. Use the browser GLB for seeds, cotyledons or young shoots during germination. The last argument to the Python script is the Cycles sample count. Add `--save` after it for a packed Blender file.
+For an arbitrary species, seed and normalized maturity after germination, run the two stages separately. A fourth argument to the studio command sets a job directory label and the fifth sets season, as in `npm run studio -- ginkgo-biloba 57 0.75 autumn 0.656`. The Blender study includes the woody graph, branch foliage, displaced bark, lifted edges, vertex pigments and bark normals. Use the browser GLB for seeds, cotyledons or young shoots during germination. The last argument to the Python script is the Cycles sample count. Add `--save` after it for a packed Blender file.
 
 ```sh
 npm run studio -- ginkgo-biloba 57 0.75
@@ -79,6 +79,22 @@ node scripts/inspect.mjs atlas160 bench
 ```
 
 The sheet writer defaults to trees 81 through 160. Use `TREELY_START=80 TREELY_END=88` for the first eight and advance both offsets by eight for each subsequent group. It writes only to `.cache/inspect-review/atlas160`. Check opening and establishment, the four growth poses, shoot, reproductive detail and bark before copying a sheet to `reviews/beginnings`. Run `npm run plates -- --expansion` only after recording and reviewing all 523 new views. It leaves the first 80 trees’ plates untouched.
+
+## Bark review
+
+Open the [matched comparisons and 20 catalog sheets](bark/index.html) locally. The [study notes](bark.md) include botanical sources, file sizes, timings and validation. With Chrome and Playwright available as described below, set `BEFORE` to the original checkout with dependencies installed. The December 2026 study uses `7fa95bf`.
+
+```sh
+export NODE_PATH="$PWD/.cache/review-tools/node_modules"
+node scripts/bark.mjs before detail "$BEFORE"
+node scripts/bark.mjs after detail
+node scripts/bark.mjs after motion
+node scripts/bark.mjs after exports
+node scripts/bark.mjs after families
+node scripts/bark.mjs after all
+```
+
+Review the output in `.cache/bark-review`. The detail run includes two seeds per tree, matched camera positions, the actual Inspect framing and a side-lit mesh reloaded from glTF. The motion check exercises camera travel, picking, wind, seasons, orbit and reverse playback. The export check compares every index, coordinate, normal, color and UV against the resting mesh at three ages. The families and all runs make eight-row sheets. After review, `node scripts/bark-sheets.mjs` writes the comparison images for the viewer. Gallery captures can be limited to one stage, for example `/tests/visual.html?stage=juvenile`. Use the full gallery for acceptance.
 
 ## Inspect review
 

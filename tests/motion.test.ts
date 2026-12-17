@@ -156,7 +156,8 @@ test('the camera holds through impact, debris settles and reverse seeks reproduc
 
 test('seedling rings meet the live woody taper and curved juvenile blades clear the soil',()=>withCanvas(()=>{
   const point=new T.Vector3(),basis=new T.Matrix4()
-  for(const seed of [42,179])for(const p of catalog.filter(p=>detailed.includes(p.form))){
+  const handoff=[...detailed,'sycamore','sequoia']
+  for(const seed of [42,179])for(const p of catalog.filter(p=>handoff.includes(p.form))){
     const model=generateTree({species:p.id,seed}),tree=plant(model,true)
     try{
       const at=(maturity:number)=>{
@@ -171,9 +172,11 @@ test('seedling rings meet the live woody taper and curved juvenile blades clear 
         const next=at(.13500001)
         assert.ok(!shoot.visible&&tree.pieces[0].visible)
         const wood=bakeWood(tree.pieces[0].geometry,next)
-        for(const key of ['position','normal'])for(const j of [0,1])for(let i=0;i<64;i++){
-          const a=new T.Vector3().fromBufferAttribute(shoot.geometry.getAttribute(key),j*20*64+i)
-          const b=new T.Vector3().fromBufferAttribute(wood.getAttribute(key),j*65+i)
+        const N=tree.pieces[0].geometry.userData.stemSides
+        assert.ok(N>=64)
+        for(const key of ['position','normal'])for(const j of [0,1])for(let i=0;i<N;i++){
+          const a=new T.Vector3().fromBufferAttribute(shoot.geometry.getAttribute(key),j*20*N+i)
+          const b=new T.Vector3().fromBufferAttribute(wood.getAttribute(key),j*(N+1)+i)
           if(key==='position')a.multiplyScalar(next.seedling.length)
           assert.ok(a.distanceTo(b)<1e-6,p.id+' '+key+' ring '+j+' error '+a.distanceTo(b))
         }

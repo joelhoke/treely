@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Treely · Bark studies</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eeefe8;color:#213630;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1420px;margin:auto;padding:20px 4vw 56px}
+header,nav,.row,.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header,.row,.controls{justify-content:space-between}
+header{padding:0 0 13px;border-bottom:1px solid #bcc6b9}
+.brand{font-size:24px;font-weight:650;letter-spacing:-1px}
+small,figcaption,.brand span,summary{font:12px/1.5 ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase}
+.brand span{margin-left:12px}
+a{color:#285345;text-underline-offset:3px}
+h1,h2{font:normal clamp(34px,4.3vw,60px)/1.06 Georgia,serif;letter-spacing:-.04em;margin:20px 0 6px}
+h2{font-size:36px}
+h1+em{font:italic 19px Georgia,serif;color:#546554}
+.controls{margin:15px 0 12px;gap:12px}
+nav{gap:4px}
+button,select{background:transparent;border:1px solid #b4bdb4;border-radius:32px;font:inherit;color:inherit;cursor:pointer;padding:6px 13px;min-height:37px}
+button[aria-pressed=true],button:hover:enabled,select{color:#f4f6e4;background:#233e33;border-color:#233e33}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #ac6423;outline-offset:3px}
+figure{margin:0}
+#stage{isolation:isolate;position:relative;overflow:hidden;aspect-ratio:1480/880;border-radius:12px;background:#17201c;margin:auto;max-width:min(100%,123vh)}
+.half{position:absolute;width:50%;height:100%;overflow:hidden}
+.half img{display:block;width:200%;height:100%}
+#right{right:0;border-left:1px solid #eeefe875}
+#right img{margin-left:-100%}
+#stage small{position:absolute;top:12px;padding:4px 10px;border:1px solid #ffffff40;color:#faf9ed;background:#1b2622ce;border-radius:6px}
+#stage small:first-of-type{left:12px}
+#stage small:last-of-type{right:12px}
+#stage.wipe{max-width:min(100%,64vh);aspect-ratio:740/880}
+.wipe .half{width:100%}
+.wipe #right{border:none;clip-path:inset(0 0 0 var(--at))}
+#stage:not(.wipe) input,#stage:not(.wipe) .handle{display:none}
+.handle{position:absolute;top:0;bottom:0;left:var(--at);width:2px;transform:translateX(-50%);background:#fffeee}
+.handle:after{content:'↔';position:absolute;top:50%;left:50%;padding:6px 10px;transform:translate(-50%,-50%);background:#f8f8ed;color:#13251b;font-size:20px;border-radius:100%}
+input[type=range]{margin:0;position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize}
+#stage:focus-within{outline:3px solid #ac6423;outline-offset:3px}
+.note{margin:10px 0 0;color:#3a5145}
+#growth{margin-top:19px}
+#growth img{display:block;width:100%;border-radius:9px}
+figcaption{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;margin:5px auto}
+#collection{margin-top:36px;padding-top:10px;border-top:1px solid #bcc6b9}
+#sheet{width:100%;border-radius:10px;display:block;margin-top:10px}
+p{margin:10px 0}
+@media(max-width:750px){
+ main{padding:13px 12px 36px}
+ button,select{padding:6px 10px;font-size:14px}
+ header .brand span{margin-left:6px}
+ .row{gap:15px}
+ #stage small{top:6px;font-size:10px}
+ #stage small:first-of-type{left:6px}
+ #stage small:last-of-type{right:6px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand">Treely<span>Bark studies</span></div><a href="#collection">All 160 trees ↓</a></header>
+<section aria-label="Matched studies">
+<div class="row">
+<div><h1 id="name">American sycamore</h1><em id="scientific">Platanus occidentalis</em></div>
+<div>
+<nav aria-label="Species" id="form"><button value="sycamore">Sycamore</button><button value="sequoia">Sequoia</button></nav>
+<nav aria-label="Tree seed" id="seed" style="margin-top:6px"><button value="42">Seed 42</button><button value="179">Seed 179</button></nav>
+</div>
+</div>
+<div class="controls">
+<nav aria-label="Study" id="view"><button value="tree">Whole tree</button><button value="trunk">Trunk</button><button value="fixed">Close-up</button><button value="edge">Grazing light</button><button value="inspect">Bark control</button><button value="clay">Geometry only</button></nav>
+<nav aria-label="Comparison"><button id="wipe" aria-pressed="false">Drag to compare</button><a id="full" href="sycamore-42-fixed.webp">Full size ↗</a></nav>
+</div>
+<figure>
+<div id="stage" style="--at:50%">
+<div class="half"><img id="before" alt="Previous bark"></div><div class="half" id="right"><img id="after" alt="Revised bark"></div>
+<small>Before</small><small>After</small><div class="handle"></div>
+<input type="range" aria-label="Proportion showing the previous bark" value="50">
+</div>
+<p class="note" id="caption" aria-live="polite"></p>
+</figure>
+<figure id="growth">
+<a id="stripLink"><img id="strip" width="1600" height="380" style="height:auto" loading="lazy" alt=""></a>
+<figcaption><span>25%</span><span>45%</span><span>65%</span><span>85%</span><span>100%</span></figcaption>
+<p class="note">Growth through the new Bark view. Each frame tracks the characteristic height on the developing trunk.</p>
+</figure>
+</section>
+<section id="collection">
+<div class="row">
+<h2>Collection</h2>
+<nav aria-label="Catalog sheets"><button id="prev" aria-label="Previous sheet">←</button><select id="group" aria-label="Trees by catalog number"></select><button id="next" aria-label="Next sheet">→</button></nav>
+</div>
+<p>Each row follows one tree at seed 42. The first three columns show the whole tree at 25%, 65% and 100% growth. The next two show the bark at 65% and 100% in Terrarium. The final column shows mature bark in Habitat at golden hour.</p>
+<small>Open a sheet for the full resolution</small>
+<a id="large"><img id="sheet" width="1344" height="1760" style="height:auto" loading="lazy" alt=""></a>
+</section>
+</main>
+<script>
+const byId=id=>document.getElementById(id)
+const names={sycamore:['American sycamore','Platanus occidentalis'],sequoia:['Giant sequoia','Sequoiadendron giganteum']}
+const captions={
+  tree:'The whole tree at maturity in Terrarium daylight. Branch positions, foliage and scale are unchanged.',
+  trunk:'The lower trunk and main forks from a fixed position in studio light.',
+  fixed:'Both cameras face the same section of trunk in daylight.',
+  edge:'A second angle with low golden light across the surface.',
+  inspect:'The Bark control chooses the camera position in each version. This pair shows the change in inspection height.',
+  clay:'The reloaded GLB under side lighting with plain material, no vertex colors and no surface maps. Only the mesh and its normals remain.'
+}
+const options=new URLSearchParams(location.search)
+const state={form:'sycamore',seed:'42',view:'fixed'}
+const stage=byId('stage'),slider=stage.querySelector('input')
+function update(){
+  for(const key in state)for(const b of byId(key).children)b.setAttribute('aria-pressed',String(b.value===state[key]))
+  const {form,seed,view}=state
+  const file=[form,seed,view].join('-')+'.webp'
+  const [name,scientific]=names[form]
+  byId('name').textContent=name
+  byId('scientific').textContent=scientific
+  byId('caption').textContent=captions[view]
+  byId('full').href=file
+  byId('stripLink').href=byId('strip').src=form+'-'+seed+'-growth.webp'
+  byId('strip').alt=name+' · Seed '+seed+' · Bark at five growth stages'
+  for(const side of ['before','after']){
+    const img=byId(side)
+    img.alt=name+' · Seed '+seed+' · '+view+' · '+side
+    img.src=file
+  }
+}
+for(const key in state)for(const btn of byId(key).children){
+  if(btn.value===options.get(key))state[key]=btn.value
+  btn.onclick=()=>{state[key]=btn.value;update()}
+}
+byId('wipe').onclick=()=>{
+  const on=stage.classList.toggle('wipe')
+  byId('wipe').setAttribute('aria-pressed',String(on))
+  if(on)slider.focus({preventScroll:true})
+}
+slider.oninput=()=>stage.style.setProperty('--at',slider.value+'%')
+const group=byId('group')
+for(let i=0;i<20;i++)group.add(new Option('Trees '+(8*i+1)+'–'+(8*i+8),String(i+1)))
+function showSheet(){
+  byId('prev').disabled=group.selectedIndex===0
+  byId('next').disabled=group.selectedIndex===19
+  byId('large').href=byId('sheet').src='catalog-'+group.value+'.webp'
+  byId('sheet').alt=group.selectedOptions[0].text+' at three growth stages, followed by bark details'
+}
+byId('prev').onclick=()=>{group.selectedIndex--;showSheet()}
+byId('next').onclick=()=>{group.selectedIndex++;showSheet()}
+group.onchange=showSheet
+update();showSheet()
+</script>
+</body>
+</html>

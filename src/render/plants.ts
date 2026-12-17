@@ -7,8 +7,10 @@ import * as T from 'three'
 import {germination} from './germination.js'
 import { leafSeason, shedsLeaves, randomSource, clamp, smooth, mix, type BloomRenewal, type Model, type Specimen } from '../engine/index.js'
 import {axisExtension} from '../engine/development.js'
-import { surfaces,trunkSurface } from './bark.js'
-import {joinBranch,sides} from './junction.js'
+import {barkBase,grainStrength,surfaces,trunkSurface} from './bark.js'
+import {sides,type Timber} from './junction.js'
+import {grain,barkSeed,youngBark} from './barkField.js'
+import {coverAxis,packBark} from './barkMesh.js'
 import {bakedShoot,preloadShoots} from './bakes.js'
 import {leafSurface} from './textures.js'
 const {PI,cos,sin}=Math
@@ -19,18 +21,19 @@ const inst=(a:number[],n:number)=>new T.InstancedBufferAttribute(new Float32Arra
 export function skeleton(m:Model) {
   const pos:number[]=[],normal:number[]=[],uv:number[]=[],meta:number[]=[],indices:number[]=[]
   const starts:number[]=[],bark:number[]=[]
-  const rng=randomSource(m.seed+9823)
+  const form=m.species.form
+  const stemSides=form==='sequoia'||form==='redwood'?160:form==='sycamore'?96:64
+  const wood:Timber={stemSides,pos,normal,uv,meta,indices,starts,bark,layers:[],seams:[],rows:new Map(),relief:[],tintedRims:[]}
+  const seed=barkSeed(m),surface=surfaces[m.species.form]
   const tangent=new V(),u=new V(),v=new V(),radial=new V(),unitNormal=new V()
   for(const b of m.axes) {
-    const N=sides(b)
+    const N=sides(b,stemSides)
     starts.push(pos.length/3)
     const k=b.path.length-1
-    let len=rng()
-    const collar=b.order&&b.kind==='branch'&&b.shed>1&&b.order<3
-    const surface=surfaces[m.species.form]
-    const scaleUV=b.kind==='frond'?.42:b.order===0?surface[1]:Math.min(surface[1],.23+b.radius[0]*7)
-    const tiles=Math.max(1,Math.round(b.radius[0]*Math.PI*2/scaleUV*(surface[0]==='jolcham_oak_bark_01'?2:1)))
-    const furrow=m.species.form==='sequoia'?.049:m.species.form==='pine'||m.species.form==='oak'?.024:.011
+    let len=0
+    const collar=b.order>0&&b.kind==='branch'&&b.shed>1&&b.order<3
+    const detail=!b.order||(collar||b.kind==='root'&&b.order===1)&&b.radius[0]>=Math.max(.052,.075*m.axes[0].radius[2])
+    const mapping=grain(seed,b,surface[1],surface[0]==='jolcham_oak_bark_01')
     for(let j=0;j<=k;j++){
       const prev=b.path[Math.max(0,j-1)],next=b.path[Math.min(k,j+1)]
       tangent.set(next[0]-prev[0],next[1]-prev[1],next[2]-prev[2]).normalize()
@@ -41,21 +44,21 @@ export function skeleton(m:Model) {
       for(let i=0;i<=N;i++){
         const a=TAU*i/N
         radial.copy(u).multiplyScalar(cos(a)).addScaledVector(v,sin(a))
-        const scale=1+(.046*sin(5*a+j*.38)+.027*cos(11*a+j*.51)+.021*sin(21*a+j*.84))*(b.order<2?1:.3)
+        const scale=1+(.035*sin(5*a+j*.38)+.016*cos(11*a+j*.51)+.008*sin(21*a+j*.84))*(b.order<2?1:.3)
           +(b.order===0?.23*Math.exp(-.82*j)*cos(a*7):0)
-          +(m.species.form==='cork'&&b.order<3?.103*Math.sin(13*a+.5*sin(j*.57+a))-.058*Math.cos(19*a+.2*j):0)
-          +(b.order===0&&['palm','kentia','chonta','coco','traveler','marginata','corn'].includes(m.species.form)?.029*sin(j*3.8):0)
-          -(b.order===0?furrow*Math.pow(.5+.5*sin(16*a+j*.18+sin(7*a-j*.33)),3):0)
         const z=pos.length/3
         pos.push(radial.x*scale,radial.y*scale,radial.z*scale)
         unitNormal.copy(radial).addScaledVector(tangent,.07).normalize()
         normal.push(unitNormal.x,unitNormal.y,unitNormal.z)
-        uv.push(i/N*tiles+b.id*.391,len/scaleUV)
+        // Stems and collars receive the full continuous warp after refinement.
+        // Fine twigs use just the same seeded offsets and variable scale.
+        if(collar||detail)uv.push(i/N,len)
+        else uv.push(mapping.u+i/N*mapping.repeats+.046*sin(a+len),mapping.v+len/mapping.scale+.036*cos(a))
         meta.push(b.offset+j,b.id,b.order,0)
-        if(!collar&&j&&i)indices.push(z-N-2,z-N-1,z,z-N-2,z,z-1)
+        if(!collar&&!detail&&j&&i)indices.push(z-N-2,z-N-1,z,z-N-2,z,z-1)
       }
     }
-    if(collar)joinBranch({pos,normal,uv,meta,indices,starts,bark},b,m.axes[b.parent])
+    if(collar||detail)coverAxis(wood,m,b,mapping,detail)
   }
   const g=new T.BufferGeometry()
   // Prickles share the interpolated trunk radius and attachment index, so
@@ -87,10 +90,13 @@ export function skeleton(m:Model) {
     parentBark.setXYZ(bark[i],bark[i+1],bark[i+2],bark[i+3])
     fork.setXY(bark[i],bark[i+4],clamp(bark[i+5]))
   }
+  g.userData.stemSides=stemSides
+  packBark(g,wood,m)
   g.setAttribute('parentBark',parentBark)
   g.setAttribute('fork',fork)
   g.setAttribute('position',attr(pos,3));g.setAttribute('normal',attr(normal,3));g.setAttribute('uv',attr(uv,2))
   g.setAttribute('info',attr(meta,4));g.setIndex(indices)
+  g.normalizeNormals()
   return g
 }
 
@@ -353,6 +359,9 @@ const woody=`
 attribute vec4 info;
 attribute vec3 parentBark;
 attribute vec2 fork;
+attribute vec4 barkShape,barkTint;
+uniform vec3 youngWood;
+vec3 woodNormal;
 uniform float elongation;
 varying vec3 vParentBark;
 vec3 grow(){
@@ -370,11 +379,14 @@ vec3 grow(){
     float grown=smoothstep(.24,.62,node.w/max(1e-8,rim));
     node.w=mix(node.w,max(node.w,rim),fork.x*grown);
   }
+  float growth=smoothstep(barkTint.w,barkTint.w+.38,phase)*smoothstep(0.,.045,node.w);
+  woodNormal=mix(normal,barkShape.xyz,growth);
   vHighlight=abs(info.y-selected)<.1?1.:0.;
   vPigment=vec3(mix(.72,1.,smoothstep(0.,.07,node.y/heightTree)));
   vPigment*=mix(vec3(1.09,2.9,.67),vec3(1.),smoothstep(.025,.10,phase));
   if(isolate>-.5&&abs(info.z-isolate)>.1)return vec3(0.);
-  return sway(node.xyz)+position*node.w;
+  vPigment*=mix(youngWood,barkTint.rgb,growth);
+  return sway(node.xyz)+position*node.w*(1.+.125*barkShape.w*growth);
 }`
 const leafy=`
 ${windShader}
@@ -480,17 +492,18 @@ function flexible(mat:T.MeshLambertMaterial|T.MeshDepthMaterial,uniforms:Uniform
       #ifdef USE_NORMALMAP
         vNormalMapUv=vMapUv;
       #endif`)
-    if(leaf&&mat instanceof T.MeshLambertMaterial)shader.vertexShader=shader.vertexShader
+    if(mat instanceof T.MeshLambertMaterial)shader.vertexShader=shader.vertexShader
       .replace('vec3 transformed = grow();','vec3 transformed = posed;')
-      .replace('#include <beginnormal_vertex>','vec3 posed = grow(); vec3 objectNormal=bladeNormal;')
+      .replace('#include <beginnormal_vertex>','vec3 posed = grow(); vec3 objectNormal='+(leaf?'bladeNormal':'woodNormal')+';')
     if(mat instanceof T.MeshLambertMaterial){
-      if(!leaf)shader.fragmentShader='uniform float barkWeight; varying vec3 vParentBark;\n'+shader.fragmentShader
+      if(!leaf)shader.fragmentShader='uniform float barkWeight; uniform vec4 substrate; varying vec3 vParentBark;\n'+shader.fragmentShader
         .replace('#include <map_fragment>',`
           #include <map_fragment>
           if(vParentBark.z>0.){
             sampledDiffuseColor.rgb=mix(sampledDiffuseColor.rgb,texture2D(map,vParentBark.xy).rgb,vParentBark.z);
-            diffuseColor.rgb=diffuse*sampledDiffuseColor.rgb;
-          }`)
+          }
+          sampledDiffuseColor.rgb=mix(substrate.rgb,sampledDiffuseColor.rgb,substrate.w);
+          diffuseColor.rgb=diffuse*sampledDiffuseColor.rgb;`)
         .replace('#include <normal_fragment_maps>',`
           #include <normal_fragment_maps>
           if(vParentBark.z>0.){
@@ -545,7 +558,7 @@ export function palette(f:string){
 export function plant(m:Model,compact=false){
   let disposed=false
   const group=new T.Group()
-  const surface=trunkSurface(m.species)
+  const surface=trunkSurface(m.species,m.seed)
   // Keep the seed attached to the reproductive study even when another
   // origin is being shown. Build the optional root study only on demand.
   const timber=skeleton(m)
@@ -558,14 +571,13 @@ export function plant(m:Model,compact=false){
   const {stiffness,damping,torsion,flutter}=m.species.foliage
   const direction=prevailing(m.seed)
   const sight=new T.Vector4(0,0,0,0)
-  const u={juvenile:{value:0},barkWeight:{value:1},sight:{value:sight},bladeLimit:{value:0},elongation:{value:1},mechanics:{value:new T.Vector4(stiffness,damping,torsion,flutter)},windDirection:{value:direction},
+  const substrate=new T.Vector4(...barkBase(m.species).toArray(),1)
+  const u={substrate:{value:substrate},youngWood:{value:new V(...youngBark(m.species.form))},juvenile:{value:0},barkWeight:{value:1},sight:{value:sight},bladeLimit:{value:0},elongation:{value:1},mechanics:{value:new T.Vector4(stiffness,damping,torsion,flutter)},windDirection:{value:direction},
     gloss:{value:['rubber','fiddle','umbrella','magnolia','coffee'].includes(m.species.form)?.39:.12},retained:{value:m.species.form==='brazil'?.43:0},season:{value:-1},fallA:{value:a},fallB:{value:b},litter:{value:1},centers:{value:texture},phase:{value:1},uTime:{value:0},heightTree:{value:1},breeze:{value:1},selected:{value:-1},isolate:{value:-1}}
   const pieces:T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>[]=[]
   function add(g:T.BufferGeometry,{map,normal}:{map:T.Texture,normal:T.Texture|null},leaves:boolean){
-    const peel=!leaves&&m.species.form==='sycamore'
-    if(peel)g.setAttribute('color',new T.BufferAttribute(new Float32Array(g.getAttribute('info').count*3).fill(1),3))
     const threshold=leaves?m.species.form==='pine'&&pieces.length>1?.154:.34:0
-    const mat=new T.MeshLambertMaterial({map,normalMap:normal,vertexColors:peel,side:leaves?T.DoubleSide:T.FrontSide,alphaTest:threshold})
+    const mat=new T.MeshLambertMaterial({map,normalMap:normal,side:leaves?T.DoubleSide:T.FrontSide,alphaTest:threshold})
     if(!leaves)mat.normalScale.setScalar(surface.strength)
     const uniforms=leaves?{...u,curveBound:{value:g.userData.curve},pinnate:{value:g.userData.pinnate}}:u
     flexible(mat,uniforms,leaves)
@@ -613,20 +625,15 @@ export function plant(m:Model,compact=false){
     }
     sprout.update(opening,leaves,time,wind)
     u.barkWeight.value=s.origin.route==='sucker'?1:smooth((s.maturity-.135)/.076)
+    // A young stem is long before it is thick. Keep the scan pinned to the
+    // same points, but temper its slopes while the circumference is small.
+    substrate.w=grainStrength(s.phase)
+    pieces[0].material.normalScale.setScalar(surface.strength*substrate.w)
     display?.update(s,reproductive,time,wind,order)
     organ.update(s,reproductive,time,wind,order,leaves,renewal)
     // Seasonal scrubbing changes pigments and organs. The centerlines and
     // debris on this model depend only on its developmental phase.
     if(previous?.phase!==s.phase||previous.origin!==s.origin||u.litter.value!==Number(litter)){
-      if(m.species.form==='sycamore'){
-        const g=pieces[0].geometry,info=g.getAttribute('info'),color=g.getAttribute('color')
-        for(let i=0;i<info.count;i++){
-          const y=s.centers[4*Math.floor(info.getX(i))+1]/m.species.height
-          const patch=.49+.95*smooth((s.phase-.22)/.58)*smooth((y-.08)/.28)
-          color.setXYZ(i,patch,patch,patch)
-        }
-        color.needsUpdate=true
-      }
       data.set(s.centers)
       const rings=s.origin.route==='palm'&&s.maturity<.27?m.axes[0].path.length:2
       for(let j=0;j<rings;j++)data[4*j+3]=visibleRadius(s,4*j)
@@ -669,7 +676,11 @@ export type Plant=ReturnType<typeof plant>
 export function bakeWood(g:T.BufferGeometry,s:Specimen,order=-1,time=0,wind=0) {
   const out=new T.BufferGeometry(),info=g.getAttribute('info')
   for(const key of ['position','normal','uv','info'])out.setAttribute(key,g.getAttribute(key).clone())
-  if(g.hasAttribute('color'))out.setAttribute('color',g.getAttribute('color').clone())
+  const shape=g.getAttribute('barkShape'),tint=g.getAttribute('barkTint')
+  const normals=out.getAttribute('normal'),n=new V(),target=new V()
+  const [red,green,blue]=youngBark(s.model.species.form)
+  const color=new T.BufferAttribute(new Uint8Array(info.count*3).fill(255),3,true)
+  out.setAttribute('color',color)
   const attr=out.getAttribute('position')
   const c=s.centers,center=new V(),next=new V(),parent=g.getAttribute('parentBark'),fork=g.getAttribute('fork')
   const elongation=axisExtension(s.phase)
@@ -692,7 +703,15 @@ export function bakeWood(g:T.BufferGeometry,s:Specimen,order=-1,time=0,wind=0) {
       sway(center,s,time,wind)
       last=at
     }
-    const radius=r+fork.getX(i)*flare
+    // Match grow() for ray tests, core/instanced GLB and the Blender studies.
+    let radius=r+fork.getX(i)*flare
+    const growth=smooth((s.phase-tint.getW(i))/.38)*smooth(radius/.045)
+    if(growth>0){
+      radius*=1+.125*shape.getW(i)*growth
+      n.fromBufferAttribute(normals,i).lerp(target.fromBufferAttribute(shape,i),growth).normalize()
+      normals.setXYZ(i,n.x,n.y,n.z)
+    }
+    if(growth>0||red!==1)color.setXYZ(i,mix(red,tint.getX(i),growth),mix(green,tint.getY(i),growth),mix(blue,tint.getZ(i),growth))
     attr.setXYZ(i,center.x+attr.getX(i)*radius,center.y+attr.getY(i)*radius,center.z+attr.getZ(i)*radius)
   }
   const old=g.getIndex()!,idx:number[]=[]
