@@ -1,0 +1,86 @@
+# Fruitly’s fruit and cone library
+
+**167 studies cover 157 species.** The [catalog and weather inventory](validation/library.json) lists each stable key, Treely ID, scientific name, shape measurements, anatomical model, source links, historical starts and weather coordinates.
+
+![Whole specimens and corresponding lengthwise sections](validation/library.jpg)
+
+| Where Treely shows the structure | Fruit species | Cone species |
+| --- | ---: | ---: |
+| Reproductive close-up | 120 | 19 |
+| Growth or seed dispersal only | 14 | 4 |
+| Total | 134 | 23 |
+
+Treely includes three other trees. Ginkgo and monkey puzzle display a seed alone, and King’s lomatia displays flowers only. The count tracks the structure Treely shows. A cone-shaped fruit such as magnolia remains a fruit.
+
+## Working with a specimen
+
+Open **Varieties** and search by common name, scientific name or variety. Select **Cones** to compare the conifers. A direct visit seeks the latest mature example for the individual. Entering through a Treely close-up keeps the tree and its selected attachment. Treely’s illustrative season maps to the corresponding stage in a simulated growing period. A cone without a precise stage opens at maturity.
+
+Use **Play** or Space to continue from a developing close-up. **Replay** returns to the bud. The timeline spaces events evenly. Dates above the timeline show elapsed time. A failed history stops at its loss in the single view. In a comparison, the other history can continue. If the attachment never reaches the requested stage, the studio keeps that outcome and offers a separate mature example.
+
+| Try this study | Look for |
+| --- | --- |
+| [Redhaven peach](http://127.0.0.1:5177/?variety=redhaven) and [Fantasia nectarine](http://127.0.0.1:5177/?variety=fantasia) | Turn the fruit under Studio and Golden hour. Compare down with smooth skin, then cut through the stone and scrub back through pit hardening. |
+| [European pear](http://127.0.0.1:5177/?variety=pear&cut=90,0,0) and [Hass avocado](http://127.0.0.1:5177/?variety=hass&cut=0,0,0) | A pear has five chambers. The avocado has one large seed with two cotyledons. |
+| [Cacao](http://127.0.0.1:5177/?variety=cacao&cut=90,0,0) and [golden shower tree](http://127.0.0.1:5177/?variety=cassia&cut=90,0,17) | Follow the bean rows, or move a transverse section from the end of a long pod through successive partitions. Depth is measured in specimen radii. |
+| [Stone pine](http://127.0.0.1:5177/?variety=pine&growth=6.7&cut=0,0,0) | Follow the cone through its third growing year, then move past maturity to watch the scales open and seeds release. |
+| [Common fig](http://127.0.0.1:5177/?variety=commonFig&cut=0,0,0), [Sicilian zelkova](http://127.0.0.1:5177/?variety=zelkova) and [Forari breadfruit](http://127.0.0.1:5177/?variety=forari&cut=0,0,0) | Compare inward-facing flowers and a cavity, an unfilled sterile chamber and a seeded multiple fruit. |
+
+Study and the selected specimen in Branch share the detailed skin, interior materials and offcut. Neighbors and Tree use lighter geometry. Selecting another specimen changes which one gets the detailed treatment. Tree temporarily hides the cut. JSON and study links retain the plane stack, camera, individual, comparison, local conditions and tree attachment. Model 2.0.0 also accepts version 1.0.0 records for the original orchard varieties.
+
+## From maturity to release
+
+![Rimu, sandbox, English oak and sheoak at maturity, followed by four opening structures](validation/release.jpg)
+
+The top row shows the exposed rimu seed, individual sandbox chambers, an acorn in its cup and the paired bracts of sheoak. Cut the sandbox fruit across its middle to see the full ring of chambers. At fruit drop, switch between Branch and Study to see the cup left on the oak and the detached acorn.
+
+The lower row shows [banksia](http://127.0.0.1:5177/?variety=banksia&growth=6.8), [traveler’s tree](http://127.0.0.1:5177/?variety=traveler&growth=6.8), [silk floss](http://127.0.0.1:5177/?variety=silkFloss&growth=6.8) and [kapok](http://127.0.0.1:5177/?variety=kapok&growth=6.8) during opening. Scrub through the last interval to separate the woody lips or capsule walls and release the seeds.
+
+## Botanical interpretation
+
+The [trait table](../src/engine/fruitly/profiles.ts) combines Treely’s species references, dimensions, habitat and reproductive structure with explicit choices for the shape, finish, interior and development of each study. The original ten apple, cherry and orange varieties retain their historical model. The cherry timeline now uses Treely’s “Pit hardening” label for the same interval previously called “Expansion.” Six additional named studies compare contrasting pairs.
+
+- UC Davis describes [Redhaven](https://fps.ucdavis.edu/treedetails.cfm?v=1259) and [Fantasia](https://fps.ucdavis.edu/treedetails.cfm?v=624).
+- The California Avocado Commission describes [Hass](https://californiaavocado.com/avocado101/avocado-varieties/) and [Fuerte](https://californiaavocado.com/wp-content/uploads/2023/01/2023-A-Primer-for-Fresh-California-Avocados-Lessons-1-5-Lab-Sessions-6-10-1-19-23.pdf#page=10). The final Hass color illustrates ripening after picking.
+- [UC Cooperative Extension](https://ucanr.edu/site/mg-sonoma/persimmons) describes the flattened Fuyu and pointed Hachiya persimmons.
+
+The models illustrate anatomy and developmental patterns. Shared geometries approximate botanical forms. Flower arrangements, seed counts, pollen windows, masses, crop density, bending and loss probabilities are estimates. Dense fruits and cones use representative units. For a concrete multi-year reference, the [European Atlas of Forest Tree Species](https://ies-ows.jrc.ec.europa.eu/efdac/download/Atlas/pdf/Pinus_pinea.pdf) describes stone pine maturation.
+
+## Weather and reproducibility
+
+The original studies use [45 complete station years](validation/README.md). Each of the other 154 species uses a regional estimate near its Treely map pin. These are approximate geographic examples. Regional data come from the [NASA POWER daily point service](https://power.larc.nasa.gov/docs/services/api/temporal/daily/). The archive contains 938 complete calendar years across these locations, covering 2019–2024 with earlier starts for stone pine and giant sequoia (2017) and coco de mer (2009).
+
+Each regional archive loads on demand. The importer checks coordinates, dates, units, missing values and the order of daily minimum and maximum temperatures. Only consecutive years covering all simulated cohorts through release can start a historical study. Each of the 154 regional archives currently has at least three valid starts. With one complete start, comparison pairs it with generated weather. With none, the studio generates both periods.
+
+Generated weather draws consecutive 7–15 day spells at similar calendar dates from the local series. If a region has no complete calendar year, a seeded seasonal curve uses latitude, hemisphere and habitat. The inventory compares monthly mean temperature and monthly precipitation totals for the first years of the historical windows and their generated counterparts. Across regional locations, median monthly absolute differences were 0.29 °C and 15.71 mm. The largest precipitation difference was 70.77 mm. Local rainfall and rare extreme events carry substantial uncertainty.
+
+Field notes identify the original data provider and distinguish generated seasons, regional estimates and recorded observations. The model simulates growth and losses in every case. The weather releases are named `power-ag-2024.1` and `ghcn-power-2024.1`. Changing an existing series requires a new weather version so an old record cannot silently replay against altered data.
+
+## Reproducing the checks
+
+Run `npm test` and `npm run build` from the Treely root. With both local servers and the project's Chrome review tools available, run the following from Fruitly.
+
+```sh
+npm run review
+node --import tsx scripts/coverage.mjs
+node --import tsx scripts/library-review.mjs .cache/library all
+node --import tsx scripts/library-review.mjs .cache/library navigation
+node --import tsx scripts/library-review.mjs .cache/library sheet
+node --import tsx scripts/library-review.mjs .cache/library bench
+```
+
+The full library pass exercises each entry in Study and embedded Branch. It checks lighting, longitudinal and transverse sections, angled depth changes, rewind, comparison and switching among tree views. It also tests peach and cherry handoffs, saved comparisons across apps, keyboard playback, search and intact cone export. The `navigation` pass checks the [zoomed pepper fruit](validation/pepper-zoom.jpg) at the screen edges and verifies that the arrow keys browse specimens while sliders and search keep their normal controls. The other individual modes are `study`, `embedded`, `journey` and `smoke`. The `plates` mode writes the new WebP thumbnails into the chosen output directory’s `plates` folder for review. The `sheet` mode renders both comparison images above. Keep performance runs separate from other browser work.
+
+The combined suite passed 302 tests. Recomputing the [original fixtures](validation/fixtures.json) reproduced the stored file exactly. The Chrome reviews exercised all 167 entries in both apps. A second pass covered 42 entries after the rendering refinements. Both production builds also passed the handoff and export checks. Automated checks verify the geometry, rendering and replay behavior. They do not establish the botanical accuracy of every species.
+
+The [performance samples](validation/library-performance.json) use the production builds in desktop Chrome at 1440 × 900 and 390 × 844. Each case scrubs two cut specimens through 100 frames, omits eight warmup frames and records JavaScript heap usage after three comparison switches. The smaller viewport checks the phone layout on desktop hardware. Physical phone performance remains unverified.
+
+| Study | Frame interval, 95th percentile | Time through both draws in Study, 95th percentile | Time through both draws in Branch, 95th percentile |
+| --- | ---: | ---: | ---: |
+| Royal Gala | 16.7–16.8 ms | 12.6–13.3 ms | 28.8–32.6 ms |
+| Stone pine | 16.7–16.8 ms | 13.1–14.2 ms | 28.1 ms |
+| Cacao | 16.7–16.8 ms | 24.3–25.7 ms | 19.9–21.1 ms |
+
+The interval measures the gap between animation frame timestamps. The draw measurement runs from the frame timestamp through the input handler and both WebGL draws. It includes scheduling time. Across the twelve cases, peak JavaScript heap usage reached 179 MiB. After three switches and garbage collection, usage changed by −2 to +1 MiB from the first settled comparison. These measurements exclude GPU memory.
+
+To rebuild the regional data, run `node --import tsx scripts/regions.mjs /path/to/response-cache` from Fruitly. The importer stores the original public data responses in the supplied directory and regenerates the checked regional modules. Run the coverage script again after a refresh.

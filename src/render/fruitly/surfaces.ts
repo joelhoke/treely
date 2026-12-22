@@ -1,0 +1,172 @@
+import * as T from 'three'
+import {clamp,randomSource,mix} from '../../engine/tree.js'
+import type {Frame,History} from '../../engine/fruitly/index.js'
+import {microstructure} from './microstructure.js'
+const tau=Math.PI*2
+function canvas(w:number,h:number){
+  const c=document.createElement('canvas')
+  c.width=w;c.height=h
+  return c.getContext('2d')!
+}
+function map(ctx:CanvasRenderingContext2D,srgb=true){
+  const t=new T.CanvasTexture(ctx.canvas)
+  if(srgb)t.colorSpace=T.SRGBColorSpace
+  t.wrapS=T.RepeatWrapping;t.anisotropy=4
+  return t
+}
+function rgb(hex:string){
+  const x=parseInt(hex.slice(1),16)
+  return [x>>16,(x>>8)&255,x&255]
+}
+// Periodic fields run around the axis, with much slower variation along a stripe.
+function field(r:()=>number,n:number,m:number){
+  const a=Float32Array.from({length:n*(m+1)},()=>r()-.5)
+  return (u:number,v:number)=>{
+    const x=(u+1)*n,y=v*m,i=Math.floor(x),j=Math.floor(y)*n
+    const p=i%n,q=(i+1)%n,f=x-i,g=y%m%1
+    return mix(mix(a[j+p],a[j+q],f),mix(a[j+n+p],a[j+n+q],f),g)
+  }
+}
+export function skin(h:History){
+  const r=randomSource(h.skinSeed),v=h.v,orange=v.kind==='orange',apple=v.kind==='apple'
+  // Modulate the cultivar palette with light and water during coloring.
+  // The map stays fixed in fruit space as it fades in during ripening.
+  const start=Math.max(h.set,h.ripe-28),days=Math.max(1,h.ripe-start)
+  const light=(h.c.sun[h.ripe]-h.c.sun[start])/days
+  const moisture=(h.c.water[h.ripe]-h.c.water[start])/days
+  const aspect=h.phase+(r()-.5)*1.3,band=h.phase+(r()-.5)*4
+  const tint=clamp((light-22)*.014+(moisture-.4)*.18,-.1,.1)+(r()-.5)*.19
+  const w=768,b=384,ripe=canvas(w,b),green=canvas(w,b),out=canvas(w,b),height=canvas(w,b)
+  const pixels=ripe.createImageData(w,b),relief=height.createImageData(w,b)
+  const ground=rgb(v.ground),blush=rgb(v.skin)
+  const coarse=field(r,18,10),medium=field(r,44,26),stripe=field(r,138+Math.floor(r()*60),7),fine=field(r,350,135)
+  for(let j=0,k=0;j<b;j++)for(let i=0;i<w;i++,k+=4){
+    const u=i/w,y=j/b,t=u+.002*Math.sin(y*14+u*6.28)+.005*coarse(u,y)
+    const a=coarse(u,y),m=medium(u,y),s=stripe(t,y),l=fine(u,y),grain=r()-.5
+    const sunny=.5+.5*Math.cos(t*tau+aspect)
+    let blushLevel=.28+sunny*.6+.34*a+.15*m+.085*l
+    if(v.key==='gala')blushLevel=clamp(.66+(.24+sunny*.12)*Math.sin(tau*t*5+.4*y+band)+.20*sunny+.89*s+.37*a+.15*m+.14*l-.33*Math.cos(y*tau))
+    if(v.key==='pearl'||v.key==='rainier')blushLevel=clamp((sunny-.43)*1.4+.52*a+.2*m-.5*(y-.2))
+    if(v.key==='granny')blushLevel=.55+.4*a+.2*m+.1*s
+    if(v.key==='russet')blushLevel=.5+.8*a+.3*l+.6*grain+.44*m
+    if(orange)blushLevel=(v.key==='moro'?.27:.55)+.28*a+sunny*.28+.1*m
+    blushLevel+=tint*(v.key==='granny'?.55:1)
+    if(v.kind==='peach')blushLevel=.136+sunny*.93+.58*a+.21*m+.17*s-.19*y
+    const pore=(v.profile?.surface==='fibre'||v.profile?.surface==='wood'?s*37:0)+grain*(orange?24:apple?17:7)+m*8+s*6+a*18+l*13
+    const shade=1-.37*Math.pow(Math.abs(y-.5)*2,7)
+    for(let c=0;c<3;c++){
+      pixels.data[k+c]=(mix(ground[c],blush[c],clamp(blushLevel)) + pore)*shade
+      relief.data[k+c]=122+grain*(orange?120:45)+m*13+l*(v.key==='russet'?88:42)
+    }
+    pixels.data[k+3]=relief.data[k+3]=255
+  }
+  ripe.putImageData(pixels,0,0);height.putImageData(relief,0,0)
+  green.fillStyle=orange?'#5c8332':apple?'#92b945':'#98b33e';green.fillRect(0,0,w,b)
+  // Painted flecks are only used in the lightweight canopy / export map.
+  // In the specimen, color, slope and roughness come from the same 3D pore.
+  const flecks=canvas(w,b)
+  for(let i=0;i<(orange?16700:apple?4200:490);i++){
+    const x=r()*w,y=r()*b,size=.3+r()**3*(orange?1.3:1.1)
+    for(const ctx of [height,flecks]){
+      ctx.fillStyle=ctx===height?'rgba(18,18,18,.43)':orange?'rgba(255,211,89,.3)':'rgba(255,233,166,.57)'
+      ctx.beginPath();ctx.ellipse(x,y,size,size*.76,0,0,tau);ctx.fill()
+    }
+  }
+  const marks=canvas(w,b)
+  marks.lineCap='round'
+  const sx=w*(.12+.28*r()),sy=b*(.26+.5*r())
+  if(v.kind==='cherry'){
+    for(let i=0;i<2;i++){
+      marks.beginPath()
+      marks.strokeStyle=i?'#67271d':'#efbb8c'
+      marks.lineWidth=i?1.7:3
+      for(let j=0;j<24;j++)marks.lineTo(sx+3*Math.sin(.44*j)+.6*j,sy+j*2)
+      marks.stroke()
+    }
+  }else for(let i=0;i<48;i++){
+    marks.strokeStyle='rgba(96,43,19,.35)';marks.lineWidth=r()*1.3+.25
+    marks.beginPath();const x=sx+r()*11,y=sy+r()*5
+    marks.moveTo(x,y);marks.lineTo(x+6*r(),y+r()*4);marks.stroke()
+  }
+  const color=map(out),bump=map(height,false)
+  let last=-1,base:CanvasRenderingContext2D|undefined,pigment:T.CanvasTexture|undefined
+  return {color,bump,get pigment(){return pigment??color},
+    dispose(){color.dispose();bump.dispose();pigment?.dispose()},
+    update(f:Frame,detailed=false){
+      const strength=Math.round(clamp((f.progress*.23+f.ripe*.84)*(v.key==='gala'||v.key==='rainier'?.45+.65*f.blush:1))*100)
+      const state=strength+(f.scar?101:0)+(detailed?202:0)
+      if(state===last)return
+      last=state
+      out.globalAlpha=1;out.drawImage(green.canvas,0,0)
+      out.globalAlpha=strength/100;out.drawImage(ripe.canvas,0,0)
+      if(detailed){
+        // Preserve the painted texture separately so an intact GLB still
+        // shows lenticels even in viewers without the specimen shaders.
+        base??=canvas(w,b);pigment??=map(base)
+        base.drawImage(out.canvas,0,0)
+        if(f.scar)base.drawImage(marks.canvas,0,0)
+        pigment.needsUpdate=true
+      }
+      out.globalAlpha=.5+strength*.005;out.drawImage(flecks.canvas,0,0)
+      if(f.scar){out.globalAlpha=1;out.drawImage(marks.canvas,0,0)}
+      color.needsUpdate=true
+    }
+  }
+}
+function stroke(ctx:CanvasRenderingContext2D,color:string,width:number,points:number[]){
+  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(points[0],points[1])
+  ctx.quadraticCurveTo(points[2],points[3],points[4],points[5]);ctx.stroke()
+}
+function blade(h:History,petal:boolean){
+  const ctx=canvas(512,512),r=randomSource(h.seed+1)
+  const grad=ctx.createLinearGradient(0,512,0,0)
+  grad.addColorStop(0,petal?'#edcd88':'#88973d')
+  grad.addColorStop(.3,petal?'#fff4e9':'#597c2b')
+  grad.addColorStop(.75,petal?'#fff8f4':'#3c6628')
+  grad.addColorStop(1,petal?h.v.flower:'#748b3a')
+  ctx.fillStyle=grad;ctx.fillRect(0,0,512,512)
+  if(petal){
+    for(let i=0;i<79;i++){
+      const x=r()*550-20
+      stroke(ctx,'rgba(180,57,85,.099)',r()*1.5+.5,[256+(r()-.5)*170,512,x+80*r()-40,306,x,22*r()])
+    }
+  }else{
+    for(let side=-1;side<=1;side+=2)for(let j=0;j<12;j++){
+      const y=j*47+12+r()*15
+      for(let k=0;k<23;k++){
+        const t=r()
+        stroke(ctx,'rgba(185,207,109,.18)',.8,[256+side*t*202,y-90*t,256+side*t*203,y-118*t,256+side*(t*220+41),y-128*t-25])
+      }
+      stroke(ctx,'rgba(28,54,16,.32)',7,[256,y+2,440*side+256-side*335,y-24,256+side*269,y-130])
+      stroke(ctx,'rgba(183,201,95,.59)',3,[256,y,256+side*105,y-28,256+side*269,y-130])
+    }
+    stroke(ctx,'#bac874',6,[256,512,256,286,256,0])
+    stroke(ctx,'#a2b254',13,[256,512,256,468,256,347])
+  }
+  const tex=ctx.getImageData(0,0,512,512)
+  for(let i=0;i<tex.data.length;i+=4){
+    const g=(r()-.5)*(petal?10:30)
+    for(let c=0;c<3;c++)tex.data[i+c]+=g
+  }
+  ctx.putImageData(tex,0,0)
+  const t=map(ctx);t.wrapS=T.ClampToEdgeWrapping;return t
+}
+export function surfaces(h:History){
+  const body=skin(h),leaf=blade(h,false),petal=blade(h,true)
+  let cells:T.Data3DTexture|undefined
+  // A pane keeps these normalized meshes for one individual and season.
+  // Growth transforms, the cut plane and per-frame materials are separate.
+  const shapes=new Map<string,T.BufferGeometry>()
+  function shape(name:string,build:()=>T.BufferGeometry){
+    let g=shapes.get(name)
+    if(!g){g=build();shapes.set(name,g)}
+    return g
+  }
+  return {body,leaf,petal,shape,get cells(){return cells??=microstructure()},
+    dispose(){
+      for(const g of shapes.values())g.dispose()
+      shapes.clear()
+      cells?.dispose();body.dispose();leaf.dispose();petal.dispose()
+    }}
+}
+export type Surfaces=ReturnType<typeof surfaces>

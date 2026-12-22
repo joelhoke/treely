@@ -4,6 +4,8 @@ A living atlas of 160 tree species. The [local atlas](http://127.0.0.1:5173/) op
 
 Treely is a visualization and exploratory morphology tool. The species, numeric seed and stage reproduce a branching graph within a model version. The season controls the foliage separately. Stages have no assigned age. See [data, sources and limitations](DATA.md) before using the outputs in research.
 
+[Fruitly](Fruitly/README.md) lets you follow a fruit or cone from bud to maturity, cut it open and compare growing seasons. Open **Inspect → Fruitly · Study this crop** to continue from a close-up, or browse [167 studies across 157 species](Fruitly/LIBRARY.md) in the standalone studio.
+
 ## Licensing
 
 **You can use exported trees in commercial projects for free.** The [export license](EXPORT_LICENSE.md) covers PNGs, GLB models, simulated measurements and replay settings. Keep the source credits with shared JSON profiles.
@@ -21,7 +23,9 @@ npm ci
 npm run dev
 ```
 
-`npm run build` type-checks the app and creates the static web app in `dist` and ES modules with declarations in `lib`. Serve `dist` at a web root with `npm run preview`. To install the library in another project, run `npm pack` after the build and install the resulting archive with `npm install /path/to/treely-1.3.0.tgz`. Package 1.3.0 retains the 1.1.0 growth model and its saved specimens.
+To run [Fruitly on its own](http://127.0.0.1:5177/), use `npm --prefix Fruitly run dev -- --port 5177` in a second terminal. Run `npm run test:fruitly` for the studio tests or `npm test` for both apps.
+
+`npm run build` type-checks both apps and creates the atlas in `dist`, the standalone studio in `Fruitly/dist` and ES modules with declarations in `lib`. Serve `dist` at a web root with `npm run preview`. To install the library in another project, run `npm pack` after the build and install the resulting archive with `npm install /path/to/treely-1.3.0.tgz`. Package 1.3.0 retains the 1.1.0 growth model and its saved specimens.
 
 ## Explore
 

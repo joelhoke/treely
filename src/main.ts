@@ -1,3 +1,4 @@
+import {supportsStudy,studyStage} from './engine/fruitly/eligible.js'
 import './style.css'
 import {coordinates,normalize,searchText,statusLabel} from './geography.js'
 import type {botanicalGlobe} from './globe.js'
@@ -628,7 +629,7 @@ function updateStudy(){
   if(!study||study==='bark'){$('fruitStudy').hidden=true;return}
   $('fruitStudy').hidden=false
   const phase=fruitDevelopment(model.species,s.season)
-  const renewal=transition?.renewal?.(transitionTime)
+  const renewal=transition?.renewal?.(transitionTime)??heldRenewal
   const input=$<HTMLInputElement>('fruitTime')
   const fraction=renewal?(renewal.from-.155)/.501*(1-renewal.progress):Math.max(0,Math.min(1,(s.season-.155)/.501))
   input.value=String(Math.round(fraction*1000))
@@ -638,6 +639,44 @@ function updateStudy(){
   show('fruitPhase',label)
   $('figKey')?.toggleAttribute('hidden',!!renewal||s.season>=.255)
   show('fruitNote',renewal?'The fruit falls away. In the next flowering season, a new bud opens on this shoot.':phase.note)
+}
+let cropOpen=false
+const hasCrop=()=>supportsStudy(model.species.form)
+async function openCrop(replay=false){
+  if(cropOpen||!hasCrop())return
+  cropOpen=true
+  const focused=!replay&&tracking&&(study==='fruit'||study==='bloom')
+  // A scrub can be followed by a click before the next animation frame.
+  // Read the scrubbed season and freeze any in-flight close-up transition.
+  const at=season??s.season
+  const phase=fruitDevelopment(model.species,at)
+  if(focused)heldRenewal=transition?.renewal?.(transitionTime)??heldRenewal
+  const position=focused?studyStage(heldRenewal?.phase??phase.phase,at,phase.drupe):undefined
+  cycling=false
+  stopTransition()
+  setPlay(false,stageTravel)
+  const dialog=document.createElement('dialog')
+  dialog.setAttribute('aria-label','Fruitly specimen studio')
+  dialog.style.cssText='position:fixed;inset:0;border:0;padding:0;margin:0;width:100%;height:100%;max-height:none;max-width:none'
+  const host=document.createElement('div')
+  dialog.append(host)
+  let closed=false
+  const leave=()=>{
+    if(closed)return
+    closed=true
+    dialog.close();dialog.remove()
+    cropOpen=false;last=0;dirty=true
+  }
+  try{
+    const {mount}=await import('../Fruitly/studio.js')
+    // A lazy regional archive may still be loading when Escape is pressed.
+    dialog.oncancel=e=>{e.preventDefault();leave()}
+    document.body.append(dialog);dialog.showModal()
+    const dispose=await mount(host,model,leave,position,replay)
+    if(!dialog.open){dispose();return}
+    dialog.oncancel=e=>{e.preventDefault();dispose()}
+    host.shadowRoot?.getElementById(position!==undefined&&position<6?'play':'back')?.focus({preventScroll:true})
+  }catch(e){leave();console.error(e);notice('Unable to open the specimen studio.')}
 }
 function inspector(initial?:Study){
   stopTransition()
@@ -651,6 +690,7 @@ function inspector(initial?:Study){
       <span>${icon('orbit',16)}3D shoot</span>
     </div>
     <button id="breeze" class="pill" aria-pressed="${breeze}"></button>
+    ${hasCrop()?'<button id="fruitly-open" class="pill primary" style="display:flex;width:100%;justify-content:center;margin-top:12px">Fruitly · Study this crop</button>':''}
     ${factCallout(p)}
     <section><h3>How it starts</h3><p>${s.origin.description}</p></section>
     ${s.origin.route==='sucker'?`<div class="choices" role="group" aria-label="Root sucker development">
@@ -688,6 +728,7 @@ function inspector(initial?:Study){
     <p class="note">Crown spread is the mean horizontal span. DBH is stem diameter at 1.3 m.</p>
     <div id="branch" class="line"></div>
     <div class="line wide"><button class="pill" id="home">${icon('reset')}Recenter</button><button class="pill" id="read">${icon('sources')}Sources</button></div>`,heading)
+  if(hasCrop())bind('fruitly-open',()=>void openCrop())
   function refreshBreeze(){
     $('breeze').innerHTML=icon(breeze?'pause':'play',16)+(breeze?'Pause breeze':'Resume breeze')
     $('breeze').setAttribute('aria-pressed',String(breeze))
@@ -764,7 +805,7 @@ function inspector(initial?:Study){
     b.onclick=()=>focusOn(b.dataset.focus as Study)
   })
   if(p.display)$<HTMLInputElement>('fruitTime').oninput=()=>{
-    followBloom=false
+    followBloom=false;heldRenewal=undefined
     stopTransition()
     if(!tracking){
       beforeStudy=pinned?cameraPose():undefined
@@ -938,6 +979,7 @@ function attach(){
   }
   canvas.ondblclick=()=>{if(open!=='inspect')reset()}
   document.onkeydown=e=>{
+    if(cropOpen)return
     if(e.key==='Escape'){
       if(open){const id=open;close();$(id).focus()}
       app.classList.remove('cinema');return
@@ -978,7 +1020,7 @@ function attach(){
 }
 function frame(ms:number){
   anim=requestAnimationFrame(frame)
-  if(exportBusy||document.hidden||open==='atlas'){last=0;return}
+  if(cropOpen||exportBusy||document.hidden||open==='atlas'){last=0;return}
   const dt=last?ms-last:0
   last=ms
   if(playing){
@@ -1097,6 +1139,7 @@ try {
   attach();choose(index,{keepStage:true});refreshLight()
   r.ready.then(()=>{
     anim=requestAnimationFrame(frame)
+    if(args.get('fruitly')==='1'&&hasCrop()){void openCrop(true);return}
     const view=args.get('view')
     if(args.has('flight')&&maturity===1&&(reduce.matches||!hasFlight(model.species.origin)))beginFlight()
     else if(args.has('flight')&&maturity===1&&!reduce.matches){

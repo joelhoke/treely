@@ -54,6 +54,27 @@ The contributors are Charlotte Baglioni, Dario Barresi, Rico Cilliers,
 Dimitrios Savva and Rob Tuytel. The [material list](https://github.com/joelhoke/treely/blob/main/DATA.md#bark-and-habitats)
 links each scan to its artists.
 
+## Fruitly growing seasons
+
+Menne, M. J., I. Durre, B. Korzeniewski, S. McNeill, K. Thomas, X. Yin,
+S. Anthony, R. Ray, R. S. Vose, B. E. Gleason and T. G. Houston (2012).
+[Global Historical Climatology Network – Daily, Version 3](https://doi.org/10.7289/V5D21VHZ).
+NOAA National Climatic Data Center. US stations USW00024243, USW00094239,
+USW00093193 and USW00003171, complete years from 2010–2024, TMIN, TMAX and
+PRCP. Accessed December 20, 2026. See also [Menne et al. (2012)](https://doi.org/10.1175/JTECH-D-11-00103.1)
+and the [dataset metadata and use constraints](https://www.ncei.noaa.gov/metadata/geoportal/rest/metadata/item/gov.noaa.ncdc:C00861/html).
+
+Solar energy estimates are from the NASA Langley Research Center
+[POWER Project](https://power.larc.nasa.gov/), funded through the NASA Earth
+Science Division. SYN1DEG daily all-sky shortwave radiation at the four
+station coordinates, local solar time. Fruitly also uses regional estimates
+from the [POWER daily point service](https://power.larc.nasa.gov/docs/services/api/temporal/daily/)
+at 154 Treely locations. These include daily temperatures (T2M_MIN, T2M_MAX),
+corrected precipitation (PRECTOTCORR) and shortwave energy (ALLSKY_SFC_SW_DWN)
+from 2019–2024, with coverage from 2017 for stone pine and giant sequoia
+and 2009 for coco de mer. The original archive providers
+retain their own terms. Crop outcomes and generated weather are simulations.
+
 ## Production files in the source repository
 
 - [Grunewald by dbspin](https://commons.wikimedia.org/wiki/File:245286_dbspin_grunewald.wav)

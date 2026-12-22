@@ -1,0 +1,10 @@
+{
+  "name":"fruitly-studio","private":true,"version":"1.0.0","type":"module",
+  "scripts":{
+    "dev":"vite",
+    "build":"tsc --noEmit && vite build",
+    "test":"node --import tsx --test tests/*.test.mjs",
+    "validate":"node --import tsx scripts/validate.mjs",
+    "review":"node scripts/review.mjs"
+  }
+}

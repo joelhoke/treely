@@ -1,0 +1,58 @@
+[
+  {
+    "width": 1440,
+    "height": 900,
+    "embedded": false,
+    "frames": 92,
+    "frameP95": 16.7,
+    "submissionP95": 10.8,
+    "drawP95": 11.9,
+    "initialMiB": 19,
+    "peakMiB": 94,
+    "beforeCollectionMiB": 69,
+    "retainedMiB": 20,
+    "afterSwitchesMiB": 20
+  },
+  {
+    "width": 1440,
+    "height": 900,
+    "embedded": true,
+    "frames": 92,
+    "frameP95": 16.7,
+    "submissionP95": 14.9,
+    "drawP95": 19.8,
+    "initialMiB": 76,
+    "peakMiB": 159,
+    "beforeCollectionMiB": 128,
+    "retainedMiB": 78,
+    "afterSwitchesMiB": 78
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "embedded": false,
+    "frames": 92,
+    "frameP95": 16.8,
+    "submissionP95": 10.6,
+    "drawP95": 11.7,
+    "initialMiB": 90,
+    "peakMiB": 177,
+    "beforeCollectionMiB": 161,
+    "retainedMiB": 30,
+    "afterSwitchesMiB": 33
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "embedded": true,
+    "frames": 92,
+    "frameP95": 16.8,
+    "submissionP95": 14.4,
+    "drawP95": 20.6,
+    "initialMiB": 78,
+    "peakMiB": 161,
+    "beforeCollectionMiB": 130,
+    "retainedMiB": 80,
+    "afterSwitchesMiB": 80
+  }
+]

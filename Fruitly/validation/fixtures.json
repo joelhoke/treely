@@ -1,0 +1,300 @@
+{
+  "weather": [
+    {
+      "place": "yakima",
+      "years": 12,
+      "months": 1440,
+      "meanAbsoluteErrors": {
+        "temperatureC": 1.82,
+        "rainMmPerDay": 0.44,
+        "solarMJm2perDay": 1.22,
+        "longestWetDays": 1.57,
+        "longestDryDays": 23.94,
+        "freezingDays": 19.77
+      }
+    },
+    {
+      "place": "wenatchee",
+      "years": 9,
+      "months": 1080,
+      "meanAbsoluteErrors": {
+        "temperatureC": 1.88,
+        "rainMmPerDay": 0.43,
+        "solarMJm2perDay": 1.35,
+        "longestWetDays": 0.96,
+        "longestDryDays": 26.33,
+        "freezingDays": 20.03
+      }
+    },
+    {
+      "place": "fresno",
+      "years": 15,
+      "months": 1800,
+      "meanAbsoluteErrors": {
+        "temperatureC": 1.47,
+        "rainMmPerDay": 0.68,
+        "solarMJm2perDay": 1.21,
+        "longestWetDays": 1.95,
+        "longestDryDays": 46.73,
+        "freezingDays": 4.53
+      }
+    },
+    {
+      "place": "riverside",
+      "years": 9,
+      "months": 1080,
+      "meanAbsoluteErrors": {
+        "temperatureC": 1.44,
+        "rainMmPerDay": 0.57,
+        "solarMJm2perDay": 1.2,
+        "longestWetDays": 1.07,
+        "longestDryDays": 45.87,
+        "freezingDays": 0.46
+      }
+    }
+  ],
+  "bloom": [
+    {
+      "place": "yakima",
+      "kind": "apple",
+      "usualBloom": "Apr 30",
+      "n": 4800,
+      "biasDays": -7.51,
+      "absoluteDifferenceDays": 10.86,
+      "meanRipeWidthMm": 74.72,
+      "retainedPct": 55.2
+    },
+    {
+      "place": "yakima",
+      "kind": "cherry",
+      "usualBloom": "Apr 20",
+      "n": 3600,
+      "biasDays": -2.18,
+      "absoluteDifferenceDays": 9.38,
+      "meanRipeWidthMm": 30.07,
+      "retainedPct": 52.1
+    },
+    {
+      "place": "wenatchee",
+      "kind": "apple",
+      "usualBloom": "Apr 28",
+      "n": 3600,
+      "biasDays": -5.34,
+      "absoluteDifferenceDays": 8.5,
+      "meanRipeWidthMm": 74.87,
+      "retainedPct": 62.2
+    },
+    {
+      "place": "wenatchee",
+      "kind": "cherry",
+      "usualBloom": "Apr 15",
+      "n": 2700,
+      "biasDays": 2.77,
+      "absoluteDifferenceDays": 9.95,
+      "meanRipeWidthMm": 29.93,
+      "retainedPct": 63.8
+    }
+  ],
+  "examples": [
+    {
+      "variety": "gala",
+      "place": "yakima",
+      "weatherSeed": null,
+      "studioRipe": 0,
+      "studioLoss": 4,
+      "treeRipe": 2,
+      "treeLoss": 0,
+      "ripeDate": "2020-08-17"
+    },
+    {
+      "variety": "gala",
+      "place": "yakima",
+      "weatherSeed": 731,
+      "studioRipe": 0,
+      "studioLoss": 4,
+      "treeRipe": 2,
+      "treeLoss": 0,
+      "ripeDate": "2020-08-04"
+    },
+    {
+      "variety": "granny",
+      "place": "yakima",
+      "weatherSeed": null,
+      "studioRipe": 0,
+      "studioLoss": 1,
+      "treeRipe": 0,
+      "treeLoss": 1,
+      "ripeDate": "2020-09-18"
+    },
+    {
+      "variety": "granny",
+      "place": "yakima",
+      "weatherSeed": 731,
+      "studioRipe": 0,
+      "studioLoss": 2,
+      "treeRipe": 0,
+      "treeLoss": 1,
+      "ripeDate": "2020-09-08"
+    },
+    {
+      "variety": "russet",
+      "place": "yakima",
+      "weatherSeed": null,
+      "studioRipe": 0,
+      "studioLoss": 5,
+      "treeRipe": 0,
+      "treeLoss": 1,
+      "ripeDate": "2020-08-21"
+    },
+    {
+      "variety": "russet",
+      "place": "yakima",
+      "weatherSeed": 731,
+      "studioRipe": 0,
+      "studioLoss": 5,
+      "treeRipe": 0,
+      "treeLoss": 1,
+      "ripeDate": "2020-08-09"
+    },
+    {
+      "variety": "pearl",
+      "place": "yakima",
+      "weatherSeed": null,
+      "studioRipe": 1,
+      "studioLoss": 0,
+      "treeRipe": 0,
+      "treeLoss": 1,
+      "ripeDate": "2020-08-12"
+    },
+    {
+      "variety": "pearl",
+      "place": "yakima",
+      "weatherSeed": 731,
+      "studioRipe": 0,
+      "studioLoss": 3,
+      "treeRipe": 0,
+      "treeLoss": 1,
+      "ripeDate": "2020-07-30"
+    },
+    {
+      "variety": "regina",
+      "place": "yakima",
+      "weatherSeed": null,
+      "studioRipe": 1,
+      "studioLoss": 0,
+      "treeRipe": 0,
+      "treeLoss": 1,
+      "ripeDate": "2020-07-12"
+    },
+    {
+      "variety": "regina",
+      "place": "yakima",
+      "weatherSeed": 731,
+      "studioRipe": 1,
+      "studioLoss": 0,
+      "treeRipe": 0,
+      "treeLoss": 1,
+      "ripeDate": "2020-06-29"
+    },
+    {
+      "variety": "rainier",
+      "place": "yakima",
+      "weatherSeed": null,
+      "studioRipe": 2,
+      "studioLoss": 0,
+      "treeRipe": 0,
+      "treeLoss": 1,
+      "ripeDate": "2020-06-22"
+    },
+    {
+      "variety": "rainier",
+      "place": "yakima",
+      "weatherSeed": 731,
+      "studioRipe": 1,
+      "studioLoss": 0,
+      "treeRipe": 0,
+      "treeLoss": 3,
+      "ripeDate": "2020-06-19"
+    },
+    {
+      "variety": "lapins",
+      "place": "yakima",
+      "weatherSeed": null,
+      "studioRipe": 6,
+      "studioLoss": 0,
+      "treeRipe": 4,
+      "treeLoss": 0,
+      "ripeDate": "2020-06-30"
+    },
+    {
+      "variety": "lapins",
+      "place": "yakima",
+      "weatherSeed": 731,
+      "studioRipe": 0,
+      "studioLoss": 1,
+      "treeRipe": 0,
+      "treeLoss": 1,
+      "ripeDate": "2020-06-22"
+    },
+    {
+      "variety": "valencia",
+      "place": "riverside",
+      "weatherSeed": null,
+      "studioRipe": 2,
+      "studioLoss": 0,
+      "treeRipe": 0,
+      "treeLoss": 1,
+      "ripeDate": "2021-04-29"
+    },
+    {
+      "variety": "valencia",
+      "place": "riverside",
+      "weatherSeed": 731,
+      "studioRipe": 2,
+      "studioLoss": 0,
+      "treeRipe": 0,
+      "treeLoss": 1,
+      "ripeDate": "2021-04-23"
+    },
+    {
+      "variety": "navel",
+      "place": "riverside",
+      "weatherSeed": null,
+      "studioRipe": 1,
+      "studioLoss": 0,
+      "treeRipe": 1,
+      "treeLoss": 0,
+      "ripeDate": "2020-10-26"
+    },
+    {
+      "variety": "navel",
+      "place": "riverside",
+      "weatherSeed": 731,
+      "studioRipe": 1,
+      "studioLoss": 0,
+      "treeRipe": 1,
+      "treeLoss": 0,
+      "ripeDate": "2020-10-26"
+    },
+    {
+      "variety": "moro",
+      "place": "riverside",
+      "weatherSeed": null,
+      "studioRipe": 1,
+      "studioLoss": 0,
+      "treeRipe": 1,
+      "treeLoss": 0,
+      "ripeDate": "2020-11-18"
+    },
+    {
+      "variety": "moro",
+      "place": "riverside",
+      "weatherSeed": 731,
+      "studioRipe": 1,
+      "studioLoss": 0,
+      "treeRipe": 1,
+      "treeLoss": 0,
+      "ripeDate": "2020-11-21"
+    }
+  ]
+}

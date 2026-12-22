@@ -631,9 +631,8 @@ export function plant(m:Model,compact=false){
     pieces[0].material.normalScale.setScalar(surface.strength*substrate.w)
     display?.update(s,reproductive,time,wind,order)
     organ.update(s,reproductive,time,wind,order,leaves,renewal)
-    // Seasonal scrubbing changes pigments and organs. The centerlines and
-    // debris on this model depend only on its developmental phase.
-    if(previous?.phase!==s.phase||previous.origin!==s.origin||u.litter.value!==Number(litter)){
+    // Changing crop loads can replace the centerlines without advancing age.
+    if(previous?.centers!==s.centers||previous.phase!==s.phase||previous.origin!==s.origin||u.litter.value!==Number(litter)){
       data.set(s.centers)
       const rings=s.origin.route==='palm'&&s.maturity<.27?m.axes[0].path.length:2
       for(let j=0;j<rings;j++)data[4*j+3]=visibleRadius(s,4*j)

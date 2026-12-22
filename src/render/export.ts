@@ -43,7 +43,7 @@ function expandInstances(mesh:T.InstancedMesh<T.BufferGeometry,T.MeshStandardMat
   out.name=mesh.name
   return out
 }
-export async function glb(source:Plant,s:Specimen,settings:DrawOptions,instanced=false) {
+export async function glb(source:Plant,s:Specimen,settings:DrawOptions,instanced=false,crop?:T.Group) {
   const group=new T.Group()
   const colors=palette(s.model.species.form)
   group.name=s.model.species.scientific
@@ -51,6 +51,25 @@ export async function glb(source:Plant,s:Specimen,settings:DrawOptions,instanced
     lifecycle:s.origin===s.model.species.rootOrigin?'root':undefined,
     attribution:specimenAttribution(s.model.species)}
   const release:Array<{dispose:()=>void}>=[]
+  if(crop){
+    group.userData.fruitly=crop.userData
+    // Crop meshes are already detached copies in the windless export pose.
+    group.add(crop)
+    for(const m of [...crop.children]){
+      if(!(m instanceof T.InstancedMesh))continue
+      release.push(m)
+      if(!m.count){crop.remove(m);continue}
+      if(instanced){
+        m.instanceMatrix=new T.InstancedBufferAttribute(m.instanceMatrix.array.slice(0,16*m.count),16)
+        if(m.instanceColor)m.instanceColor=new T.InstancedBufferAttribute(m.instanceColor.array.slice(0,3*m.count),3)
+      }else{
+        m.material=m.material.clone()
+        const expanded=expandInstances(m)
+        crop.add(expanded);crop.remove(m)
+        release.push(m.material,expanded.geometry)
+      }
+    }
+  }
   // The exported trunk and leaves are baked without wind. Capture the
   // reproductive meshes in that same pose and restore live sway immediately.
   function pose(wind:number){

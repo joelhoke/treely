@@ -1,0 +1,51 @@
+// From Fruitly use node --import tsx scripts/coverage.mjs
+import {writeFileSync} from 'node:fs'
+import {catalog} from '../../src/engine/catalog.ts'
+import {availableYears,climate,cohorts,dateAt,labels,locations,prepareWeather,speciesId,stationVersion,taxonomy,varieties,version,weatherAt,weatherVersion} from '../../src/engine/fruitly/index.ts'
+import {yearsNeeded} from '../../src/engine/fruitly/regional.ts'
+const regions={},entries=[]
+function monthly(v,place,years,generated){
+  const months=Array.from({length:12},()=>({n:0,t:0,rain:0}))
+  for(const year of years){
+    const c=climate(v,{place,year,weatherSeed:generated?year*927: null})
+    for(const [i,d] of c.daily.slice(0,c.stride).entries()){
+      const m=months[dateAt(year,i).getUTCMonth()]
+      m.n++
+      m.t+=(d.hi+d.lo)*.5
+      m.rain+=d.rain
+    }
+  }
+  return months.map(m=>[+(m.t/m.n).toFixed(1),+(m.rain/years.length).toFixed(1)])
+}
+for(const v of varieties){
+  await prepareWeather(v)
+  const p=catalog.find(p=>p.form===v.kind),profile=v.profile
+  const sites=locations(v.kind)
+  for(const key of sites){
+    if(regions[key])continue
+    const s=weatherAt(key)
+    const years=Object.keys(s.years).map(Number)
+    // The monthly comparison uses the first year of each complete window.
+    const starts=availableYears(v,key)
+    const history=monthly(v,key,starts,false),generated=monthly(v,key,starts,true)
+    const meanError=i=>+(history.reduce((sum,pair,j)=>sum+Math.abs(pair[i]-generated[j][i]),0)/12).toFixed(2)
+    regions[key]={name:s.name,coordinates:[s.lat,s.lon],years,source:s.id,weather:s.noaa||s.power,solar:s.power,
+      validation:{starts,history,generated,temperatureMAE:meanError(0),rainMAE:meanError(1)}}
+  }
+  entries.push({key:v.key,species:speciesId[v.kind],name:labels[v.kind],scientific:taxonomy[v.kind],study:v.name,
+    type:profile?.cone?'cone':'fruit',entry:p.display?'Inspect':'Establishment',
+    widthMm:v.width,lengthMm:+(v.width*v.aspect).toFixed(1),anatomy:profile?.anatomy??({apple:'pome',cherry:'stone',orange:'citrus'})[v.kind],
+    surface:profile?.surface??v.key,site:profile?.site??p.display.site,traits:v.note,
+    references:[...new Set([v.source,...p.refs.slice(0,3).map(r=>r[1])])],
+    yearsNeeded:yearsNeeded(v),cohorts:cohorts(v),completeStarts:Object.fromEntries(sites.map(site=>[site,availableYears(v,site)]))})
+}
+const report={model:version,regionalArchive:weatherVersion,stationArchive:stationVersion,
+  units:'Monthly pairs are daily mean temperature in °C and total precipitation in mm per month, averaged over starting years. Simulation dimensions and durations are illustrative.',
+  regions,entries}
+writeFileSync(new URL('../validation/library.json',import.meta.url),JSON.stringify(report,null,2)+'\n')
+const series=Object.values(regions).filter(r=>r.source==='NASA POWER')
+console.log(entries.length,'entries,',series.length,'regional archives,',series.reduce((n,r)=>n+r.years.length,0),'complete years')
+for(const field of ['temperatureMAE','rainMAE']){
+  const values=series.map(x=>x.validation[field]).sort((a,b)=>a-b)
+  console.log(field,'median',values[Math.floor(series.length/2)],'max',values.at(-1))
+}

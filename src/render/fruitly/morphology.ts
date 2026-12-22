@@ -1,0 +1,57 @@
+import type {Frame} from '../../engine/fruitly/index.js'
+import {undulation} from './microstructure.js'
+
+const {sin,cos,abs,pow,PI,sqrt}=Math
+// Coordinates in units of mature width, length, width. Frame dimensions
+// are applied by the specimen. Never sample time in the surface field.
+export function contour(f:Frame,a:number,y:number,detail=false):[number,number,number]{
+  const {phase,skew,v,skinPhase}=f.h,p=v.profile!
+  const s=sqrt(Math.max(0,1-y*y)),angle=a-phase
+  let r=s,x=0,depth=p.depth,b=y*.5
+  switch(p.shape){
+    case 'pear':
+      r=s*(.9-.33*y-.12*y*y+.065*cos(4*y+1.6))
+      // A single, broad seed fills an avocado's lower half. A pear has a
+      // stronger shoulder and a longer neck. A fig narrows into its stalk.
+      if(v.kind==='avocado')r=s*(v.key==='hass'?.96-.175*y:.921-.25*y-.09*y*y)
+      if(v.kind==='commonFig')r=pow(s,.86)*(.92-.31*y-.15*y*y)
+      x=(v.kind==='avocado'?.02:.048)*y*y
+      break
+    case 'seam':
+      r=pow(s,.83)*(1+.09*y-.105*pow(Math.max(0,cos(angle)),33))
+      b-=.094*pow(Math.max(0,y),12)
+      break
+    case 'heart':r=pow(s,.91)*(1+.33*y-.17*y*y);break
+    case 'ribbed':{
+      const n=v.kind==='cacao'?10:v.kind==='sandbox'?12:v.kind==='palm'||v.kind==='hevea'?3:v.kind==='barringtonia'?4:v.kind==='durian'?5:6
+      const lobes=cos(n*angle+y*.42)
+      r=pow(s,v.kind==='cacao'?1.18:.8)*(1-.053*lobes+.024*cos(n*angle*2+y*.84)+.06*y)
+      break
+    }
+    case 'star':r=pow(s,.73)*(.65+.35*pow(.5+.5*cos(5*angle),3));break
+    case 'tube':r=pow(s,.18)*(.98+.018*cos(p.seeds*PI*y));break
+    case 'flat':
+    case 'beaded':
+      r=pow(s,.53)*(p.shape==='flat'?1:.86+.14*cos(PI*y*p.seeds))
+      x=.12*(y*y-.5);break
+    case 'taper':r=pow(s,1.19)*(1+.21*y);break
+    case 'spindle':r=pow(s,1.31);break
+    case 'plate':r=pow(s,.86);break
+    case 'lobed':r=pow(s,.8)*(1-.27*pow(abs(sin(a)),7));break
+    case 'hook':r=pow(s,.82)*(1-.19*y);x=.172*y*y-.047;break
+    case 'nut':r=pow(s,.69)*(1+.12*y);break
+    case 'wing':r=pow(s,.89)*(.38+.48*Math.exp(-((y+.63)**2)*9));break
+    case 'cone':r=pow(s,.88)*(1+.26*y);break
+    case 'oval':r=pow(s,.87);break
+  }
+  // Leave the distal end for rimu's exposed seed, as in Treely's organ view.
+  if(v.kind==='rimu')b=.15+.7*b
+  const ripple=.012*sin(3*a+phase+2*y)+.009*cos(5*a+phase)-f.wilt*.028*cos(15*a+4*y)
+  r*=.5+s*ripple
+  x+=.04*skew*y
+  if(detail){
+    const d=undulation(r*cos(a),b,r*sin(a),skinPhase)
+    r+=s*d*(p.surface==='pebbles'?.013:p.surface==='wax'?.003:.006)
+  }
+  return [x+r*cos(a),b,r*sin(a)*depth]
+}

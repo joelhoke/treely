@@ -1,0 +1,342 @@
+import {segmented,structures} from './anatomy.js'
+import {contour} from './morphology.js'
+import * as T from 'three'
+import {clamp,mix,randomSource} from '../../engine/tree.js'
+import {pedicelLength,ramp,type Frame} from '../../engine/fruitly/index.js'
+import {citrusInterior} from './citrus.js'
+import {dressSurface} from './materials.js'
+import {petal,leaf,curve,fruitBody,appleCore,pip,stone as stoneShape,type XYZ} from './geometry.js'
+import {section,type Tissue,type Cut} from './cut.js'
+import type {Surfaces} from './surfaces.js'
+const {sin,cos,PI}=Math
+const tau=PI*2
+type Surface=T.MeshStandardMaterial
+type Part=T.Mesh<T.BufferGeometry,Surface>
+// Repeated structures share draw calls. Each has an independent tracing mesh
+// so the free blade can still find air between scales and re-cut a fragment.
+const repeated=new Set(['Spine','Floret','Cone scale','Bract','Samara','Fruit unit','Cup scale','Scale seed','Inner flower','Follicle lip','Bract pair','Floss','Chamber wall','Blue aril'])
+const ball=(n=24)=>new T.SphereGeometry(.5,n,Math.ceil(n*.72))
+export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,studio:boolean,quality=1,detailed=studio,batch=true){
+  const cuts=cut===null?[]:'depth' in cut?[cut]:cut
+  const {h,width:w,height:l,open,progress:t}=f,v=h.v
+  const profile=v.profile,pome=profile?.anatomy==='pome'
+  const apple=v.kind==='apple',cherry=v.kind==='cherry',orange=v.kind==='orange'
+  // A failed flower dries with some petals and sepals still curled
+  // around the ovary. A set fruit loses its petals on the usual schedule.
+  const wilt=f.wilt
+  const dryFlower=h.dropped&&h.end<h.set
+  const shed=dryFlower?f.shed*(1-.31*wilt):f.shed
+  const rng=randomSource(h.seed),tissues:Tissue[]=[]
+  const root=new T.Group(),hinge=new T.Group(),head=new T.Group()
+  root.name='Fruitly · '+v.name
+  root.scale.setScalar(.001)
+  root.add(hinge);hinge.add(head)
+  const materials=new Set<Surface>(),geometries=new Set<T.BufferGeometry>()
+  // Cache only seed-dependent geometry. A moving timeline, a paused
+  // frame and the other half of a swipe must all sample the same surface.
+  const shared=new Set<T.BufferGeometry>()
+  function shape(name:string,build:()=>T.BufferGeometry){
+    if(!tex.shape)return build()
+    const g=tex.shape(name,build)
+    shared.add(g)
+    return g
+  }
+  const sphere=(n=24)=>shape('ball'+n,()=>ball(n))
+  function surface(color:string,opts:T.MeshStandardMaterialParameters={}){
+    const m=new T.MeshStandardMaterial({color,roughness:.68,...opts})
+    materials.add(m);return m
+  }
+  function part(name:string,g:T.BufferGeometry,m:Surface,parent=head,x=0,y=0,z=0){
+    const o=new T.Mesh(g,m);o.name=name;o.position.set(x,y,z)
+    parent.add(o);geometries.add(g)
+    return o
+  }
+  function solid(o:Part,color:string|T.Color,layer:number,ellipsoid?:number){
+    tissues.push({mesh:o,color:new T.Color(color),layer,ellipsoid})
+    return o
+  }
+  const green=surface('#608033',{side:T.DoubleSide}),bark=surface('#664326',{bumpMap:tex.body.bump,bumpScale:.16})
+  green.color.lerp(new T.Color('#71442a'),wilt)
+  const stem=pedicelLength(f,rng())
+  const hang=ramp(t,0,.29)
+  // In the studio follow the detached specimen. In the orchard its
+  // attachment site is left empty when the crop loses its load.
+  const release=studio?Math.max(ramp(wilt,.91,1),profile&&!profile.releaseSeeds&&!h.reason?ramp(f.day,h.ripe+(h.release-h.ripe)*.95,h.release):0):0
+  hinge.position.set(.22*stem*wilt,-stem,stem*.27*(1-hang)*(1-.61*wilt))
+  hinge.rotation.x=-(.62+1.03*open)*(1-hang)*(1-.72*wilt)-.07
+  hinge.rotation.z=h.skew*.33+.49*wilt
+  head.position.y=-(apple?.322:cherry?.36:.475)*l
+  head.position.x=-h.skew*.048*w
+  // Put the pole of every asymmetric shell directly on the pedicel.
+  // The stalk can otherwise float above a peach's shoulder indentation.
+  const separate=segmented(f)
+  if(profile&&profile.anatomy!=='cone'&&profile.anatomy!=='aggregate'){
+    const [x,y]=contour(f,0,1)
+    head.position.set(-x*w,-y*l,0)
+  }
+  const anchor:XYZ=[hinge.position.x,hinge.position.y-(profile?Math.min(l*.028,.49):.49),hinge.position.z]
+  const start:XYZ=[0,0,0],curveX=(rng()-.5)*stem*.56
+  const pedicel=curve([start,[curveX+.17*stem*wilt,-stem*.41,-stem*.48*(1-hang)+stem*.07],anchor],
+    (profile?clamp(Math.min(v.width*.016,w*.096),.022,6):orange?1.7:apple?1.05:.52)*(.75+.25*hang),.76,true)
+  const stalk=part('Pedicel',pedicel,t>.22&&!cherry?bark:green,root)
+  // Pivot the lengthwise guide through the core and the near side of the
+  // curved stalk's centerline. Free sections always use the exact input plane.
+  function stemTilt(rotation:number){
+    if(!f.attached||hang<.99)return 0
+    head.updateWorldMatrix(true,false);stalk.updateWorldMatrix(true,false)
+    const local=head.matrixWorld.clone().invert().multiply(stalk.matrixWorld)
+    const angle=rotation*PI/180
+    let slope=-Infinity
+    for(let i=0;i<=12;i++){
+      const p=pedicel.parameters.path.getPointAt(i/12).applyMatrix4(local)
+      slope=Math.max(slope,(p.x*sin(angle)+p.z*cos(angle))/p.y)
+    }
+    return Math.round(clamp(-Math.atan(slope)*180/PI,-12,12)*10)/10
+  }
+  const twig=part('Stalk scar',sphere(12),bark,root)
+  twig.scale.set(orange?3.8:2.3,1.3,orange?3.8:2.3)
+  if(profile)twig.scale.setScalar(Math.min(v.width*.058,w*.32))
+  let leafLength=0
+  if(studio&&!profile?.cone&&profile?.site!=='stem'&&profile?.site!=='crown'){
+    const leafMat=surface('#ffffff',{map:tex.leaf,bumpMap:tex.leaf,bumpScale:.135,side:T.DoubleSide,roughness:.52,emissive:'#142008',emissiveIntensity:.5})
+    const len=(profile?Math.min(v.width*.66,110):cherry?26:orange?51:48)*(.8+.28*rng())*(.24+.13*open+.63*ramp(t,0,.77))
+    leafLength=len*.001*(1-release)
+    const blade=part('Leaf',leaf(len,len*.236,.19+rng()*.18,true),leafMat,root)
+    blade.rotation.set(-.89,-.11,.19)
+    if(orange||cherry){
+      const second=part('Leaf',leaf(len*.77,len*.171,.19,true),leafMat,root)
+      second.rotation.set(-.72,Math.PI+.28,.37)
+    }
+  }
+  if(release){
+    // The camera follows the falling pedicel past its attachment point.
+    // Leave the leaves and the abscission scar behind at the branch.
+    for(const o of [...root.children]){
+      if(o===twig||o.name==='Leaf'){
+        o.position.y=release**2*(stem+leafLength*1000+w)*2
+        if(release===1)o.removeFromParent()
+      }
+    }
+  }
+  const cupOnly=!studio&&profile?.anatomy==='nut'&&f.released
+  const visible=f.attached||cupOnly||studio&&f.fallen&&(h.dropped||f.released)
+  if(studio&&profile?.anatomy==='nut'&&f.released)stalk.visible=false
+  if(!visible){
+    head.visible=false;stalk.visible=false
+    twig.scale.setScalar(2)
+  }
+  const close=detailed&&visible
+  const cells=close?tex.cells:undefined
+  const resolution=close?256:quality===1?116:48
+  const shellMesh=()=>fruitBody(f,resolution,close)
+  // Scales and opening valves have no solid envelope. Skip the otherwise
+  // unused full-resolution body, especially while a new cone is growing.
+  const body=separate||cupOnly?null:wilt?shellMesh():shape('skin'+resolution,shellMesh)
+  tex.body.update(f,!!cells)
+  const texture=surface('#ffffff',{map:cells?tex.body.pigment:tex.body.color,bumpMap:cells?null:tex.body.bump,
+    bumpScale:orange?.35:v.key==='russet'?.31:.084,roughness:cherry?.27:v.key==='russet'?.84:orange?.56:.44})
+  if(cells)dressSurface(texture,f,cells)
+  texture.color.lerp(new T.Color('#8d482e'),wilt)
+  texture.roughness=mix(texture.roughness,.92,wilt)
+  if(body){
+    const shell=part('Skin',body,texture)
+    shell.scale.set(w,l,w)
+    solid(shell,texture.color.clone().set(v.skin).lerp(new T.Color('#739543'),1-f.ripe),0)
+  }
+  if(profile){
+    const finishes=new Map<string,Surface>()
+    const hidden=surface('#fcdfac')
+    const batches=new Map<string,Tissue[]>()
+    structures(f,!!cuts.length,close,(name,g,x,y,z,dx,dy,dz,color,layer,show)=>{
+      const tint=new T.Color(color)
+      let mat=show==='skin'?texture:hidden
+      // A neighboring cone can have as many scales as the selected
+      // cone. Batch both, unless a portable, non-instanced GLB is requested.
+      const repeat=!!show&&batch&&repeated.has(name)
+      if(show&&show!=='skin'){
+        const k=repeat?show+' batch':show+tint.getHexString()
+        let finish=finishes.get(k)
+        if(!finish){
+          finish=surface(repeat?'#ffffff':tint.getStyle(),{roughness:show==='inside'?.42:.76,side:show==='hole'?T.BackSide:T.FrontSide})
+          if(cells)dressSurface(finish,f,cells,show!=='outer')
+          finishes.set(k,finish)
+        }
+        mat=finish
+      }
+      const o=part(name,g,mat,head,x,y,z)
+      o.scale.set(dx,dy,dz)
+      o.visible=!!show&&!repeat
+      solid(o,color,layer,!show&&g instanceof T.SphereGeometry?g.parameters.radius:undefined)
+      if(repeat){
+        const list=batches.get(name)??[]
+        list.push(tissues[tissues.length-1])
+        batches.set(name,list)
+      }
+      return o
+    },shape,sphere,cupOnly)
+    for(const [name,items] of batches){
+      const {geometry,material}=items[0].mesh
+      const copies=new T.InstancedMesh(geometry,material,items.length)
+      copies.name=name+' group'
+      items.forEach(({mesh,color},i)=>{
+        mesh.updateMatrix()
+        copies.setMatrixAt(i,mesh.matrix)
+        copies.setColorAt(i,color)
+        mesh.removeFromParent()
+      })
+      head.add(copies)
+    }
+  }
+  if(cuts.length&&body){
+    const inside=surface('#efe5bc')
+    const tissue=(name:string,g:T.BufferGeometry,x:number,y:number,z:number,dx:number,dy:number,dz:number,color:string|T.Color,layer:number)=>{
+      const o=part(name,g,inside,head,x,y,z)
+      o.scale.set(dx,dy,dz)
+      o.visible=false
+      return solid(o,color,layer)
+    }
+    const flesh=new T.Color('#e6edbd').lerp(new T.Color(v.flesh),ramp(t,.05,.95))
+    const dry=profile&&['pods','capsule','husk','nut','coconut','wing'].includes(profile.anatomy)
+    const lining=profile?dry?.882:profile.surface==='pebbles'?.938:.967:orange?.977:.982
+    tissue(orange?'Rind':dry?'Fruit wall':'Flesh',body,0,0,0,w*lining,l*lining,w*lining,orange?'#f3a648':flesh,1)
+    const seedColor=new T.Color('#f4e8b6').lerp(new T.Color(orange?'#efdeb3':'#4a2414'),ramp(t,.21,.74))
+    if(apple||pome){
+      const seedGeo=close?shape('pip',pip):sphere(14)
+      const size=mix(.54,.31,f.swell)
+      const heart=tissue('Core',close?shape('core',()=>appleCore(f)):sphere(32),0,-l*.025,0,w*size*1.25,l*.60,w*size*1.25,flesh.clone().multiplyScalar(.82),2)
+      heart.rotation.x=.06
+      tissue('Core column',sphere(),0,-l*.04,0,w*.044,l*.735,w*.044,'#dcc687',3)
+      for(let i=0;i<5;i++){
+        const a=h.phase+tau*i/5,x=cos(a)*w*size*.35,z=sin(a)*w*size*.35
+        const pocket=tissue('Seed chamber',sphere(),x,0,z,w*size*.50,l*.34,w*size*.35,'#cf9862',4)
+        pocket.rotation.y=-a; pocket.rotateZ(cos(a)*.09)
+        const n=tissue('Chamber cavity',sphere(close?44:18),x,0,z,w*size*.446,l*.30,w*size*.305,'#735235',5)
+        n.rotation.copy(pocket.rotation)
+        n.material=surface('#b7804e',{side:T.BackSide})
+        if(cells)dressSurface(n.material,f,cells,true)
+        n.visible=true
+        for(let j=0;j<2;j++){
+          const filled=i+j*5<h.seeds&&f.day>=h.set
+          const ovule=filled?ramp(t,0,.27):0
+          const dx=filled?Math.min(w*.072,5.2):w*.037
+          const seed=tissue(filled?'Pip':'Ovule',seedGeo,x+sin(a)*dx*(j-.5),l*(.019+j*.027),z-cos(a)*dx*(j-.5),dx,l*(.055+.082*ovule),dx*.74,filled?seedColor:'#efd993',6)
+          seed.rotation.y=-a;seed.rotateZ(.27)
+          seed.material=surface(filled?seedColor.getStyle():'#e2bd80',{roughness:.3})
+          if(cells)dressSurface(seed.material,f,cells,true)
+          seed.visible=true
+        }
+      }
+    }else if(cherry){
+      const d=Math.min(w*.77,3.2+7.9*ramp(t,0,.34))
+      const stone=new T.Color('#e2e6ad').lerp(new T.Color('#cc914f'),ramp(t,.23,.53))
+      tissue('Endocarp',close?shape('stone',()=>stoneShape(f)):sphere(32),0,0,0,d,d*1.17,d*.85,stone,2)
+      const kernel=d*(.42+.58*ramp(t,0,.42))
+      const insideStone=close?shape('kernel',()=>stoneShape(f,true)):sphere()
+      tissue('Seed coat',insideStone,0,0,0,kernel*.74,kernel*.91,kernel*.57,'#945832',3)
+      tissue(f.day<h.set?'Ovule':'Kernel',insideStone,0,0,0,kernel*.62,kernel*.84,kernel*.49,'#ffeaba',4)
+    }else if(orange){
+      tissue('Pith',body,0,0,0,w*.925,l*.925,w*.925,'#fff3cb',2)
+      citrusInterior(f,inside,(mesh,color,layer)=>{
+        mesh.visible=false;head.add(mesh);solid(mesh,color,layer)
+      },close,shape)
+    }
+  }
+  const end=-(apple?.387:cherry?.47:v.key==='navel'?.43:.483)*l
+  const crown=surface('#819240',{side:T.DoubleSide})
+  crown.color.lerp(new T.Color('#72532d'),Math.max(wilt,ramp(t,.04,.45)))
+  const style=surface('#d4b953'),pollen=surface(orange?'#f4c158':'#ed9e18',{roughness:.89})
+  const filament=surface('#ffedbb')
+  filament.color.lerp(new T.Color('#a17448'),wilt)
+  pollen.color.lerp(new T.Color('#62371c'),wilt)
+  style.color.lerp(new T.Color('#6d462b'),wilt)
+  const d=profile?profile.flowerSize:cherry?11:orange?13:17
+  const flowerSize=d*(1-.33*wilt)*(.52+open*.48)*(.94+.09*Math.sin(h.phase))
+  const petals=profile?Math.min(profile.petals,14):5
+  const flowerScale=profile?d/15:1
+  if(apple||pome||shed<1&&petals){
+    for(let i=0;i<5;i++){
+      const blade=part('Sepal',shape('sepal'+i,()=>leaf((apple?6:4)*flowerScale*(1+.07*sin(i)),1.15*flowerScale,.22)),crown,head,0,end,0)
+      blade.rotation.order='YXZ';blade.rotation.y=tau*(i+.5)/5
+      blade.rotation.z=-1.23+1.33*open-.69*shed-.56*wilt;blade.rotation.x=-.36+.32*sin(i)*wilt
+      const a=blade.rotation.y,basal=(1-open)*w*.54
+      blade.position.x+=cos(a)*basal
+      blade.position.z-=sin(a)*basal
+      blade.scale.setScalar((.9+.10*open)*(apple||pome?1-.48*shed*(1-ramp(t,.02,.63)):1-shed))
+    }
+  }
+  if(orange){
+    const greenCap=part('Calyx',sphere(16),green,head,0,l*.47,0)
+    const radius=Math.max(3.4,w*.15)
+    greenCap.scale.set(radius,1.5,radius)
+    for(let i=0;i<5;i++){
+      const sepal=part('Calyx lobe',leaf(radius*.8,radius*.18,.3),green,head,0,l*.478,0)
+      sepal.rotation.y=i*tau/5
+      sepal.rotation.z=-.18
+    }
+    if(v.key==='navel'&&t>.12){
+      const disk=part('Navel',new T.TorusGeometry(w*.047,w*.020,9,32),crown,head,0,end-.23,0)
+      disk.rotation.x=Math.PI/2
+    }
+  }
+  if(shed<1&&petals){
+    const silk=surface('#fffbfa',{side:T.DoubleSide,map:tex.petal,bumpMap:tex.petal,bumpScale:.026,roughness:.69,emissive:'#5d2d24',emissiveIntensity:.13})
+    silk.color.lerp(new T.Color(v.flower),profile?.89:(.77*(1-open))+(v.key==='pearl'?.23:0))
+    silk.color.lerp(new T.Color(h.reason==='Cold injury'?'#73452e':'#a96a39'),wilt)
+    for(let i=0;i<petals;i++){
+      const a=tau*i/petals+h.phase+.06*sin(i+3)
+      const lost=dryFlower&&i>=3?0:ramp(shed,.05+i*.775/petals,.36+i*.775/petals)
+      if(lost>=1)continue
+      const o=part('Petal '+(i+1),petal(f,i,flowerSize*(.94+.10*cos(i*413+h.phase)),clamp(open+.045*sin(a)-wilt*(.42+.16*sin(a)))),silk,head,0,end,0)
+      o.rotation.order='YXZ';o.rotation.y=a;o.rotation.z=(.125+.036*cos(i))*open+lost*1.72
+      o.position.addScaledVector(new T.Vector3(sin(a),-.18,cos(a)),(1.35*flowerScale*open+lost*flowerSize*.89))
+      o.position.z+=flowerSize*.4*lost
+      o.position.y-=flowerSize*lost*1.2
+      o.rotation.x=.48*wilt*sin(a)
+      o.scale.setScalar(1-lost**3)
+    }
+    const n=profile?Math.max(5,Math.min(25,4*petals)):orange?26:21,budGeo=sphere(9)
+    for(let i=0;i<n;i++){
+      const a=i*tau/n+.1*sin(i+2),len=flowerSize*(.33+.14*sin(i*16+h.phase))
+      const x=sin(a),z=cos(a),s=1-ramp(shed,.42,1)
+      const rad=flowerSize*(.12+.15*open+.05*sin(i))
+      const tip:XYZ=[x*rad,-len,z*rad]
+      const rod=part('Filament',curve([[x*flowerScale,-.25*flowerScale,z*flowerScale],[x*rad*.62,-len*.59,z*rad*.62],tip],.104*flowerScale,.8),filament,head,0,end,0)
+      rod.scale.setScalar(s)
+      const sac=part('Anther',budGeo,pollen,head,x*rad*s,end-len*s,z*rad*s)
+      sac.scale.set(.62*s,1.25*s,.58*s).multiplyScalar(flowerScale);sac.rotation.z=.4*cos(i)
+    }
+    for(let i=0;i<(apple?5:1);i++){
+      const x=sin(i*tau/5)*flowerScale,z=cos(i*tau/5)*flowerScale,len=flowerSize*.45*(1-shed)
+      const tip:XYZ=[x,-len,z]
+      part('Style',curve([[0,0,0],[x*.6,-len*.5,z*.6],tip],.16*flowerScale,.72),style,head,0,end,0)
+      part('Stigma',budGeo,green,head,x,end-len,z).scale.setScalar(.68*flowerScale*(1-shed))
+    }
+  }
+  // The pedicel and leaves begin in the branch frame. Preserve their world
+  // transforms while putting every surface in the same mm space for tracing.
+  if(cuts.length&&visible){
+    for(const part of [...root.children]){
+      if(!(part instanceof T.Mesh)||!part.visible)continue
+      head.attach(part)
+      solid(part,part===stalk?'#d3b270':part===twig?'#b69862':'#b6d065',9)
+    }
+  }
+  const clipping=cuts.length?section(head,tissues,w*.5,h.phase,cuts,cells?{cells,halfHeight:l*.5,swell:f.swell,
+    stain:v.kind==='peach'?ramp(t,.52,.93)*(v.key==='redhaven'?1:.4):0}:undefined):null
+  const updateCut=clipping?.update??(()=>{})
+  const center=()=>{const a=new T.Vector3(0,petals?end*(.84+.57*(1-open))*(1-ramp(shed,.6,1)):0,0);return head.localToWorld(a)}
+  const span=Math.max(profile?0:apple?13:11,w,v.kind==='mangrove'?l*(1+3.9*ramp(t,.09,.93)):v.kind==='cashew'?l*1.4:l,(petals?1-ramp(shed,.50,1):0)*flowerSize*(1.49+.99*open),
+    cherry&&studio?stem*.81+.66*l:0)*.001
+  function dispose(){
+    root.traverse(o=>{
+      if(o instanceof T.Mesh){materials.add(o.material);geometries.add(o.geometry)}
+      if(o instanceof T.InstancedMesh)o.dispose()
+    })
+    for(const g of geometries)if(!shared.has(g))g.dispose()
+    for(const m of materials)m.dispose()
+    root.removeFromParent()
+  }
+  const contact=tissues.filter(t=>t.layer===0||t.mesh.name==='Scale seed').map(t=>t.mesh)
+  return {root,head,contact,visible,span,center,stem:stem*.001,leafLength,stemTilt,updateCut,moveCut:clipping?.move,dispose,tissues}
+}
+export type Study=ReturnType<typeof specimen>
