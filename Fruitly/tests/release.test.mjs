@@ -222,13 +222,41 @@ test('one seed leaves the focal shoot, replays in both directions and joins grow
       preview.afterDraw()
       return [detail.body.freed?.index,...camera.position.toArray(),...target.toArray()]
     }
+    // Measure the visible surface and its projection. The hidden physics
+    // body can rebound correctly even when the camera cancels the motion.
+    function landingAt(seconds){
+      const time=timing.progress(timing.contactSeconds+seconds)
+      const view=seek(time)
+      const {body}=preview.release(releaseProgress(route,time,timing))
+      const part=timing.carrier?body.head.getObjectByName('Skin'):
+        film.group.children.find(o=>o.visible&&o!==organ.unit&&o!==organ.fruit)
+      camera.updateMatrixWorld()
+      return {view,bottom:new T.Box3().setFromObject(part,true).min.y,
+        y:part.getWorldPosition(new T.Vector3()).project(camera).y,
+        height:organ.fruit?.scale.y,bruise:body.landingSkin?.bruise.w}
+    }
     const middle=timing.carrier?.925:.41
     const first=seek(middle),flight=seek(.58)
-    seek(.86)
+    const hit=landingAt(0),hop=landingAt(form==='apple'?.09:.03)
+    assert.deepEqual(hop.view,hit.view,form+' steady camera')
+    if(feeding||timing.carrier){
+      assert.ok(Math.abs(hit.bottom)<1e-6,form+' touches soil')
+      assert.ok(hop.bottom>0&&hop.y>hit.y+.03,form+' visible rebound')
+    }
+    if(form==='apple'){
+      const squash=landingAt(.025),second=landingAt(.14)
+      assert.ok(Math.abs(squash.bottom)<1e-6&&squash.height<hit.height)
+      assert.equal(hop.height,hit.height)
+      assert.equal(hit.bruise,0)
+      assert.ok(hop.bruise>0)
+      assert.ok(second.bottom>0&&second.bottom<hop.bottom)
+      assert.ok(Math.abs(landingAt(.2).bottom)<1e-6)
+    }
     const coats=feeding&&seek(blend)
     const decaying=seek(.97)
     assert.deepEqual(seek(.97),decaying,form+' paused')
     seek(1)
+    assert.deepEqual(landingAt(0),hit,form+' touchdown on rewind')
     if(feeding)assert.deepEqual(seek(blend),coats,form+' coat transition on rewind')
     assert.deepEqual(seek(.97),decaying,form+' rewind')
     assert.deepEqual(seek(.58),flight,form)

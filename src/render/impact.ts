@@ -38,6 +38,12 @@ export function supportSurface(body:Object3D){
     }
   }
   collect(body,new Matrix4())
+  return supportVertices(points)
+}
+
+// Fruitly keeps an immutable, tightly packed ripe surface, even while
+// its visible copy is being eaten. Project it without copying it per frame.
+export function supportVertices(points:ArrayLike<number>){
   const inverse=new Quaternion(),normal=new Vector3()
   return (q:Quaternion,scale:Vector3,contact?:Vector3)=>{
     normal.set(0,-1,0).applyQuaternion(inverse.copy(q).invert()).multiply(scale)
@@ -84,17 +90,20 @@ export function impact(s:Specimen,clock:ReplayTiming,support:ReturnType<typeof s
   const spot=new Vector3(),scale=new Vector3(width,length,width)
   const height=support(hit,scale,spot)
   const settled=carrier?hit.clone().premultiply(tilt.setFromAxisAngle(axis,roll)):rest
+  // A soft fruit compresses against the ground and springs back before
+  // takeoff. Otherwise its maximum squash occurs at the top of the hop.
+  const compressionTime=kind==='pulp'?.05:0
   function evaluate(q:Quaternion,v:number,elapsed:number,t:number){
     const progress=clamp(t/duration),remaining=(1-progress)**3
     const rock=material.rock*Math.sin(t*29)*Math.exp(-t*6)*(1-progress)
-    let lift=0,seconds=t,velocity=bounce
+    let lift=0,seconds=Math.max(0,t-compressionTime),velocity=bounce
     for(let i=0;i<3;i++){
       const flight=2*velocity/gravity
       if(seconds<flight){lift=seconds*(velocity-.5*gravity*seconds);break}
       seconds-=flight
       velocity*=.37
     }
-    const crush=material.compression*damage*Math.sin(Math.PI*clamp(t/.079))
+    const crush=material.compression*damage*Math.sin(Math.PI*clamp(t/(compressionTime||.079)))
     scale.set(width*(1+.31*crush),length*(1-crush),width*(1+.31*crush))
     if(v<1)airborne(q,v,elapsed)
     else{
@@ -103,5 +112,5 @@ export function impact(s:Specimen,clock:ReplayTiming,support:ReturnType<typeof s
     }
     return {scale,lift,remaining,ground:v<1?height:support(q,scale)}
   }
-  return {height,spot,damage,travel,evaluate}
+  return {height,spot,damage,travel,hit,settled,evaluate}
 }

@@ -45,6 +45,9 @@ export const grainGLSL=`
 const peelGLSL=`
   varying vec3 fruitPoint;
   uniform float radiusMM, swell, ripeness, lenticel;
+  #ifdef FALLEN_FRUIT
+    uniform vec4 bruise;
+  #endif
 `
 
 const reliefGLSL=`
@@ -219,6 +222,13 @@ const reliefGLSL=`
     sheen=.32;
     diffusion=.14;
   #endif
+  #ifdef FALLEN_FRUIT
+    // The impact mark stays fixed on the peel as the fruit rolls.
+    vec3 offset=.5*fruitPoint-bruise.xyz;
+    float damage=bruise.w*exp(-8.*dot(offset,offset))*(1.+.27*ripple+.08*fine);
+    albedo*=mix(vec3(1.),vec3(.105,.041,.018),clamp(.88*damage,0.,1.));
+    roughnessFactor+=.16*damage;
+  #endif
   height*=.11+.89*swell;
   normal=reliefNormal(-vViewPosition*1000.,normal,slopeOf(height));
   diffuseColor.rgb=albedo;
@@ -267,7 +277,7 @@ const scatteringGLSL=`
   outgoingLight+=vec3(.78,.89,1.)*sheen*(.013+.15*fresnel)*(sky+.54*windowLight);
   outgoingLight=shoulder(outgoingLight);
 `
-export function dressSurface(material:T.MeshStandardMaterial,f:Frame,cells:T.Data3DTexture,inner=false,part=''){
+export function dressSurface(material:T.MeshStandardMaterial,f:Frame,cells:T.Data3DTexture,inner=false,part='',bruise?:T.Vector4){
   const v=f.h.v
   const finish=v.profile?.surface
   const special=part==='Bite'?'BITE':part==='Nut'||part==='Receptacle'||part==='Socket lining'?'CORK':
@@ -276,8 +286,10 @@ export function dressSurface(material:T.MeshStandardMaterial,f:Frame,cells:T.Dat
     ['Cup lining','Pod lining','Floss','Dry pulp'].includes(part)?'SKIN_VELVET':
     v.profile?.anatomy==='multiple'&&!part?'CELL_RIND':undefined
   const mode=special??(inner?'CARPEL':!finish?v.kind.toUpperCase():finish==='wax'?'CHERRY':finish==='grain'?'APPLE':'SKIN_'+finish.toUpperCase())
-  const prefix='#define '+mode+'\n'+(special&&part?'#define CARPEL\n':'')+(!inner&&v.key==='russet'?'#define RUSSET\n':'')
+  const prefix='#define '+mode+'\n'+(special&&part?'#define CARPEL\n':'')+(!inner&&v.key==='russet'?'#define RUSSET\n':'')+
+    (bruise?'#define FALLEN_FRUIT\n':'')
   material.onBeforeCompile=s=>{
+    if(bruise)s.uniforms.bruise={value:bruise}
     Object.assign(s.uniforms,{cells:{value:cells},phase:{value:inner?f.h.phase:f.h.skinPhase},radiusMM:{value:f.width*.5},
       swell:{value:f.swell},ripeness:{value:f.ripe},lenticel:{value:v.key==='granny'?1.17:v.key==='russet'?.82:1}})
     s.vertexShader='varying vec3 fruitPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',

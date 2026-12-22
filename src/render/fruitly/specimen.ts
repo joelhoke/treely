@@ -176,10 +176,12 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   // Scales and opening valves have no solid envelope. Skip the otherwise
   // unused full-resolution body, especially while a new cone is growing.
   const body=separate||cupOnly?null:wilt?shellMesh():shape('skin'+resolution,shellMesh)
+  const landingSkin=placement==='shoot'&&f.releaseView?.when==='ground'&&body?
+    {positions:body.attributes.position.array,bruise:new T.Vector4(0,0,0,0)}:undefined
   tex.body.update(f,!!cells)
   const texture=surface('#ffffff',{map:cells?tex.body.pigment:tex.body.color,bumpMap:cells?null:tex.body.bump,
     bumpScale:orange?.35:v.key==='russet'?.31:.084,roughness:cherry?.27:v.key==='russet'?.84:orange?.56:.44})
-  if(cells)dressSurface(texture,f,cells)
+  if(cells)dressSurface(texture,f,cells,false,'',landingSkin?.bruise)
   texture.color.lerp(new T.Color('#8d482e'),wilt)
   texture.roughness=mix(texture.roughness,.92,wilt)
   if(body){
@@ -481,6 +483,6 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     root.removeFromParent()
   }
   const contact=freed?[...freed.active] as Part[]:tissues.filter(t=>t.layer===0||['Nut shell','Scale seed','Seed coat','Floss','Aril','Blue aril'].includes(t.mesh.name)&&!!separate).map(t=>t.mesh)
-  return {root,head,contact,cutRadius,freed,visible,span,center,socketDiameter:w*.001,stem:stem*.001,leafLength,stemTilt,updateCut,moveCut:clipping?.move,dispose,tissues}
+  return {root,head,contact,cutRadius,freed,landingSkin,visible,span,center,socketDiameter:w*.001,stem:stem*.001,leafLength,stemTilt,updateCut,moveCut:clipping?.move,dispose,tissues}
 }
 export type Study=ReturnType<typeof specimen>
