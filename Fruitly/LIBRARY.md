@@ -40,6 +40,24 @@ The top row shows the exposed rimu seed, individual sandbox chambers, an acorn i
 
 The lower row shows [banksia](http://127.0.0.1:5177/?variety=banksia&growth=6.8), [traveler’s tree](http://127.0.0.1:5177/?variety=traveler&growth=6.8), [silk floss](http://127.0.0.1:5177/?variety=silkFloss&growth=6.8) and [kapok](http://127.0.0.1:5177/?variety=kapok&growth=6.8) during opening. Scrub through the last interval to separate the woody lips or capsule walls and release the seeds.
 
+In 65 studies, a successful history can pause with the contents exposed. Choose **Open with nuts** or **Open with seeds** in **Development** or **Field notes**. The shortcut is at 6.8, four fifths of the way from maturity to release. It preserves dates and the positions in existing study links. A failed crop, a fruit that drops whole or a capsule that bursts has no such stop.
+
+At release, the empty case, cup or central axis can remain on the tree. The models use a 30-day display interval for persistent cases and axes. A whole fruit that falls retains its contents in Studio. Released seeds leave the study with their attached floss. They have no separate selection controls. **Clear cut** restores only what is present on the current day. Rewinding restores the occupied structure.
+
+## Reading the surfaces
+
+![Matched views of scales, sockets, burrs, beech cups, jackfruit and rambutan](validation/structures.jpg)
+
+Turn the closed sheoak to see where the pointed bracts meet. Compare its small angular openings at 6.8 with the warm recesses behind the thick lips of banksia. On stone pine, follow a single overlapping scale from its base to the brighter edge. The jackfruit rind consists of adjoining raised cells. Rambutan hairs have broad red roots and taper into pale curls.
+
+The [sweet chestnut](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/sweet-chestnut/) study seats three nuts in a densely spined burr. [American beech](https://plants.ces.ncsu.edu/plants/fagus-grandifolia/) has two triangular nuts in a bristly cup. The [lenga beech](https://www.treesandshrubsonline.org/articles/nothofagus/nothofagus-pumilio/) model uses a single nut between two smooth, twisting sides.
+
+![Matched sections of coconut, baobab, pomegranate, mango and cashew, with three open capsules](validation/interiors.jpg)
+
+Cut a coconut lengthwise to see loose coir, a dark shell and white flesh around a hollow center. Pale strands bridge separate masses of dry baobab pulp. The pomegranate has groups of wet arils between thin partitions. In the [Queensland bottle tree](https://www.anbg.gov.au/gnp/interns-2005/brachychiton-rupestris.html), hairs stay rooted in the lining of the opened pod. In [willow](https://plantnet.rbgsyd.nsw.gov.au/cgi-bin/NSWfl.pl?lvl=gn&name=Salix&page=nswfl), two valves open and the down leaves with the seeds.
+
+Fine tips emerge from the exposed fibrous tissue on both sides of a cut. A second cut clips those tips and removes any strand that lost its root. Fine hairs alone cannot trigger a swipe. Their positions come from the individual and section planes, so reopening a study recreates them.
+
 ## Botanical interpretation
 
 The [trait table](../src/engine/fruitly/profiles.ts) combines Treely’s species references, dimensions, habitat and reproductive structure with explicit choices for the shape, finish, interior and development of each study. The original ten apple, cherry and orange varieties retain their historical model. The cherry timeline now uses Treely’s “Pit hardening” label for the same interval previously called “Expansion.” Six additional named studies compare contrasting pairs.
@@ -73,7 +91,13 @@ node --import tsx scripts/library-review.mjs .cache/library inspection
 node --import tsx scripts/library-review.mjs .cache/library camera
 node --import tsx scripts/library-review.mjs .cache/library sheet
 node --import tsx scripts/library-review.mjs .cache/library bench
+node --import tsx scripts/library-review.mjs .cache/library opening
+node --import tsx scripts/library-review.mjs .cache/after textures
+node --import tsx scripts/library-review.mjs .cache/after texture-bench
+node --import tsx scripts/texture-review.mjs .cache/before .cache/after .cache/texture-review
 ```
+
+For a comparison, run the same `textures` and `texture-bench` commands against the earlier app first, saving to `.cache/before`. Keep each timing run separate from the other browser checks. The [comparison script](scripts/texture-review.mjs) checks the study order, individual, viewport and view list and produces a searchable offline gallery, ten review sheets and two selected comparisons. See [validation notes](validation/README.md#structure-and-texture-review) for the capture conditions.
 
 The full library pass exercises each entry in the standalone and embedded studios. It checks lighting, longitudinal and transverse sections, angled depth changes, rewind and comparison. It also tests peach and cherry handoffs, saved comparisons across apps, keyboard playback, search and intact cone export. The `navigation` pass checks the [zoomed pepper fruit](validation/pepper-zoom.jpg) at the screen edges and verifies that the arrow keys browse specimens while sliders and search keep their normal controls. The other individual modes are `study`, `embedded`, `journey` and `smoke`. The `plates` mode writes the new WebP thumbnails into the chosen output directory’s `plates` folder for review. The `sheet` mode renders both comparison images above. Keep performance runs separate from other browser work.
 

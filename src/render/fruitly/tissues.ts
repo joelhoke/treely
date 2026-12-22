@@ -163,7 +163,13 @@ export const tissueGLSL=`
      float vein=smoothstep(.57,.9,fiber.a+.21*pulp);
      float ray=1.-smoothstep(.025,.18,fiber.r+.14*pulp);
      float cell=film*.6-pit*.7+pulp;
-     c*=1.+.21*cell+.106*fleck+.18*vein-.12*ray;
+     // The outer cortex becomes denser and slightly less translucent
+     // where the vascular strands turn back toward the peel.
+     float cortex=smoothstep(.72,.994,length(local)+.038*pulp);
+     float bundle=1.-smoothstep(.024,.14,fiber.g+.04*fleck);
+     c*=1.+.23*cell+.12*fleck+.18*vein-.12*ray-.081*cortex;
+     c+=vec3(.054,.043,.014)*bundle*(.22+.72*cortex);
+     relief+=.011*bundle-.006*pit;
      relief+=(pome?.018:.008)*cell+.011*vein-.014*ray+.005*fine;
      gloss=pome?.32:.65;diffusion=pome?.16:.28;
      if(stain>0.){
@@ -194,6 +200,9 @@ export const tissueGLSL=`
      float fiber=thread.a-.5;
      float hole=1.-smoothstep(.046,.29,pore.r+.17*pulp);
      float sponge=kind==4.?.29:1.;
+     float lumen=1.-smoothstep(.051,.214,grainAt(q*vec3(6.8,2.26,6.8)).g+.093*film);
+     c+=vec3(.065,.046,.016)*lumen;
+     relief+=.012*lumen;
      c*=1.+.16*fiber+sponge*(.15*film-.42*hole-.15*pit);
      relief+=.047*fiber+sponge*(.016*film-.053*hole-.037*pit);
      gloss=kind==4.?.47:.12;diffusion=.13;
@@ -210,18 +219,24 @@ export const tissueGLSL=`
      vec3 bundle=local+.061*warp(local*1.32);
      float fiber=grainAt(bundle*vec3(17.,.98,17.)).a-.5;
      float filament=grainAt(bundle*vec3(41.,2.35,41.)).r-.5;
-     c*=.96+.31*fiber+.19*filament+.085*film;
+     float split=1.-smoothstep(.044,.19,grainAt(bundle*vec3(8.,.61,8.)).g+.091*filament);
+     c*=.96+.51*fiber+.32*filament+.119*film-.21*split;
+     relief+=.047*fiber-.023*split;
      relief+=.023*fiber+.009*filament;gloss=.085;diffusion=.21;
    }else if(kind==13.){
      float wet=grainAt(local*vec3(2.3,.71,2.3)).a-.5;
      c*=1.+.24*wet+.21*film-.22*smoothstep(.73,1.,edge);
-     relief+=.019*wet+.012*film;gloss=.78;diffusion=.38;
+     float membrane=smoothstep(.76,.98,edge+.05*wet);
+     c+=vec3(.151,.052,.037)*membrane;
+     relief+=.027*wet+.014*film-.025*membrane;gloss=.88;diffusion=.44;
    }else if(kind==9.){
      // The stone has coarse, dry grain and deep grooves.
      float wood=grainAt(local*vec3(2.3,.56,2.3)).a-.5;
      float grain=smoothstep(.59,.93,grainAt(local*vec3(1.7,2.45,1.7)+pulp*.074).a+.21*wood);
      float edgeShade=smoothstep(.84,1.08,edge+.06*wood);
-     c*=.98+.58*wood-.39*pit+.22*film-.27*grain-.23*edgeShade;
+     float seam=1.-smoothstep(.04,.15,grainAt(local*vec3(4.7,1.13,4.7)+.12*wood).g);
+     c*=.98+.58*wood-.39*pit+.22*film-.27*grain-.23*edgeShade-.15*seam;
+     relief-=.011*seam;
      relief+=.039*wood-.031*pit+.009*film+.016*grain;gloss=.13;
    }else if(kind==6.||kind==10.){
      float fiber=grainAt(local*vec3(3.7,.5,3.7)).a-.5;

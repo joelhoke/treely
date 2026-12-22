@@ -36,6 +36,7 @@ for(const v of varieties){
     type:profile?.cone?'cone':'fruit',entry:p.display?'Inspect':'Establishment',
     widthMm:v.width,lengthMm:+(v.width*v.aspect).toFixed(1),anatomy:profile?.anatomy??({apple:'pome',cherry:'stone',orange:'citrus'})[v.kind],
     surface:profile?.surface??v.key,site:profile?.site??p.display.site,traits:v.note,
+    ...(profile?{opening:profile.opening,remnant:profile.remnant,representativeSeeds:profile.seeds}:{}),
     references:[...new Set([v.source,...p.refs.slice(0,3).map(r=>r[1])])],
     yearsNeeded:yearsNeeded(v),cohorts:cohorts(v),completeStarts:Object.fromEntries(sites.map(site=>[site,availableYears(v,site)]))})
 }

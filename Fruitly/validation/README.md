@@ -2,7 +2,25 @@
 
 Fruitly is an illustrative model of flower and fruit development. An individual’s history is simulated, even when its weather comes from a recorded year. It is unsuitable for predicting an orchard’s yield, frost losses or harvest date.
 
-The checks below document the ten original orchard studies. See the [expanded library](../LIBRARY.md) and [per-species coverage](library.json) for the regional weather archive, new models and current browser checks.
+The structure and texture review covers the whole library. The historical checks below document the ten original orchard studies. See the [expanded library](../LIBRARY.md) and [per-species coverage](library.json) for the regional weather archive and model details.
+
+## Structure and texture review
+
+The before and after captures cover all 167 studies. Each pair uses the same individual, Studio lighting, stage, camera controls and 1152 × 810 viewport. Each image is cropped to fit the visible specimen. Every study has a whole view and two central sections. The 157 studies with a release stage also have a view at 6.8, giving 658 comparisons. The [exterior sheet](structures.jpg) and [interior sheet](interiors.jpg) show selected pairs. The [review commands](../LIBRARY.md#reproducing-the-checks) produce a searchable local gallery of all pairs.
+
+The [inventory](library.json) records the opening method, what remains after release and representative seed counts for the expanded studies. In 46 studies the walls separate and in 19 the scales or paired bracts open. The other studies include whole fruit, capsules that burst, structures that break apart and the ten historical orchard varieties. The point at which the model holds an opening and the length of time a case persists are illustrative choices.
+
+The [lifecycle browser check](../scripts/library-review.mjs) follows sweet chestnut at desktop width and Queensland bottle tree at phone width. It jumps to a fully open specimen, applies two cuts, plays to release, clears the cuts, rewinds and reopens the saved cut. It compares the rendered images and checks that the intact GLB includes the attached strands. The [geometry tests](../tests/library.test.mjs) check the seed count at every opening shortcut, movement with the wall, discarded roots and the length of fray on successive cuts.
+
+The [timing samples](texture-performance.json) cover sweet chestnut, stone pine, old man banksia, rambutan, jackfruit and kapok. Local development builds ran in desktop Chrome at 1440 × 900 and 390 × 844. Each action uses 48 animation frames and omits the first six. Rotation uses pointer events. The development test moves the playhead through the final interval. The cut test sweeps the depth of a lengthwise section. Frame intervals measure time between animation frame timestamps. Input time includes event dispatch through `gl.finish()`. These samples describe desktop hardware at two viewport sizes. Physical phone performance remains unverified.
+
+The 95th percentile frame interval stayed within 16.7–16.8 ms across both runs. The ranges below show the lowest and highest 95th percentile input times across the twelve study and viewport combinations. The largest increase for a cut was on old man banksia at 390 pixels wide, from 3.7 to 6.2 ms.
+
+| Action | Before | After |
+| --- | ---: | ---: |
+| Rotate | 0.4–0.7 ms | 0.5–1.0 ms |
+| Move through late development | 1.9–8.1 ms | 1.3–3.0 ms |
+| Move the section | 3.2–5.2 ms | 4.2–6.2 ms |
 
 ## Historical coverage
 

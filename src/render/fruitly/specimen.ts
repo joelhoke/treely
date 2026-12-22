@@ -1,4 +1,5 @@
 import {segmented,structures} from './anatomy.js'
+import {compoundRind} from './armor.js'
 import {contour} from './morphology.js'
 import * as T from 'three'
 import {clamp,mix,randomSource} from '../../engine/tree.js'
@@ -14,7 +15,7 @@ type Surface=T.MeshStandardMaterial
 type Part=T.Mesh<T.BufferGeometry,Surface>
 // Repeated structures share draw calls. Each has an independent tracing mesh
 // so the free blade can still find air between scales and re-cut a fragment.
-const repeated=new Set(['Spine','Floret','Cone scale','Bract','Samara','Fruit unit','Cup scale','Scale seed','Inner flower','Follicle lip','Bract pair','Floss','Chamber wall','Blue aril'])
+const repeated=new Set(['Wing','Socket lining','Seed separator','Seed coat','Aril','Dry pulp','Spine','Cone scale','Bract','Samara','Fruit unit','Cup scale','Scale seed','Inner flower','Follicle lip','Bract pair','Floss','Chamber wall','Blue aril'])
 const ball=(n=24)=>new T.SphereGeometry(.5,n,Math.ceil(n*.72))
 export const flowerRadius=(v:Frame['h']['v'])=>v.profile?.flowerSize??(v.kind==='cherry'?11:v.kind==='orange'?13:17)
 export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placement:boolean|'shoot',quality=1,detailed=placement!==false,batch=true){
@@ -132,7 +133,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   const cells=close?tex.cells:undefined
   const distantFlower=placement==='shoot'&&quality<.5
   const resolution=distantFlower?8:close?256:quality===1?116:48
-  const shellMesh=()=>fruitBody(f,resolution,close)
+  const shellMesh=()=>profile?.anatomy==='multiple'?compoundRind(f,close):fruitBody(f,resolution,close)
   // Scales and opening valves have no solid envelope. Skip the otherwise
   // unused full-resolution body, especially while a new cone is growing.
   const body=separate||cupOnly?null:wilt?shellMesh():shape('skin'+resolution,shellMesh)
@@ -143,6 +144,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   texture.color.lerp(new T.Color('#8d482e'),wilt)
   texture.roughness=mix(texture.roughness,.92,wilt)
   if(body){
+    texture.vertexColors=!!body.getAttribute('color')
     const shell=part('Skin',body,texture)
     shell.scale.set(w,l,w)
     solid(shell,texture.color.clone().set(v.skin).lerp(new T.Color('#739543'),1-f.ripe),0)
@@ -153,16 +155,26 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     const batches=new Map<string,Tissue[]>()
     structures(f,!!cuts.length,close,(name,g,x,y,z,dx,dy,dz,color,layer,show)=>{
       const tint=new T.Color(color)
+      if(show==='fiber'){
+        // Decorative strands share a draw call, never touch the blade's
+        // hit targets, and have their own private indices while clipped.
+        const m=surface('#ffffff',{vertexColors:true,side:T.DoubleSide,roughness:.79})
+        m.color.copy(tint)
+        const o=part(name,g,m,head,x,y,z)
+        o.scale.set(dx,dy,dz)
+        return o
+      }
       let mat=show==='skin'?texture:hidden
       // A neighboring cone can have as many scales as the selected
       // cone. Batch both, unless a portable, non-instanced GLB is requested.
       const repeat=!!show&&batch&&repeated.has(name)
       if(show&&show!=='skin'){
-        const k=repeat?show+' batch':show+tint.getHexString()
+        const k=name+show+(repeat?' batch':tint.getHexString())
         let finish=finishes.get(k)
         if(!finish){
           finish=surface(repeat?'#ffffff':tint.getStyle(),{roughness:show==='inside'?.42:.76,side:show==='hole'?T.BackSide:T.FrontSide})
-          if(cells)dressSurface(finish,f,cells,show!=='outer')
+          finish.vertexColors=!!g.getAttribute('color')
+          if(cells)dressSurface(finish,f,cells,show!=='outer',name)
           finishes.set(k,finish)
         }
         mat=finish
@@ -201,8 +213,11 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     }
     const flesh=new T.Color('#e6edbd').lerp(new T.Color(v.flesh),ramp(t,.05,.95))
     const dry=profile&&['pods','capsule','husk','nut','coconut','wing'].includes(profile.anatomy)
-    const lining=profile?dry?.882:profile.surface==='pebbles'?.938:.967:orange?.977:.982
-    tissue(orange?'Rind':dry?'Fruit wall':'Flesh',body,0,0,0,w*lining,l*lining,w*lining,orange?'#f3a648':flesh,1)
+    const composite=profile?.anatomy==='multiple',coir=profile?.anatomy==='coconut'
+    const lining=profile?coir?.966:composite?.908:dry?.882:profile.surface==='pebbles'?.938:.967:orange?.977:.982
+    const interior=composite?shape('compound core',()=>fruitBody(f,close?96:36,false)):body
+    const layer=orange?'Rind':coir?'Husk fiber':v.kind==='sausage'?'Pulp fiber':composite?'Rag':dry?'Fruit wall':'Flesh'
+    tissue(layer,interior,0,0,0,w*lining,l*lining,w*lining,orange?'#f3a648':composite?'#ffe6a2':flesh,1)
     const seedColor=new T.Color('#f4e8b6').lerp(new T.Color(orange?'#efdeb3':'#4a2414'),ramp(t,.21,.74))
     if(apple||pome){
       const seedGeo=close?shape('pip',pip):sphere(14)
@@ -226,7 +241,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
           const seed=tissue(filled?'Pip':'Ovule',seedGeo,x+sin(a)*dx*(j-.5),l*(.019+j*.027),z-cos(a)*dx*(j-.5),dx,l*(.055+.082*ovule),dx*.74,filled?seedColor:'#efd993',6)
           seed.rotation.y=-a;seed.rotateZ(.27)
           seed.material=surface(filled?seedColor.getStyle():'#e2bd80',{roughness:.3})
-          if(cells)dressSurface(seed.material,f,cells,true)
+          if(cells)dressSurface(seed.material,f,cells,true,filled?'Pip':'Ovule')
           seed.visible=true
         }
       }
@@ -341,7 +356,8 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     stain:v.kind==='peach'?ramp(t,.52,.93)*(v.key==='redhaven'?1:.4):0}:undefined):null
   const updateCut=clipping?.update??(()=>{})
   const center=()=>{const a=new T.Vector3(0,petals?end*(.84+.57*(1-open))*(1-ramp(shed,.6,1)):0,0);return head.localToWorld(a)}
-  const span=Math.max(profile?0:apple?13:11,w,v.kind==='mangrove'?l*(1+3.9*ramp(t,.09,.93)):v.kind==='cashew'?l*1.4:l,(petals?1-ramp(shed,.50,1):0)*flowerSize*(1.49+.99*open),
+  const reach=profile?.opening==='valves'?w*(1+.63*f.opening):w
+  const span=Math.max(reach,profile?0:apple?13:11,w,v.kind==='mangrove'?l*(1+3.9*ramp(t,.09,.93)):v.kind==='cashew'?l*1.4:l,(petals?1-ramp(shed,.50,1):0)*flowerSize*(1.49+.99*open),
     cherry&&studio?stem*.81+.66*l:0)*.001
   function dispose(){
     root.traverse(o=>{
@@ -352,7 +368,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     for(const m of materials)m.dispose()
     root.removeFromParent()
   }
-  const contact=tissues.filter(t=>t.layer===0||t.mesh.name==='Scale seed').map(t=>t.mesh)
+  const contact=tissues.filter(t=>t.layer===0||['Nut shell','Scale seed','Seed coat','Floss','Aril','Blue aril'].includes(t.mesh.name)&&!!separate).map(t=>t.mesh)
   return {root,head,contact,visible,span,center,socketDiameter:w*.001,stem:stem*.001,leafLength,stemTilt,updateCut,moveCut:clipping?.move,dispose,tissues}
 }
 export type Study=ReturnType<typeof specimen>

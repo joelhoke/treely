@@ -40,7 +40,7 @@ export function stageNames(v:Variety){
   // The original cherry model already slows at stone formation. Use
   // Treely's label for that interval without moving any event dates.
   if(!p)return v.kind==='cherry'?stages.map((s,i)=>i===4?'Pit hardening':s):stages
-  const release=p.releaseSeeds?'Seed release':p.cone?'Cone drop':'Fruit drop'
+  const release=p.releaseSeeds?p.anatomy==='husk'?'Nut release':'Seed release':p.cone?'Cone drop':'Fruit drop'
   if(p.cone)return ['Cone bud','Pollination','Closure','Cone set','Seed growth','Maturation','Mature cone',release]
   const flower=p.anatomy==='fig'?['Receptacle','Inner bloom','Pollination']:!p.petals?['Bud','Bloom','Pollination']:stages.slice(0,3)
   return [...flower,'Fruit set',p.anatomy==='stone'?'Pit hardening':p.anatomy==='propagule'?'Germination':'Expansion',
@@ -196,7 +196,9 @@ export function develop(v:Variety,c:Climate,p:Individual,offset=0){
   const maxStage=profile&&!reason?7:days.reduce((n,x,i)=>x<=end&&(!reason||x<end)?i:n,0)
   const diameter=v.width*(.89+roll('size')*.22)*(1-p.competition*.11)
   const aspect=v.aspect*(.92+.16*roll('aspect'))
+  const openStage=profile&&!reason&&seeds>0&&(profile.opening==='valves'||profile.opening==='scales')?6.8:null
   const events=days.flatMap((d,i)=>i<=maxStage?[{d,title:labels[i]}]:[])
+  if(openStage!==null)events.push({d:mix(ripe,release,openStage-6),title:openLabel(v)})
   if(reason)events.push({d:end,title:profile?.cone&&aborted?'Early cone drop':reason})
   const blemish=roll('scar')
   let scarDay=Infinity
@@ -214,10 +216,11 @@ export function develop(v:Variety,c:Climate,p:Individual,offset=0){
   events.sort((a,b)=>a.d-b.d)
   const dropped=!formed||aborted
 
-  return {v,c,p,seed,skinSeed,skinPhase,bud,bloom,fall,set,ripe,amount,end,days,labels,events,maxStage,reason,dropped,release,
+  return {v,c,p,seed,skinSeed,skinPhase,bud,bloom,fall,set,ripe,amount,end,days,labels,events,openStage,maxStage,reason,dropped,release,
     seeds,diameter,aspect,frost,wet,chance,transfer,loss,skew:roll('skew')-.5,blush:.62+roll('blush')*.43,
     sectors:8+Math.floor(roll('segments')*5),blemish,scarDay,overlap,phase:roll('phase')*Math.PI*2}
 }
+export const openLabel=(v:Variety)=>v.profile?.anatomy==='husk'?'Open with nuts':'Open with seeds'
 export type History=ReturnType<typeof develop>
 export const ramp=(x:number,a:number,b:number)=>smooth((x-a)/(b-a))
 export function cohortOffset(c:Climate,i:number){
@@ -247,13 +250,16 @@ export function sample(h:History,day:number){
   const base=profile?Math.min(v.width*.16,profile.flowerSize*.33)*(1+open*.26+shed*.27):(orange?3.6:cherry?2.3:3.1)+open*1.15+shed*1.1
   const width=base+(h.diameter*scale-base)*swell
   const mass=(.00045*width**3)*h.aspect*(profile?profile.depth*profile.density:1)
-  const opening=profile?.releaseSeeds&&!h.reason?ramp(day,h.ripe,h.release):0
+  // Keep the dates and the eight integer positions used in saved studies.
+  // The last fifth is a held pose, still occupied until the actual release.
+  const opening=h.openStage!==null?ramp(day,h.ripe,dayForStage(h,h.openStage)):
+    !h.reason&&profile?.opening==='burst'?ramp(day,mix(h.ripe,h.release,.92),h.release):0
   const released=!!profile&&!h.reason&&day>=h.release
-  const before=day<h.bud,fallen=day>=h.release&&!(released&&profile?.releaseSeeds&&day<h.release+30)
+  const before=day<h.bud,fallen=day>=h.release&&!(released&&(profile?.remnant==='case'||profile?.remnant==='axis')&&day<h.release+30)
   const attached=!before&&!fallen
   const index=Math.min(h.maxStage,Math.floor(stageAt(h,h.reason?d:day)))
   const loss=profile?.cone&&h.reason==='Early fruit drop'?'Early cone drop':h.reason
-  const stage=before?'Awaiting bud':released?h.labels[7]:fallen?(loss||'Fruit drop'):d>=h.end&&loss?loss:h.labels[index]
+  const stage=before?'Awaiting bud':released?h.labels[7]:fallen?(loss||'Fruit drop'):d>=h.end&&loss?loss:h.openStage!==null&&opening===1?openLabel(v):h.labels[index]
   const scar=d>=h.scarDay
   // Age the declining organ from its own dates, including on rewind.
   // Late fruit drop starts after set. A cold-injured bloom wilts earlier.

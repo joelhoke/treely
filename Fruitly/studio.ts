@@ -10,7 +10,7 @@ import {View,homePose,lifecyclePose,orbitTo,type Lighting,type Pose} from './vie
 import {LeafSway} from './sway.js'
 import type {Direction} from './turn.js'
 import {availableYears,climate,dateAt,dayForStage,develop,example,individual,locations,weatherAt,cohorts,cohortOffset,prepareWeather,labels,weatherVersion,stationVersion,
- sample,stageAt,syncDate,taxonomy,varieties,version,type Frame,type History,type Season} from '../src/engine/fruitly/index.js'
+ openLabel,sample,stageAt,syncDate,taxonomy,varieties,version,type Frame,type History,type Season} from '../src/engine/fruitly/index.js'
 import {clamp,type Model} from '../src/engine/tree.js'
 import type {Cut} from '../src/render/fruitly/cut.js'
 const plates=import.meta.glob<string>('./plates/*.webp',{eager:true,query:'?url',import:'default'})
@@ -175,6 +175,9 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    controls();render(direction)
  }
  function jumpTo(p:number,direction?:Direction){
+   if(runs.some(h=>h.openStage!==null&&Math.abs(p-h.openStage)<1e-6)){
+     cancelReturn();framing=undefined;showTimeline(true)
+   }
    stop();cancelSwipe();position=clamp(p,0,track.end);render(direction)
  }
  function findSuccess(){
@@ -544,10 +547,14 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
  function stagePanel(){
    const h=runs[0]
    const compare=views.length>1,rewind=frames.some(f=>!f.attached)
-   drawer('stage','Development','<div class="events">'+track.labels.map((name,i)=>{
+   const stages=track.labels.map((name,i)=>({name,i}))
+   if(h.openStage!==null)stages.splice(7,0,{name:openLabel(v),i:h.openStage})
+   const step=track.stepAt(position)
+   const current=h.openStage!==null&&step>=h.openStage&&step<7?h.openStage:Math.floor(step)
+   drawer('stage','Development','<div class="events">'+stages.map(({name,i})=>{
      const loss=!compare&&i>h.maxStage
      const date=compare&&i>h.maxStage?'Unreached':format({...frames[0],day:loss?h.end:dayForStage(h,i)},h.release>=h.c.stride)
-     const state=compare&&i>h.maxStage?'unreached':i===Math.floor(track.stepAt(position))?'current':''
+     const state=compare&&i>h.maxStage?'unreached':i===current?'current':''
      return '<button data-jump="'+i+'" class="'+state+'">'+(loss?h.reason:name)+'<span>'+date+'</span></button>'
    }).join('')+'</div>'+(rewind?'<button class="primary" id="rewind">'+(compare?'Last shared stage':'Rewind to attachment')+'</button>':''))
    root.querySelectorAll<HTMLElement>('[data-jump]').forEach(b=>b.onclick=()=>{hide();jumpTo(track.positionAt(Number(b.dataset.jump)))})
@@ -595,7 +602,9 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    root.querySelectorAll<HTMLElement>('[data-event]').forEach(b=>b.onclick=()=>{
      const [i,d]=b.dataset.event!.split(':').map(Number)
      if(i===1&&!match){match=true;controls()}
-     hide();jumpTo(stageAt(runs[i],d))
+     const h=runs[i]
+     const pos=h.openStage!==null&&dayForStage(h,h.openStage)===d?h.openStage:stageAt(h,d)
+     hide();jumpTo(pos)
    })
  }
  const target=host?'treely':undefined

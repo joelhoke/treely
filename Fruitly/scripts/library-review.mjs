@@ -1,4 +1,4 @@
-// Run with node --import tsx scripts/library-review.mjs <output> [smoke|study|embedded|bench|journey|navigation|inspection|camera|sheet|plates|all].
+// Run with node --import tsx scripts/library-review.mjs <output> [smoke|study|embedded|bench|journey|navigation|inspection|camera|sheet|plates|textures|texture-bench|opening|all].
 // Images come from the app's live WebGL buffer, including the same seasonal skin.
 import {createRequire} from 'node:module'
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
@@ -282,6 +282,19 @@ async function handoff(form){
   assert.equal(c.length,2)
   assert.equal(c[0].cut.tilt,22)
 }
+async function wholeModel(){
+  await click('export')
+  assert.equal(await get('compact').count(),0)
+  const done=page.waitForEvent('download',{timeout:45000})
+  await click('glb')
+  const bytes=readFileSync(await (await done).path())
+  assert.equal(bytes.toString('ascii',0,4),'glTF')
+  const gltf=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  assert.ok(gltf.nodes.every(x=>!x.name?.includes(' · section')&&x.name!=='Timber'&&x.name!=='Cut fibers'))
+  assert.ok(!gltf.nodes.some(x=>x.extensions?.EXT_mesh_gpu_instancing))
+  assert.equal(await get('section').getAttribute('aria-pressed'),'true')
+  return gltf
+}
 async function journey(){
   await nativeStudy()
   await handoff('peach')
@@ -290,17 +303,8 @@ async function journey(){
   for(const embedded of [true,false]){
     await visit(pine,embedded)
     await click('section');await click('long')
-    await click('export')
-    assert.equal(await get('compact').count(),0)
-    const done=page.waitForEvent('download',{timeout:45000})
-    await click('glb')
-    const bytes=readFileSync(await (await done).path())
-    assert.equal(bytes.toString('ascii',0,4),'glTF')
-    const gltf=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
-    assert.ok(gltf.nodes.every(x=>!x.name?.includes(' · section')&&x.name!=='Timber'))
-    assert.ok(!gltf.nodes.some(x=>x.extensions?.EXT_mesh_gpu_instancing))
+    const gltf=await wholeModel()
     assert.ok(gltf.nodes.filter(x=>x.name?.includes('Cone scale')).length>40)
-    assert.equal(await get('section').getAttribute('aria-pressed'),'true')
   }
   await page.setViewportSize({width:1440,height:900})
   await click('atlas')
@@ -443,6 +447,136 @@ async function camera(){
   assert.deepEqual((await record())[0].camera,home.camera)
   console.log('Recenter travelled through both views, yielded to zoom and respected reduced motion')
 }
+async function opening(){
+  for(const width of [1440,390]){
+    await page.setViewportSize({width,height:width===390?844:900})
+    const v=varieties.find(x=>x.key===(width===390?'bottle':'chestnut'))
+    await visit(v,false)
+    const id=await get('seed').inputValue()
+    await click('notes')
+    const jump=root.locator('[data-event]').filter({hasText:'Open with'})
+    await jump.click()
+    assert.equal(await get('time').inputValue(),'6800')
+    assert.equal(await get('play').getAttribute('aria-label'),'Play development')
+    assert.ok(await get('track').evaluate(e=>e.clientWidth>35))
+    const intact=await render()
+    await shot(v.key+'-seated')
+    await click('section');await click('long')
+    // Keep the near row of seeds on the narrow follicle through both
+    // swipes. Two central cuts can leave the viewer facing its dark back.
+    if(v.kind==='bottle')await value('depth',44)
+    await click('again');await click('across')
+    await value('tilt',43);await value('angle',58);await value('depth',v.kind==='bottle'?49:12)
+    await page.waitForTimeout(1100)
+    const cut=await render()
+    await shot(v.key+'-cut')
+    assert.ok(!cut.equals(intact),v.key+' cut affects the specimen')
+    const saved=await record()
+    assert.equal(saved[0].previousCuts.length,1)
+    assert.equal(saved[0].cut.tilt,43)
+    await click('play')
+    // The slider rounds to a thousandth. Wait for the actual release
+    // frame and the stopped playhead before reading the color buffer.
+    await get('stage').filter({hasText:/release/i}).waitFor()
+    assert.equal(await get('time').inputValue(),'7000')
+    assert.equal(await get('play').getAttribute('aria-label'),'Play development')
+    assert.equal(await get('seed').inputValue(),id)
+    const empty=await render()
+    await shot(v.key+'-released')
+    assert.ok(!cut.equals(empty),v.key+' visible seeds are released')
+    await click('off')
+    assert.ok(!(await render()).equals(intact))
+    await click('stageInfo')
+    await root.locator('[data-jump="6.8"]').click()
+    assert.equal(await get('time').inputValue(),'6800')
+    assert.equal(await get('seed').inputValue(),id)
+    assert.ok((await render()).equals(intact),v.key+' restores the intact occupied husk')
+    await page.goto(studio+'?'+replayQuery(saved));await canvas.waitFor()
+    await page.waitForTimeout(1100)
+    const restored=await record()
+    for(const key of ['individual','position','season','cut','previousCuts','stage'])
+      assert.deepEqual(restored[0][key],saved[0][key])
+    assert.ok((await render()).equals(cut),v.key+' restores the cut with the same fibers')
+    await shot(v.key+'-restored')
+    const gltf=await wholeModel()
+    const needle=v.kind==='chestnut'?'Burr needles':'Follicle hairs'
+    assert.ok(gltf.nodes.some(n=>n.name===needle))
+    for(const node of gltf.nodes.filter(n=>n.name==='Valve')){
+      const primitive=gltf.meshes[node.mesh].primitives[0]
+      const finish=gltf.materials[primitive.material].pbrMetallicRoughness
+      assert.equal(finish.baseColorTexture,undefined,'preserve the valve color in the exported model')
+    }
+    await visit(varieties.find(x=>x.key==='sausage'),false)
+    await click('notes')
+    assert.equal(await jump.count(),0)
+    await click('dismiss')
+    console.log(v.key,width,'opening, two cuts, release, rewind and saved replay passed')
+  }
+}
+// Matched studies use the same deterministic individual, Studio light and
+// camera controls across revisions. 6.8 also records formerly closed husks.
+async function textures(bench){
+  const records=[]
+  const dense=['chestnut','pine','kapok','banksia','rambutan','jackfruit']
+  for(const width of bench?[1440,390]:[1152]){
+    await page.setViewportSize({width,height:width===390?844:width===1440?900:810})
+    for(const v of varieties){
+      const key=v.key
+      if(bench&&!dense.includes(key)||process.env.ONLY&&!process.env.ONLY.split(',').includes(key))continue
+      await visit(v,false)
+      const id=await get('seed').inputValue()
+      if(bench){
+        const stats=async action=>canvas.evaluate(async(src,action)=>{
+          const gl=src.getContext('webgl2'),times=[],frames=[]
+          const frame=()=>new Promise(done=>requestAnimationFrame(done))
+          const input=src.getRootNode().querySelector(action==='cut'?'#depth':'#time')
+          const drag=(type,i)=>src.dispatchEvent(new PointerEvent(type,{clientX:140+i,clientY:320,buttons:1,pointerType:'mouse',pointerId:1,bubbles:true}))
+          let last=await frame()
+          if(action==='rotate')drag('pointerdown',0)
+          for(let i=0;i<48;i++){
+            const now=await frame(),start=performance.now()
+            if(action==='rotate')drag('pointermove',i*2)
+            else{
+              input.value=action==='cut'?i-24:6000+Math.round(890*i/47)
+              input.dispatchEvent(new Event('input',{bubbles:true}))
+            }
+            gl.finish()
+            if(i>=6){times.push(performance.now()-start);frames.push(now-last)}
+            last=now
+          }
+          if(action==='rotate')drag('pointerup',96)
+          const p95=a=>+a.sort((a,b)=>a-b)[Math.floor(.95*a.length)].toFixed(1)
+          return {drawP95:p95(times),frameP95:p95(frames)}
+        },action)
+        const rotate=await stats('rotate'),play=await stats('play')
+        await click('section');await click('long')
+        records.push({key,id,width,rotate,play,cut:await stats('cut')})
+      }else{
+        const views=[]
+        const capture=async name=>{
+          const file=key+'-'+name+'.webp'
+          writeFileSync(resolve(plates,file),await render());views.push(file)
+        }
+        await capture('whole')
+        if(v.profile){
+          await value('time',6800);await capture('late');await value('time',6000)
+        }
+        await click('section')
+        for(const direction of ['long','across']){
+          await click(direction);await click('align')
+          // Turn off the temporary preview immediately. The app's
+          // reduced-motion section and focus controls are synchronous.
+          await get('guide').evaluate(b=>{b.click();b.click()})
+          await capture(direction)
+        }
+        records.push({key,id,width,views})
+      }
+      assert.deepEqual(errors,[])
+      console.log(JSON.stringify(records.at(-1)))
+      writeFileSync(resolve(out,bench?'timings.json':'views.json'),JSON.stringify(records,null,2)+'\n')
+    }
+  }
+}
 async function benchmark(){
   const rows=[]
   for(const width of [1440,390])for(const key of ['gala','pine','cacao'])for(const embedded of [false,true]){
@@ -506,6 +640,8 @@ async function sheet(release=false){
 }
 
 try{
+  if(mode==='opening')await opening()
+  if(mode==='textures'||mode==='texture-bench')await textures(mode==='texture-bench')
   if(['study','all','smoke'].includes(mode)){
     for(const v of varieties)if(mode!=='smoke'||sample.has(v.key))await review(v,false)
   }

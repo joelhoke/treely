@@ -1,0 +1,404 @@
+{
+  "browser": "Desktop Chrome, local development builds, 1440 × 900 and 390 × 844 CSS pixels",
+  "sample": "42 frames following 6 warmup frames per action. Times in milliseconds at the 95th percentile.",
+  "actions": "Pointer rotation, late development slider sweep and longitudinal section depth sweep.",
+  "metrics": "drawP95 measures input dispatch through gl.finish(). frameP95 measures intervals between animation frame timestamps.",
+  "results": [
+    {
+      "key": "pine",
+      "id": "42",
+      "width": 1440,
+      "before": {
+        "rotate": {
+          "drawP95": 0.5,
+          "frameP95": 16.7
+        },
+        "play": {
+          "drawP95": 1.9,
+          "frameP95": 16.7
+        },
+        "cut": {
+          "drawP95": 4.8,
+          "frameP95": 16.7
+        }
+      },
+      "after": {
+        "rotate": {
+          "drawP95": 0.7,
+          "frameP95": 16.7
+        },
+        "play": {
+          "drawP95": 1.9,
+          "frameP95": 16.8
+        },
+        "cut": {
+          "drawP95": 5.2,
+          "frameP95": 16.8
+        }
+      }
+    },
+    {
+      "key": "kapok",
+      "id": "42",
+      "width": 1440,
+      "before": {
+        "rotate": {
+          "drawP95": 0.5,
+          "frameP95": 16.7
+        },
+        "play": {
+          "drawP95": 8.1,
+          "frameP95": 16.7
+        },
+        "cut": {
+          "drawP95": 5.2,
+          "frameP95": 16.8
+        }
+      },
+      "after": {
+        "rotate": {
+          "drawP95": 0.8,
+          "frameP95": 16.7
+        },
+        "play": {
+          "drawP95": 2.8,
+          "frameP95": 16.7
+        },
+        "cut": {
+          "drawP95": 5.8,
+          "frameP95": 16.7
+        }
+      }
+    },
+    {
+      "key": "rambutan",
+      "id": "42",
+      "width": 1440,
+      "before": {
+        "rotate": {
+          "drawP95": 0.7,
+          "frameP95": 16.8
+        },
+        "play": {
+          "drawP95": 2.7,
+          "frameP95": 16.7
+        },
+        "cut": {
+          "drawP95": 4.4,
+          "frameP95": 16.7
+        }
+      },
+      "after": {
+        "rotate": {
+          "drawP95": 0.7,
+          "frameP95": 16.8
+        },
+        "play": {
+          "drawP95": 2.1,
+          "frameP95": 16.8
+        },
+        "cut": {
+          "drawP95": 4.3,
+          "frameP95": 16.7
+        }
+      }
+    },
+    {
+      "key": "jackfruit",
+      "id": "42",
+      "width": 1440,
+      "before": {
+        "rotate": {
+          "drawP95": 0.6,
+          "frameP95": 16.7
+        },
+        "play": {
+          "drawP95": 1.9,
+          "frameP95": 16.8
+        },
+        "cut": {
+          "drawP95": 4.6,
+          "frameP95": 16.7
+        }
+      },
+      "after": {
+        "rotate": {
+          "drawP95": 0.6,
+          "frameP95": 16.8
+        },
+        "play": {
+          "drawP95": 1.3,
+          "frameP95": 16.8
+        },
+        "cut": {
+          "drawP95": 4.9,
+          "frameP95": 16.7
+        }
+      }
+    },
+    {
+      "key": "banksia",
+      "id": "42",
+      "width": 1440,
+      "before": {
+        "rotate": {
+          "drawP95": 0.5,
+          "frameP95": 16.7
+        },
+        "play": {
+          "drawP95": 2.4,
+          "frameP95": 16.7
+        },
+        "cut": {
+          "drawP95": 3.2,
+          "frameP95": 16.7
+        }
+      },
+      "after": {
+        "rotate": {
+          "drawP95": 0.8,
+          "frameP95": 16.8
+        },
+        "play": {
+          "drawP95": 2.5,
+          "frameP95": 16.8
+        },
+        "cut": {
+          "drawP95": 4.7,
+          "frameP95": 16.8
+        }
+      }
+    },
+    {
+      "key": "chestnut",
+      "id": "42",
+      "width": 1440,
+      "before": {
+        "rotate": {
+          "drawP95": 0.6,
+          "frameP95": 16.8
+        },
+        "play": {
+          "drawP95": 2.7,
+          "frameP95": 16.8
+        },
+        "cut": {
+          "drawP95": 4.3,
+          "frameP95": 16.8
+        }
+      },
+      "after": {
+        "rotate": {
+          "drawP95": 0.8,
+          "frameP95": 16.7
+        },
+        "play": {
+          "drawP95": 2.5,
+          "frameP95": 16.7
+        },
+        "cut": {
+          "drawP95": 5.3,
+          "frameP95": 16.7
+        }
+      }
+    },
+    {
+      "key": "pine",
+      "id": "42",
+      "width": 390,
+      "before": {
+        "rotate": {
+          "drawP95": 0.5,
+          "frameP95": 16.8
+        },
+        "play": {
+          "drawP95": 2.1,
+          "frameP95": 16.7
+        },
+        "cut": {
+          "drawP95": 5.2,
+          "frameP95": 16.7
+        }
+      },
+      "after": {
+        "rotate": {
+          "drawP95": 0.6,
+          "frameP95": 16.7
+        },
+        "play": {
+          "drawP95": 2.6,
+          "frameP95": 16.8
+        },
+        "cut": {
+          "drawP95": 5.7,
+          "frameP95": 16.7
+        }
+      }
+    },
+    {
+      "key": "kapok",
+      "id": "42",
+      "width": 390,
+      "before": {
+        "rotate": {
+          "drawP95": 0.6,
+          "frameP95": 16.7
+        },
+        "play": {
+          "drawP95": 7.9,
+          "frameP95": 16.8
+        },
+        "cut": {
+          "drawP95": 4.5,
+          "frameP95": 16.7
+        }
+      },
+      "after": {
+        "rotate": {
+          "drawP95": 1,
+          "frameP95": 16.7
+        },
+        "play": {
+          "drawP95": 3,
+          "frameP95": 16.7
+        },
+        "cut": {
+          "drawP95": 5.9,
+          "frameP95": 16.7
+        }
+      }
+    },
+    {
+      "key": "rambutan",
+      "id": "42",
+      "width": 390,
+      "before": {
+        "rotate": {
+          "drawP95": 0.7,
+          "frameP95": 16.8
+        },
+        "play": {
+          "drawP95": 2.7,
+          "frameP95": 16.7
+        },
+        "cut": {
+          "drawP95": 4.2,
+          "frameP95": 16.7
+        }
+      },
+      "after": {
+        "rotate": {
+          "drawP95": 0.6,
+          "frameP95": 16.8
+        },
+        "play": {
+          "drawP95": 2.1,
+          "frameP95": 16.7
+        },
+        "cut": {
+          "drawP95": 4.2,
+          "frameP95": 16.7
+        }
+      }
+    },
+    {
+      "key": "jackfruit",
+      "id": "42",
+      "width": 390,
+      "before": {
+        "rotate": {
+          "drawP95": 0.4,
+          "frameP95": 16.7
+        },
+        "play": {
+          "drawP95": 2.3,
+          "frameP95": 16.7
+        },
+        "cut": {
+          "drawP95": 5.2,
+          "frameP95": 16.7
+        }
+      },
+      "after": {
+        "rotate": {
+          "drawP95": 0.5,
+          "frameP95": 16.7
+        },
+        "play": {
+          "drawP95": 2.1,
+          "frameP95": 16.8
+        },
+        "cut": {
+          "drawP95": 4.9,
+          "frameP95": 16.7
+        }
+      }
+    },
+    {
+      "key": "banksia",
+      "id": "42",
+      "width": 390,
+      "before": {
+        "rotate": {
+          "drawP95": 0.7,
+          "frameP95": 16.7
+        },
+        "play": {
+          "drawP95": 2.6,
+          "frameP95": 16.7
+        },
+        "cut": {
+          "drawP95": 3.7,
+          "frameP95": 16.8
+        }
+      },
+      "after": {
+        "rotate": {
+          "drawP95": 0.8,
+          "frameP95": 16.7
+        },
+        "play": {
+          "drawP95": 2.3,
+          "frameP95": 16.8
+        },
+        "cut": {
+          "drawP95": 6.2,
+          "frameP95": 16.8
+        }
+      }
+    },
+    {
+      "key": "chestnut",
+      "id": "42",
+      "width": 390,
+      "before": {
+        "rotate": {
+          "drawP95": 0.5,
+          "frameP95": 16.7
+        },
+        "play": {
+          "drawP95": 2.6,
+          "frameP95": 16.8
+        },
+        "cut": {
+          "drawP95": 4.8,
+          "frameP95": 16.7
+        }
+      },
+      "after": {
+        "rotate": {
+          "drawP95": 0.8,
+          "frameP95": 16.8
+        },
+        "play": {
+          "drawP95": 2.5,
+          "frameP95": 16.7
+        },
+        "cut": {
+          "drawP95": 5.5,
+          "frameP95": 16.8
+        }
+      }
+    }
+  ]
+}

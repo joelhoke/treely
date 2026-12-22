@@ -66,7 +66,11 @@ function attachment(study:Study,name:string){
 }
 
 export function fruitMorph(a:Shot,b:Shot,direction:Direction){
-  const ready=(s:Shot)=>s.frame.attached&&!s.frame.wilt&&s.frame.shed===1&&!s.study.moveCut
+  // A latitude morph cannot carry hinged walls, polygonal cells or
+  // attached fibers. Rotate and dissolve those specimens as a whole.
+  const ready=(s:Shot)=>s.frame.attached&&!s.frame.wilt&&s.frame.shed===1&&!s.study.moveCut&&
+    s.study.tissues[0]?.mesh.name==='Skin'&&
+    !s.study.head.children.some(m=>m instanceof T.Mesh&&m.geometry.hasAttribute('color'))
   if(!ready(a)||!ready(b))return
   const skin=(s:Shot)=>s.study.tissues[0].mesh.geometry.attributes
   if(skin(a).position.count!==skin(b).position.count||Math.round(1/skin(a).uv.getX(1))%4)return

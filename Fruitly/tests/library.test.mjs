@@ -13,8 +13,10 @@ import {randomSource} from '../../src/engine/tree.ts'
 import {comparison,defaultSeason,latestHarvest,timeline} from '../season.ts'
 import {replayQuery,restoreMember,savedTree} from '../record.ts'
 import {sectionLimit,surfaceDepth} from '../slice.ts'
+import {fruitMorph} from '../turn.ts'
 import {specimen} from '../../src/render/fruitly/specimen.ts'
 import {direction} from '../../src/render/fruitly/cut.ts'
+import {contour} from '../../src/render/fruitly/morphology.ts'
 
 const byKey=key=>varieties.find(v=>v.key===key)
 const extra=varieties.filter(v=>v.profile)
@@ -275,8 +277,12 @@ test('Exposed rimu seed, individual sandbox chambers and paired woody lips have 
       model.moveCut({...cut,tilt:90})
       assert.equal(model.head.children.filter(o=>o.name==='Kernel · section').length,14)
     }else{
-      assert.equal(parts(key==='banksia'?'Follicle lip':'Bract pair').length,2*parts('Scale seed').length)
-      assert.ok(parts('Wing').length>0)
+      const chambers=parts('Socket lining').length
+      assert.ok(chambers>0)
+      assert.equal(parts(key==='banksia'?'Follicle lip':'Bract pair').length,2*chambers)
+      assert.equal(parts('Scale seed').length,(key==='banksia'?2:1)*chambers)
+      assert.equal(parts('Seed separator').length,key==='banksia'?chambers:0)
+      assert.equal(parts('Wing').length,h.seeds)
       assert.ok(!h.v.profile.cone)
     }
     model.dispose()
@@ -291,8 +297,216 @@ test('Opening capsules expose fibers and arils, then release the seeds',async()=
       const count=name=>model.tissues.filter(t=>t.mesh.name===name).length
       assert.equal(count(key==='traveler'?'Blue aril':'Floss'),stage<7?h.seeds:0)
       assert.equal(count('Seed coat'),stage<7?h.seeds:0)
-      if(stage>6)assert.ok(count('Valve')>=3)
+      const valves={silkFloss:5,kapok:5,aspen:3,willow:2,euphrates:3,traveler:3}
+      assert.equal(count('Valve'),valves[key])
+      if(key!=='traveler')assert.equal(model.head.children.filter(o=>o.name==='Seed floss').length,stage<7?h.seeds:0)
       model.dispose()
     }
   }
+})
+
+test('Open stops keep the same seeds and cuts until the release day',async()=>{
+  for(const [key,valves,contents] of [['chestnut',4,3],['beech',4,2],['lenga',2,1],['money',5,13],['bottle',2,6],['nutmeg',2,1]]){
+    const h=await ripe(byKey(key))
+    const day=dayForStage(h,h.openStage)
+    assert.ok(h.ripe<day&&day<h.release)
+    assert.ok(h.events.some(e=>e.d===day&&e.title.startsWith('Open with')))
+    assert.equal(sample(h,h.ripe).opening,0)
+    assert.equal(sample(h,day).opening,1)
+    assert.equal(sample(h,day).attached,true)
+    assert.equal(sample(h,day).released,false)
+    const section=[cut,{rotation:67,tilt:31,depth:.05}]
+    const at=(when,cuts=section)=>specimen(sample(h,when),maps,cuts,true)
+    const names=o=>o.tissues.map(t=>t.mesh.name)
+    const check=(o,n)=>{
+      assert.equal(names(o).filter(x=>x==='Valve').length,valves)
+      assert.equal(names(o).filter(x=>x==='Nut shell'||x==='Seed coat').length,n)
+      assert.equal(names(o).filter(x=>x==='Kernel').length,n)
+      assert.ok(!names(o).includes('Skin'))
+    }
+    const open=at(day),empty=at(h.release),clear=at(h.release,null),rewind=at(day)
+    check(open,contents);check(empty,0);check(clear,0);check(rewind,contents)
+    const strand=key==='chestnut'?'Burr needles':key==='beech'?'Cup bristles':key==='bottle'?'Follicle hairs':null
+    if(strand){
+      const fibers=o=>o.head.getObjectByName(strand)
+      assert.ok(fibers(empty)&&fibers(clear))
+      assert.deepEqual(fibers(open).geometry.attributes.position.array,fibers(rewind).geometry.attributes.position.array)
+      assert.ok(!open.contact.includes(fibers(open)))
+      assert.ok(fibers(open).geometry.drawRange.count<=fibers(open).geometry.index.count)
+    }
+    if(key==='beech')assert.ok(sample(h,h.release).attached)
+    if(key==='lenga')assert.ok(!open.head.getObjectByName('Cup bristles'))
+    for(const o of [open,empty,clear,rewind])o.dispose()
+  }
+})
+
+test('A held opening is reserved for successful, naturally exposing studies',async()=>{
+  for(const key of ['horse','macadamia','durian','sausage','baobab','whitebark','sandbox','kauri','lebanon','gala']){
+    const h=await ripe(byKey(key))
+    assert.equal(h.openStage,null,key)
+    assert.equal(sample(h,dayForStage(h,6.8)).opening,0,key)
+    if(['kauri','lebanon'].includes(key)){
+      const release=specimen(sample(h,h.release),maps,cut,true)
+      assert.ok(release.head.getObjectByName('Cone axis'))
+      assert.ok(!release.head.getObjectByName('Cone scale group'))
+      release.dispose()
+    }
+  }
+  for(const key of ['beech','money','pine']){
+    const h=await ripe(byKey(key))
+    const failed=Array.from({length:60},(_,i)=>develop(h.v,h.c,individual(i+1))).find(x=>x.reason)
+    assert.ok(failed)
+    assert.equal(failed.openStage,null)
+    assert.ok(!failed.events.some(e=>e.title.startsWith('Open with')))
+  }
+})
+
+test('Every opening shortcut shows occupied chambers until release',async()=>{
+  const exposing=extra.filter(v=>['valves','scales'].includes(v.profile.opening))
+  for(const v of exposing){
+    const h=await ripe(v)
+    assert.equal(h.openStage,6.8,v.key)
+    const open=sample(h,dayForStage(h,h.openStage))
+    assert.equal(open.opening,1,v.key)
+    assert.equal(open.released,false,v.key)
+    const seeds=frame=>{
+      const o=specimen(frame,maps,null,true)
+      const n=o.tissues.filter(t=>['Scale seed','Nut shell','Seed coat'].includes(t.mesh.name)).length
+      o.dispose()
+      return n
+    }
+    assert.equal(seeds(open),h.seeds,v.key)
+    assert.equal(seeds(sample(h,h.release)),0,v.key)
+  }
+})
+
+test('Hinged surfaces, cell rinds and strands turn with their entire specimen',async()=>{
+  for(const key of ['chestnut','sheoak','jackfruit','rambutan','palm']){
+    const h=await ripe(byKey(key)),frame=sample(h,h.ripe)
+    const study=specimen(frame,maps,null,true)
+    const shot={study,frame,camera:new T.PerspectiveCamera(),target:study.center()}
+    assert.equal(fruitMorph(shot,shot,1),undefined,key)
+    study.dispose()
+  }
+})
+
+test('Pod seeds fit within the closed wall and stay on their valve as it swings',async()=>{
+  for(const key of ['traveler','money','jellyfish','joshua','jacaranda','thorn','ipe','judas']){
+    const h=await ripe(byKey(key)),p=h.v.profile
+    const seats=day=>{
+      const f=sample(h,day),o=specimen(f,maps,null,true)
+      const parts=name=>o.tissues.filter(t=>t.mesh.name===name).map(t=>t.mesh)
+      const valves=parts('Valve')
+      const points=parts(key==='traveler'?'Blue aril':'Seed coat').map((m,i)=>{
+        const valve=valves[i%valves.length]
+        valve.updateMatrix();m.updateMatrix()
+        if(!f.opening){
+          const pos=m.geometry.attributes.position,pt=new T.Vector3()
+          for(let j=0;j<pos.count;j++){
+            pt.fromBufferAttribute(pos,j).applyMatrix4(m.matrix)
+            const y=2*pt.y/f.height
+            const cx=.04*h.skew*y+(['beaded','flat'].includes(p.shape)?.12*(y*y-.5):0)
+            const x=pt.x/f.width-cx,z=pt.z/(f.width*p.depth)
+            const edge=contour(f,Math.atan2(z,x),y,true)
+            assert.ok(Math.hypot(x,z)<Math.hypot(edge[0]-cx,edge[2]/p.depth),key+' seed breaks through the wall')
+          }
+        }
+        return m.position.clone().applyMatrix4(valve.matrix.clone().invert())
+      })
+      o.dispose()
+      return points
+    }
+    const closed=seats(h.ripe),open=seats(dayForStage(h,h.openStage))
+    assert.equal(closed.length,h.seeds,key)
+    open.forEach((point,i)=>assert.ok(point.distanceTo(closed[i])<1e-6,key+' detached from its valve'))
+  }
+})
+
+test('Short fray stays on the surviving faces and out of stroke targets',async()=>{
+  const angle={rotation:63,tilt:32,depth:.11}
+  for(const key of ['palm','mango','jackfruit','baobab','sausage','chestnut','bottle','kapok']){
+    const h=await ripe(byKey(key)),f=sample(h,h.ripe),radius=f.width/2
+    const o=specimen(f,maps,[cut,angle],true)
+    const tips=()=>o.head.children.filter(c=>c.name==='Cut fibers')
+    const read=()=>tips().map(m=>Array.from(m.geometry.attributes.position.array))
+    const start=read()
+    assert.ok(start.length,key+' has cut fibers')
+    for(const obj of tips()){
+      assert.ok(!o.contact.includes(obj))
+      assert.equal(obj.material.clippingPlanes.length,1)
+      const pos=obj.geometry.getAttribute('position')
+      for(let i=0;i<pos.count;i++){
+        const pt=new T.Vector3().fromBufferAttribute(pos,i)
+        const distance=[cut,angle].map(p=>direction(p).dot(pt)/radius-p.depth)
+        assert.ok(Math.max(...distance)<.035,key+' fray length')
+        if(i%9===0)assert.ok(Math.max(...distance)<.004,key+' roots remain on retained surfaces')
+      }
+    }
+    o.moveCut({...angle,depth:-.12})
+    o.moveCut(angle)
+    assert.deepEqual(read(),start,key+' restores exact fray on both cuts')
+    o.dispose()
+  }
+})
+
+test('The first severed segment ends a curl even when its tip crosses back',async()=>{
+  const {Fibers,trimFibers}=await import('../../src/render/fruitly/fibers.ts')
+  const group=new Fibers(4),tint=new T.Color('#ffffff')
+  group.strand(t=>new T.Vector3(t,0,Math.cos(t*2*Math.PI)),.02,tint,tint)
+  const g=group.geometry(),mesh=new T.Mesh(g,new T.MeshStandardMaterial())
+  const plane=new T.Plane(new T.Vector3(0,0,1),.01)
+  const update=trimFibers(mesh,[plane])
+  update()
+  assert.equal(mesh.geometry.drawRange.count,g.index.count/2)
+  plane.negate();update()
+  assert.equal(mesh.geometry.drawRange.count,0)
+  plane.constant=2;update()
+  assert.equal(mesh.geometry.drawRange.count,g.index.count)
+  assert.deepEqual(mesh.geometry.index.array,g.index.array)
+  g.dispose();mesh.geometry.dispose();mesh.material.dispose()
+})
+
+test('Whole drops keep their contents and shed structures leave only their attachment',async()=>{
+  for(const key of ['cassia','baobab','sausage','tamarind','horse','durian','guanacaste']){
+    const h=await ripe(byKey(key))
+    const layers=d=>{
+      const o=specimen(sample(h,d),maps,cut,true)
+      const names=o.tissues.filter(t=>t.layer<9).map(t=>t.mesh.name)
+      o.dispose()
+      return names
+    }
+    assert.deepEqual(layers(h.release),layers(h.ripe),key)
+  }
+  for(const key of ['gum','mountainAsh','bottlebrush','rainbow','ohia','pohutukawa']){
+    const h=await ripe(byKey(key))
+    for(const d of [h.ripe,dayForStage(h,6.8),h.release]){
+      const o=specimen(sample(h,d),maps,cut,true)
+      const count=name=>o.tissues.filter(t=>t.mesh.name===name).length
+      assert.equal(count('Hard wall'),1)
+      assert.ok(count('Valve')>=3)
+      assert.equal(count('Seed coat'),d<h.release?h.seeds:0)
+      o.dispose()
+    }
+  }
+})
+
+test('Detailed fibers and adjoining cells are consistent across close-up placements',async()=>{
+  for(const [key,part] of [['rambutan','Recurved hairs'],['palm','Coir'],['chestnut','Burr needles'],['beech','Cup bristles'],['jackfruit','Skin'],['redhaven','Down']]){
+    const h=await ripe(byKey(key)),f=sample(h,h.ripe)
+    const a=specimen(f,maps,null,true),b=specimen(f,maps,null,'shoot',1,true)
+    // Opening burrs have one batch on each moving valve.
+    const parts=o=>o.head.getObjectsByProperty('name',part).map(m=>m.geometry)
+    const first=parts(a),second=parts(b)
+    assert.equal(first.length,second.length,key)
+    assert.ok(first.reduce((n,g)=>n+g.getAttribute('position').count,0)>5000,key)
+    for(const [i,g] of first.entries())for(const attr of ['position','color','normal']){
+      const buf=g.getAttribute(attr).array
+      assert.ok(buf.every(Number.isFinite),key+' '+attr)
+      assert.deepEqual(buf,second[i].getAttribute(attr).array)
+    }
+    a.dispose();b.dispose()
+  }
+  const h=await ripe(byKey('fantasia')),o=specimen(sample(h,h.ripe),maps,null,true)
+  assert.ok(!o.head.getObjectByName('Down'))
+  o.dispose()
 })

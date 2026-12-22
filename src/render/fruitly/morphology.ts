@@ -16,6 +16,12 @@ export function contour(f:Frame,a:number,y:number,detail=false):[number,number,n
       if(v.kind==='avocado')r=s*(v.key==='hass'?.96-.175*y:.921-.25*y-.09*y*y)
       if(v.kind==='commonFig')r=pow(s,.86)*(.92-.31*y-.15*y*y)
       x=(v.kind==='avocado'?.02:.048)*y*y
+      if(v.kind==='cashew'){
+        const rib=.04*cos(5*angle+.48*y)
+        r=pow(s,.67)*(.935-.355*y+rib-.085*y*y)
+        b+=.088*pow(Math.max(0,-y),11)
+        x=.014*y*y
+      }
       break
     case 'seam':
       r=pow(s,.83)*(1+.09*y-.105*pow(Math.max(0,cos(angle)),33))
@@ -23,18 +29,25 @@ export function contour(f:Frame,a:number,y:number,detail=false):[number,number,n
       break
     case 'heart':r=pow(s,.91)*(1+.33*y-.17*y*y);break
     case 'ribbed':{
-      const n=v.kind==='cacao'?10:v.kind==='sandbox'?12:v.kind==='palm'||v.kind==='hevea'?3:v.kind==='barringtonia'?4:v.kind==='durian'?5:6
+      const n=v.kind==='cacao'?10:v.kind==='sandbox'?12:v.kind==='palm'||v.kind==='hevea'?3:v.kind==='barringtonia'?4:v.kind==='durian'||v.kind==='money'?5:6
       const lobes=cos(n*angle+y*.42)
       r=pow(s,v.kind==='cacao'?1.18:.8)*(1-.053*lobes+.024*cos(n*angle*2+y*.84)+.06*y)
       break
     }
     case 'star':r=pow(s,.73)*(.65+.35*pow(.5+.5*cos(5*angle),3));break
-    case 'tube':r=pow(s,.18)*(.98+.018*cos(p.seeds*PI*y));break
+    case 'tube':
+      if(v.kind==='sausage'){
+        r=pow(s,.34)*(.94+.057*sin(4*y-.6)+.014*cos(7*angle+.54*y))
+        x=.095*y*y-.04
+      }else r=pow(s,.18)*(.98+.018*cos(p.seeds*PI*y))
+      break
     case 'flat':
     case 'beaded':
       r=pow(s,.53)*(p.shape==='flat'?1:.86+.14*cos(PI*y*p.seeds))
       x=.12*(y*y-.5);break
-    case 'taper':r=pow(s,1.19)*(1+.21*y);break
+    case 'taper':
+      r=v.kind==='lenga'?pow(s,1.06)*(.83+.166*y+.069*cos(2*angle-1.14*y)):pow(s,1.19)*(1+.21*y)
+      break
     case 'spindle':r=pow(s,1.31);break
     case 'plate':r=pow(s,.86);break
     case 'lobed':r=pow(s,.8)*(1-.27*pow(abs(sin(a)),7));break
@@ -44,6 +57,11 @@ export function contour(f:Frame,a:number,y:number,detail=false):[number,number,n
     case 'cone':r=pow(s,.88)*(1+.26*y);break
     case 'oval':r=pow(s,.87);break
   }
+  if(v.kind==='pomegranate')r=pow(s,.78)*(.977+.026*cos(6*angle)+.027*y)
+  if(v.kind==='money')r=pow(s,1.12)*(.96-.14*y+.049*cos(5*angle-.46*y))
+  if(v.kind==='horse')r=pow(s,.89)*(1-.034*pow(.5+.5*cos(3*angle+.21*y),22))
+  if(v.kind==='palm')r=pow(s,.95)*(1-.12*y-.035*cos(3*angle))
+  if(v.kind==='jackfruit')r=pow(s,.59)*(.964-.062*y+.016*sin(6*angle+2*y))
   // Leave the distal end for rimu's exposed seed, as in Treely's organ view.
   if(v.kind==='rimu')b=.15+.7*b
   const ripple=.012*sin(3*a+phase+2*y)+.009*cos(5*a+phase)-f.wilt*.028*cos(15*a+4*y)

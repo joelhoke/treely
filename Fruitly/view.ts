@@ -368,7 +368,11 @@ export class View {
     // Regenerate the complete, uncut surface. No section-only shaders or planes
     // should be serialized, including the hidden side of the stalk.
     const intact=specimen(frame,this.maps!,null,true,1,true,false)
-    intact.tissues[0].mesh.material.map=this.maps!.body.color
+    // A valve or follicle can be the first solid. Only replace the
+    // procedural skin's pigment with the portable, baked color map.
+    for(const {mesh} of intact.tissues){
+      if(mesh.material.map===this.maps!.body.pigment)mesh.material.map=this.maps!.body.color
+    }
     intact.root.rotation.copy(this.study.root.rotation)
     try{
       g.add(intact.root)

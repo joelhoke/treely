@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {fibrous,fray,trimFibers} from './fibers.js'
 import {tissueGLSL} from './tissues.js'
 export interface Cut {tilt:number;rotation:number;depth:number}
 export type Tissue={mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>;color:T.Color;layer:number;ellipsoid?:number}
@@ -323,6 +324,9 @@ const fragmentShader=`
  }
 `
 const tissueKinds:Record<string,number>={
+  'Cup lining':14,'Pod lining':14,'Husk fiber':14,'Dry pulp':14,'Pulp fiber':14,'Stone fiber':14,Rag:14,
+  Liquid:13,Mace:13,'Socket lining':9,'Seed separator':12,'Nut shell':9,Nut:9,'Hard wall':9,'Seed bed':12,'Pulp chamber':5,
+  'Seed scar':10,
   Floss:14,'Blue aril':13,'Exposed seed':9,'Chamber wall':9,'Follicle lip':9,'Bract pair':9,
   'Cone axis':9,'Cone scale':9,Valve:9,Cup:9,'Cup scale':9,Spine:9,'Fruit wall':12,'Seed coat lining':9,
   'Floret pulp':1,Aril:13,Pulp:13,Bean:10,Cotyledon:10,'Inner flower':6,Achene:6,'Scale seed':10,
@@ -339,17 +343,41 @@ export function section(head:T.Group,all:Tissue[],radius:number,phase:number,cut
   // The exterior is clipped by every plane. Each section fills one plane
   // and is itself clipped by the others, including faces from earlier cuts.
   const local=cuts.map(()=>new T.Plane()),world=local.map(p=>p.clone())
+  const trim:(()=>void)[]=[]
   head.traverse(o=>{
-    if(o instanceof T.Mesh)o.material.clippingPlanes=world
+    if(!(o instanceof T.Mesh))return
+    o.material.clippingPlanes=world
+    const update=trimFibers(o,local)
+    if(update)trim.push(update)
   })
   const cavities=all.filter(t=>t.mesh.name==='Chamber cavity').map(({mesh})=>{
     mesh.updateMatrix()
     return mesh.matrix.clone().invert()
   })
   const layers=local.map((plane,i)=>sectionFace(head,all,radius,phase,cavities,plane,world.filter((_,j)=>j!==i),detail))
+  const fuzzy=detail&&all.some(t=>fibrous.has(t.mesh.name))
+  const tips=new Map<number,T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>>()
   function move(next:Cut|readonly Cut[]){
-    if('depth' in next)layers[layers.length-1](next)
-    else next.forEach((cut,i)=>layers[i](cut))
+    if('depth' in next)layers[layers.length-1].move(next)
+    else next.forEach((cut,i)=>layers[i].move(cut))
+    for(const update of trim)update()
+    if(fuzzy)layers.forEach(({faces},i)=>{
+      const old=tips.get(i)
+      // Section meshes can leave and re-enter the cut. Recover anatomical
+      // order so a depth round trip emits the same strand buffer.
+      const patches=all.filter(t=>faces.has(t)).map(t=>({mesh:t.mesh,layer:t.layer,geometry:faces.get(t)!.geometry}))
+      const g=fray(patches,local[i],local.filter((_,j)=>i!==j),radius,phase)
+      if(old){
+        old.geometry.dispose()
+        if(g)old.geometry=g
+        else{old.removeFromParent();old.material.dispose();tips.delete(i)}
+      }else if(g){
+        const tipsMesh=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,
+          roughness:.83,clippingPlanes:world.filter((_,j)=>j!==i)}))
+        tipsMesh.name='Cut fibers';tipsMesh.renderOrder=40
+        head.add(tipsMesh);tips.set(i,tipsMesh)
+      }
+    })
   }
   function update(){
     head.updateWorldMatrix(true,false)
@@ -362,15 +390,16 @@ function sectionFace(head:T.Group,all:Tissue[],radius:number,phase:number,caviti
     plane:T.Plane,others:T.Plane[],detail?:Detail){
   const light=detail?{...T.UniformsUtils.clone(T.UniformsLib.lights),cells:{value:detail.cells},
     planeNormal:{value:plane.normal},swell:{value:detail.swell},stain:{value:detail.stain??0}}:{}
+  const hollowLayer=all.find(t=>t.mesh.name==='Chamber cavity')?.layer??0
   const uniforms={...light,citrus:{value:all.some(t=>t.mesh.name==='Pith')},
     radius:{value:radius},halfHeight:{value:detail?.halfHeight??radius},
-    phase:{value:phase},pome:{value:cavities.length===5},hollow:{value:cavities.length===1},
+    phase:{value:phase},pome:{value:cavities.length===5},
     cavity:{value:Array.from({length:5},(_,i)=>cavities[i]??new T.Matrix4())}}
   // Reuse the specimen, its materials and clipping plane throughout a sweep.
   // Only the contours intersected by the moving plane need fresh triangles.
   const faces=new Map<Tissue,T.Mesh<T.BufferGeometry,T.ShaderMaterial>>()
   let last:Cut|undefined
-  return (cut:Cut)=>{
+  return {faces,move(cut:Cut){
     if(last===cut)return
     last=cut
     plane.normal.copy(direction(cut)).negate()
@@ -390,7 +419,7 @@ function sectionFace(head:T.Group,all:Tissue[],radius:number,phase:number,caviti
         const kind=tissueKinds[mesh.name]??(layer===6?6:0)
         const m=new T.ShaderMaterial({defines:{...(juice?{JUICE:1}:{}),...(detail?{DETAIL:1}:{})},
           lights:!!detail,vertexShader,fragmentShader,clipping:true,clippingPlanes:others,
-          uniforms:{...uniforms,tissue:{value:color},kind:{value:kind},
+          uniforms:{...uniforms,hollow:{value:cavities.length===1&&layer<hollowLayer},tissue:{value:color},kind:{value:kind},
             ...(detail?{toTissue:{value:juice?mesh.userData.segmentSpace:mesh.matrix.clone().invert()}}:{})},
           // Interior faces are coplanar. Write the silhouette once, then
           // composite tissues in anatomical order without a depth race.
@@ -405,5 +434,5 @@ function sectionFace(head:T.Group,all:Tissue[],radius:number,phase:number,caviti
         head.add(face);faces.set(tissue,face)
       }
     }
-  }
+  }}
 }

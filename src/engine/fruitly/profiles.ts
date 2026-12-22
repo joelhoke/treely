@@ -16,6 +16,8 @@ type Anatomy='stone'|'pome'|'berry'|'seed'|'aril'|'beans'|'fig'|'multiple'|'aggr
 type Shape='round'|'pear'|'seam'|'ribbed'|'star'|'oval'|'plate'|'beaded'|'tube'|'taper'|'spindle'|'lobed'|'heart'|'nut'|'wing'|'cone'|'flat'|'hook'
 export interface Profile {
   anatomy:Anatomy,surface:Surface,shape:Shape,seeds:number,days:number,retain:number,
+  // Separating scales, exposing seeds and shedding the carrier are different events.
+  opening:'none'|'valves'|'scales'|'burst',remnant:'whole'|'cup'|'case'|'axis'|'shed',
   cone:boolean,releaseSeeds:boolean,site:'stem'|'limb'|'terminal'|'crown',
   petals:number,flowerSize:number,cluster:number,latitude:number,biome:string,
   seedLength:number,depth:number,density:number,sources:string[][]
@@ -91,11 +93,14 @@ group(trait('capsule','ribbed','wood',3,120,16),'frankincense hevea')
 group(trait('capsule','ribbed','grain',12,147,34),'jellyfish')
 group(trait('capsule','ribbed','wood',14,147,34),'sandbox')
 group(trait('capsule','tube','grain',45,273,78),'sausage')
-group(trait('aggregate','cone','wood',22,247,420),'banksia sheoak')
+group(trait('aggregate','cone','wood',32,247,420),'banksia')
+group(trait('aggregate','cone','wood',56,247,420),'sheoak')
 group(trait('nut','nut','wax',1,151,25),'oak cork liveOak')
 group(trait('husk','round','wood',17,433,34),'brazil')
 group(trait('husk','round','spines',1,140,15),'horse')
-group(trait('husk','taper','spines',2,126,13),'beech chestnut lenga')
+group(trait('husk','taper','spines',2,126,13),'beech')
+group(trait('husk','round','spines',3,126,13),'chestnut')
+group(trait('husk','taper','grain',1,126,13),'lenga')
 group(trait('husk','seam','grain',1,209,19),'macadamia')
 group(trait('wing','wing','silk',1,134,34),'maple japanese bigleaf apitong lime hornbeam tabaquillo')
 group(trait('aggregate','spindle','silk',24,106,35),'birch paperBirch')
@@ -130,6 +135,17 @@ const cues:Record<Anatomy,string>={
 }
 // Follow the structures illustrated by Treely's close-ups and dispersal view.
 const features:Partial<Record<Form,string>>={
+  beech:'Four bristly valves part around two triangular nuts. The empty cup can hang on the twig.',
+  lenga:'Two smooth, twisting valves cradle a single narrow, three-sided nut.',
+  chestnut:'Dense branching spines surround a soft lining. The burr opens around a cluster of glossy nuts.',
+  horse:'Widely spaced stout spines cover a green case around one glossy conker.',
+  bottle:'The dark follicle opens along one seam. Fine hairs line the pockets around the yellow seeds.',
+  money:'Five woody valves peel back to expose rows of brown seeds.',
+  sausage:'This heavy fruit falls whole. A section reveals seeds embedded in fibrous pulp inside a thick wall.',
+  nutmeg:'Two fleshy valves part around a dark seed wrapped in the red strands of mace.',
+  mango:'Fibers fan out from the flattened stone into the flesh.',
+  jackfruit:'Adjoining raised cells cover the rind. Yellow bulbs and fibrous strands surround a stout core.',
+  rambutan:'Long, flexible hairs taper to pale curled tips above a thin rind and pale aril.',
   rimu:'A single exposed seed develops at the tip of a red fleshy receptacle.',
   silkFloss:'Five valves part around dark seeds packed in white floss.',
   kapok:'Silky fibers surround the seeds inside the dry capsule.',
@@ -145,14 +161,21 @@ function fromTree(p:Tree):Variety[]{
   const cone=t.anatomy==='cone'||t.anatomy==='fleshyCone'
   const site=kind==='palm'||p.origin.route==='palm'||kind==='traveler'?'crown':d?.site??'limb'
   const petals=cone||t.anatomy==='fig'?0:d?.petals??(['birch','maple','oak','willow'].includes(kind)?0:5)
-  const releaseSeeds=t.anatomy==='cone'||['pods','capsule','aggregate'].includes(t.anatomy)&&!['tamarind','cassia','sausage','baobab','grandidier','guanacaste'].includes(kind)
+  const dryCarrier=t.anatomy==='cone'||['pods','capsule','aggregate'].includes(t.anatomy)&&!['tamarind','cassia','sausage','baobab','grandidier','guanacaste'].includes(kind)
+  const carrier=dryCarrier&&!['mopane','fernTree','khejri','winterThorn','kowhai'].includes(kind)
+  const releaseSeeds=carrier||['beech','chestnut','lenga','nutmeg'].includes(kind)
+  const axis=['lebanon','norfolk','parana','kauri','wollemi','sycamore','tulip','birch','paperBirch'].includes(kind)
+  const burst=['sandbox','hevea'].includes(kind)
+  const opening=!releaseSeeds||axis||kind==='whitebark'?'none':burst?'burst':
+    ['aggregate','cone'].includes(t.anatomy)?'scales':'valves'
+  const remnant=t.anatomy==='nut'?'cup':!releaseSeeds?'whole':axis?'axis':burst?'shed':'case'
   const depth=t.shape==='plate'?.42:t.shape==='flat'?.23:t.shape==='wing'?.4:kind==='mango'?.78:1
   // Keep two independently identified flowers on a cacao cushion. The
   // trunk angle and local slot both participate in the saved address.
   const paired=['maple','japanese','bigleaf','plumeria','cacao'].includes(kind)
   const cluster=paired?2:site==='stem'||width>105||length>240?1:width<24?4:2
-  const profile:Profile={...t,site,cone,petals,releaseSeeds,depth,latitude:p.location.latitude,biome:p.origin.biome,
-    density:cone?.42:t.anatomy==='wing'?.21:releaseSeeds?.53:t.anatomy==='coconut'?.69:1,
+  const profile:Profile={...t,site,cone,petals,releaseSeeds,opening,remnant,depth,latitude:p.location.latitude,biome:p.origin.biome,
+    density:cone?.42:t.anatomy==='wing'?.21:dryCarrier?.53:t.anatomy==='coconut'?.69:1,
     cluster,
     flowerSize:Math.min((d?.diameter??width*.001)*500,Math.max(3,width*.7),54),
     seedLength:p.origin.mm,sources:p.refs.slice(0,3)}

@@ -21,7 +21,7 @@ In Treely, open **Inspect** and scroll past the 3D shoot and fun fact to **Close
 
 Choose **Play lifecycle** or press Space with the specimen focused to start at the bud. The camera frames the blossom and adjusts as fruit develops. Drag to turn the specimen or scroll or pinch to zoom. Either action gives you control of the camera through pause and resume. A full replay frames the specimen again. Use the recenter button or **R** to ease back to the original view. Drag or zoom to interrupt the move. With reduced motion enabled, the camera returns immediately.
 
-Drag slowly and then flick the specimen to see the leaf tip trail your movement and settle. Switching varieties, seeds or weather turns the model and returns to your viewing angle and zoom. Whole fruits change shape as they turn, including their stems and leaves. Blossoms, failed fruit and sections use a rotating dissolve. Reduced motion skips the turn and leaf sway.
+Drag slowly and then flick the specimen to see the leaf tip trail your movement and settle. Switching varieties, seeds or weather turns the model and returns to your viewing angle and zoom. Smooth fruits change shape as they turn, including their stems and leaves. Blossoms, failed fruit, sections and specimens with moving walls, cells or strands use a rotating dissolve. Reduced motion skips the turn and leaf sway.
 
 The timeline stays available after playback pauses or finishes. Switching varieties brings back **Play lifecycle**. Each stage gets equal space on the timeline. Read the date for elapsed time.
 
@@ -35,6 +35,10 @@ The timeline stays available after playback pauses or finishes. Switching variet
 **Varieties** opens the collection. Search by common name, scientific name or variety. Filter to **Fruit** or **Cones** and press Enter to open the first match. The arrows beside the variety number step through it. Each variety opens ripe in the most recent complete recorded season that supports a harvest for the current individual. During browsing, if that individual never ripens in this region, the studio announces a substitute seed. A study with a specified season keeps that season, including any loss. Use the die to enter a seed or pick a random individual. Open the season beside the arrows to change the weather while keeping that individual. **New crop** advances the flowering cycle and changes the starting traits, using a generated season if the following recorded year is unavailable. **Field notes** shows the event dates, modeled conditions, source links and a way to play a known survivor. This last action explicitly selects a different example when needed.
 
 ## Inspect a surface
+
+Open [sweet chestnut](http://127.0.0.1:5177/?variety=chestnut&growth=6.8) and turn the burr to see the needles, pale lining and glossy nuts together. For a study that opens before release, choose **Open with nuts** or **Open with seeds** in **Field notes** or **Development**. Make a cut, play through release, then drag the timeline back. The same nuts or seeds return to the same places. A fruit that drops whole, such as [sausage tree](http://127.0.0.1:5177/?variety=sausage&cut=0,0,0), keeps its contents.
+
+Compare the [scales, sockets and spines](validation/structures.jpg) and [interiors](validation/interiors.jpg). Look for short frayed ends along the sliced fibers of a mango stone or coconut husk. In a naturally open [bottle tree pod](http://127.0.0.1:5177/?variety=bottle&growth=6.8), longer hairs remain on the wall after the seeds are gone.
 
 [Compare Royal Gala in 2024 and 2019](http://127.0.0.1:5177/?variety=gala&individual=42&year=2024&other=2019&align=stage). Look for changes in the golden stripes, red blush and fine markings. The individual seed keeps the underlying shape recognizable. The location, year and weather seed give the peel a repeatable pattern, and light and moisture during ripening influence its color. These seasonal markings are simulated.
 
