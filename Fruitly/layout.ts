@@ -19,6 +19,7 @@ const dash=(id:string,label:string,min:number,max:number,step:number,help:string
 export const pane=(n:number)=>`<section class="pane" id="pane${n}">
   <div class="framing">
     <div class="paneHead" id="head${n}"></div>
+    <div class="releaseNote" id="releaseNote${n}" hidden></div>
     <div class="scale mono"></div>
   </div>
 </section>`

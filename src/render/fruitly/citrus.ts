@@ -195,7 +195,7 @@ function plan(h:History,p:Profile,small=false){
 type Plan=ReturnType<typeof plan>
 const plans=new WeakMap<History,{main:Plan;secondary?:Plan}>()
 
-export function citrusInterior(f:Frame,inside:T.MeshStandardMaterial,add:Add,detail:boolean,shape:Surfaces['shape']){
+export function citrusInterior(f:Frame,inside:T.MeshStandardMaterial,add:Add,detail:boolean,shape:Surfaces['shape'],seedsOnly=false){
   const {h,width,height,progress:t}=f
   const profile=profiles[h.v.key]??sweet
   let data=plans.get(h)
@@ -224,7 +224,7 @@ export function citrusInterior(f:Frame,inside:T.MeshStandardMaterial,add:Add,det
       place(name,shape,c,base+layer,0,y0,0,r,b,r)
     part(small?'Navel axis':'Citrus axis',shape(key+'axis',()=>g.column(detail)),'#fff0bd',2.5)
     const membrane=new T.Color('#ffefbf').lerp(color,.54*filled)
-    for(let i=0;i<g.n;i++){
+    if(!seedsOnly)for(let i=0;i<g.n;i++){
       const c=color.clone().multiplyScalar(.93+.083*sin(3*i+g.phase))
       if(profile.pigment)c.lerp(new T.Color('#ff8225'),ramp(t,.34,.81)*(.22+.21*cos(i*7+g.phase)))
       part(small?'Navel membrane':'Segment membrane',shape(key+'wall'+i,()=>g.wedge(i,true,detail)),membrane,0)

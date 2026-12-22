@@ -1,3 +1,4 @@
+import {feedsAfterLanding,feedsOnTree} from './fruitly/release.js'
 import {enclosedFlowers,hasFlight} from './traits.js'
 import {mix,smooth,type Specimen} from './tree.js'
 import type {Species} from './catalog.js'
@@ -107,7 +108,7 @@ export function replayParent(s:Specimen,t:number):Specimen{
   // When starting at fruit set, let the lens reach the woody capsule
   // before it opens. An earlier start still needs the full bloom cycle.
   const open=['traveler','silkFloss','sandbox','banksia'].includes(p.form)&&s.season>=.31&&s.season<.52
-  const season=mix(s.season,next,open?ramp(t,.16,.43):ramp(t,.005,.39))%1
+  const season=mix(s.season,next,open?ramp(t,.105,.292):ramp(t,.005,.282))%1
   return {...s,season,reproduction:reproductiveState(p.display,1,season),seasonName:seasonName(p,season)}
 }
 
@@ -120,6 +121,9 @@ export function releaseStage(s:Specimen,t:number,timing:ReplayTiming){
       const at=fruitDevelopment(s.model.species,replayParent(s,t).season)
       if(at.phase!=='Mature fruit')return phase(at.phase,at.phase==='Rest'?'The next flowering cycle begins on this branch.':at.note)
     }
+    if(t>.29&&feedsOnTree(f))return phase('Feeding',f==='cacao'?'Animals bite into the pod on the trunk and feed on the pulp. A bean comes free.':
+      stone.includes(f)?'The flesh is eaten on the tree. The pit stays intact.':'Feeding on the tree frees the seed.')
+    if(f==='sycamore')return phase('Breaking up','The dry head breaks apart. Each tiny fruit carries its seed and a tuft of hairs.')
     if(f==='silkFloss')return phase('Silk floss','The capsule opens. Fine white fibers surround the dark seeds.')
     if(f==='sandbox')return phase('Burst','As the capsule dries, its segments spring apart.')
     if(f==='banksia')return phase('Follicle','Two woody lips open to free a winged seed.')
@@ -146,11 +150,13 @@ export function releaseStage(s:Specimen,t:number,timing:ReplayTiming){
   if(o.kind==='float')return t<contactAt?phase('Falling','The fruit drops into the water.'):phase('Floating','The fruit drifts toward the shore.')
   if(f==='apitong'&&t<contactAt)return phase('Spinning','Two wings turn together above the fruit.')
   if(f==='sandbox'&&t<contactAt)return phase('Scattering','A flat seed flies clear of its chamber.')
-  // Keep one short caption through the brief impact before the cutaway.
+  // Keep one short caption through the brief impact before feeding or opening.
   if(timing.carrier&&sinceContact<.36){
     return phase(t<contactAt?'Falling':'Landing',f==='ginkgo'?'The fleshy seed drops to the ground.':'The fruit drops to the ground.')
   }
   if(t<contactAt){
+    if(f==='cacao')return phase('Bean','A bean leaves the bitten pod on the trunk.')
+    if(feedsOnTree(f)&&stone.includes(f))return phase('Pit','The pit falls with the seed protected inside.')
     if(o.kind==='cotton')return phase('Falling','The fibers catch the air and slow the fall.')
     if(o.kind==='samara')return phase('Falling','The wing spins around the seed, slowing its descent.')
     if(o.kind==='double')return phase('Falling','Thin wings catch the air and slow the fall.')
@@ -166,18 +172,19 @@ export function releaseStage(s:Specimen,t:number,timing:ReplayTiming){
   if(f==='oak'||f==='cork')return phase('Acorn','The shell protects the embryo. The root emerges first.')
   if(o.kind==='samara')return phase('Landing','The wing comes to rest beside the seed.')
   if(o.kind==='cotton')return phase('Landing','The seed settles among its silky fibers.')
+  if(f==='cacao')return phase('Landing','A moist bean can germinate soon after release.')
+  if(f==='banksia')return phase('Landing','The winged seed comes to rest on the soil.')
   if(f==='dragon')return phase('Landing','The seed rests on the soil. Its first shoot will be a narrow green spear.')
   if(!timing.carrier)return phase('Landing',o.description.split('. ')[0].replace(/\.$/,'')+'.')
-  if(f==='breadfruit')return phase('Multiple fruit','The fused flesh softens around a group of seeds. Follow one as it settles into the soil.')
-  if(f==='durian')return phase('Rind','The spiny rind splits into five sections, exposing seeds in fleshy arils.')
+  if(feedsAfterLanding(f))return phase(e<.67?'Feeding':pome.includes(f)?'Pip':stone.includes(f)?'Pit':'Seed',
+    pome.includes(f)?'Bites expose the core. Follow one pip as it comes free.':stone.includes(f)?'The flesh is eaten after the fruit falls. The pit stays intact.':'Feeding on the fallen fruit frees the seeds.')
+  if(f==='cassia'||f==='kowhai')return phase('Dry pod','The fallen pod breaks apart and releases its seeds.')
+  if(f==='durian')return phase('Rind','The spiny rind splits open, exposing the seeds inside.')
   if(f==='macadamia')return phase('Husk','The husk splits, leaving a hard round shell around the kernel.')
   if(f==='horse')return e<.64?phase('Capsule','The husk opens along seams to reveal the glossy conker.'):phase('Conker','The seed retains its large food reserves.')
-  if(f==='brazil'||f==='cacao')return e<.62?phase('Opened fruit',f==='brazil'?'Agoutis gnaw through the woody shell. This cutaway shows the exposed nuts.':'Animals can break the pod and feed on the pulp. This cutaway follows one bean.'):phase('Seeds',f==='brazil'?'Some cached seeds escape retrieval and germinate.':'A moist bean can germinate soon after release.')
+  if(f==='brazil')return e<.62?phase('Gnawing','An agouti gnaws through the woody fruit after it falls.'):phase('Seed','The agouti carries away an intact seed. Some cached seeds germinate.')
   if(f==='ginkgo')return e<.66?phase('Soft coat','The fleshy outer coat breaks down around the seed.'):phase('Stony coat','The resistant inner coat still protects the embryo.')
   if(f==='pomegranate')return phase('Arils','A split rind exposes the fleshy coverings around individual seeds.')
   if(e<.42)return phase('Softening','In this time-lapse, fallen fruit softens and its flesh begins to decay.')
-  if(pome.includes(f))return phase('Core','Pulp breaks down around the core, exposing several pips. Follow one as it settles.')
-  if(stone.includes(f))return phase('Stone','Flesh disappears around the hard stone. The seed remains inside it.')
-  if(f==='coffee')return phase('Coffee seeds','The pulp breaks down around two seeds, each still enclosed in parchment.')
-  return phase('Seed exposed',f==='avocado'?'Flesh softens around the large seed. Its cotyledons store food for the seedling.':'The flesh breaks down, exposing the seed within.')
+  return phase('Seed exposed','The flesh breaks down, exposing the seed within.')
 }

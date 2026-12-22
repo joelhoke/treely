@@ -678,9 +678,13 @@ async function continuity(){
       const moving=read(),played=+time.value>5160
       play.click()
       const paused=equal(moving,read())
-      seek(5960);play.click()
+      seek(6000)
+      const mature=equal(ripe,read())
+      seek(time.max)
+      const released=read()
+      seek(+time.max-40);play.click()
       for(let i=0;i<80&&play.getAttribute('aria-label')==='Pause development';i++)await tick()
-      const finished=+time.value===6000&&equal(ripe,read())
+      const finished=mature&&time.value===time.max&&equal(released,read())
       return {held,paused,finished,played,changed:!equal(scrub,ripe)}
     })
     console.log(variety,cut||'peel',checks)

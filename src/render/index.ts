@@ -1,7 +1,7 @@
 /// <reference types="@webgpu/types" preserve="true" />
 import * as T from 'three'
 import {parentOpacity} from './rootWindow.js'
-import {dispersal,type ReplayFrame} from './dispersal.js'
+import {dispersal,type ReleaseDetail,type ReplayFrame} from './dispersal.js'
 import {growthFrame,rootDescent} from './framing.js'
 import {macroLens} from './macro.js'
 import type {ShootFruit} from './organ.js'
@@ -52,6 +52,8 @@ export interface DrawOptions {
   reproductiveFocus?:boolean
   /** Detailed body attached to the live reproductive site. */
   fruitDetail?:ShootFruit
+  /** Selected Fruitly specimen at its current release pose. */
+  fruitRelease?:ReleaseDetail
   /** Animate the section shadow even with a stationary camera and no wind. */
   fruitSweep?:boolean
   /** Shared exterior models for the rest of the fruit on the tree. */
@@ -303,7 +305,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
         camera.position.copy(offset.applyAxisAngle(up,-yaw*smooth(shot/.3))).add(pivot)
       }
       else setFrame(s,0,0,bearing*(1-smooth(shot/.22)))
-      passing=film.move(shot,camera,pivot,eye,aim,approach?.close,opts.fruitLayer?.skin)
+      passing=film.move(shot,camera,pivot,eye,aim,approach?.close,opts.fruitLayer?.skin,opts.fruitRelease)
     }else if(opts.barkFocus&&s.active)frameBark(s,room,time,opts.wind??1)
     else if(opts.reproductiveFocus&&shape!.organ.group.visible)frameOrgan(room)
     else if(!manual && opts.autoFrame!==false)setFrame(s,opts.panelShift,opts.panelLift,angle)

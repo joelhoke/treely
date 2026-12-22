@@ -1,3 +1,4 @@
+import {canSection} from '../src/engine/fruitly/release.js'
 import * as T from 'three'
 import {flexibleLeaf,type LeafSway} from './sway.js'
 import {ModelTurn,type Direction} from './turn.js'
@@ -90,8 +91,8 @@ export class View {
     this.guide.group.visible=false
     this.swipe=swipeInput(this.canvas,stroke=>{
       const s=this.study,f=this.input?.frame
-      if(!s||!f?.attached)return
-      this.sliced(sliceFromStroke(this.camera,s.head,s.contact,f.width/2,stroke,this.input?.cuts,sectionLimit(f.h.v)))
+      if(!s||!f||!canSection(f))return
+      this.sliced(sliceFromStroke(this.camera,s.head,s.contact,s.cutRadius,stroke,this.input?.cuts,sectionLimit(f.h.v)))
     })
     this.lighting('studio',false)
     const controls=this.controls=new OrbitControls(this.camera,this.canvas)
@@ -137,7 +138,7 @@ export class View {
     if(this.input)this.draw()
   }
   arm(on:boolean){
-    this.swipe.arm(on&&!!this.input?.frame.attached)
+    this.swipe.arm(on&&canSection(this.input?.frame))
     if(on&&this.offcut){this.finishFlight();this.draw()}
   }
   showGuide(on:boolean,redraw=true){
@@ -150,7 +151,7 @@ export class View {
   }
   separate(slice:Slice){
     const f=this.input?.frame,study=this.study
-    if(!study||!f?.attached||!this.maps||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    if(!study||!f||!canSection(f)||!this.maps||matchMedia('(prefers-reduced-motion: reduce)').matches)return
     this.finishFlight()
     // The offcut comes from the same remaining piece. Only the newest
     // plane faces the other way.
@@ -159,7 +160,7 @@ export class View {
     this.offcut=piece
     this.scene.add(piece.root)
     // Roll the detached piece about the actual section, including shallow cuts.
-    const pivot=study.head.localToWorld(direction(slice.cut).multiplyScalar(slice.cut.depth*f.width*.5))
+    const pivot=study.head.localToWorld(direction(slice.cut).multiplyScalar(slice.cut.depth*study.cutRadius))
     const origin=study.root.position.clone().sub(pivot),base=study.root.quaternion.clone()
     const spin=new T.Quaternion(),axis=slice.axis.clone()
     const outward=direction(slice.cut).applyQuaternion(study.head.getWorldQuaternion(new T.Quaternion()))
@@ -172,7 +173,7 @@ export class View {
     const roll=axis.clone().cross(outward).dot(toward)>0?-1:1
     outward.projectOnPlane(toward).normalize()
     const span=2*Math.tan(this.camera.fov*Math.PI/360)*this.length*this.pose.zoom
-    const size=Math.max(f.width*.001,span*.21)
+    const size=Math.max(study.cutRadius*.002,span*.21)
     const start=performance.now()
     const move=(ms:number)=>{
       const t=Math.max(0,(ms-start)/1000)
@@ -226,8 +227,8 @@ export class View {
   }
   private paint(study:Study,c:T.PerspectiveCamera,frame:Frame){
     const cut=this.input?.cuts.at(-1)
-    this.guide.group.visible=this.showingPlane&&!!cut&&frame.attached
-    if(this.guide.group.visible)this.guide.place(study.head,frame.width/2,cut!,frame.h.v.profile?frame.h.aspect:1)
+    this.guide.group.visible=this.showingPlane&&!!cut&&canSection(frame)
+    if(this.guide.group.visible)this.guide.place(study.head,study.cutRadius,cut!,!frame.releaseView&&frame.h.v.profile?frame.h.aspect:1)
     this.gpu.render(this.scene,c)
   }
   // Ease the orbit pivot from the framed specimen to the fruit as it
@@ -250,6 +251,7 @@ export class View {
     this.controls.update()
     this.changing=false
   }
+  get releasedSpanMm(){return this.study?.freed?.span}
   get orientation():Pose{return {direction:this.pose.direction.clone(),zoom:this.pose.zoom}}
   setPose(p:Pose){
     this.finishTurn()
@@ -259,21 +261,21 @@ export class View {
   look(d=initial(),zoom=1){this.setPose({direction:d.normalize(),zoom});this.sync(this.pose)}
   stemTilt(rotation:number){return this.study?.stemTilt(rotation)??0}
   presetDepth(target:Cut,previous:readonly Cut[]){
-    if(!this.study||!this.input?.frame.attached)return 0
-    return presetDepth(this.study.contact,this.input.frame.width/2,target,previous)
+    if(!this.study||!canSection(this.input?.frame))return 0
+    return presetDepth(this.study.contact,this.study.cutRadius,target,previous)
   }
   outerDepth(cut:Cut){
-    if(!this.study||!this.input?.frame.attached)return 0
-    return surfaceDepth(this.study.root,this.study.head,this.input.frame.width/2,cut)
+    if(!this.study||!canSection(this.input?.frame))return 0
+    return surfaceDepth(this.study.root,this.study.head,this.study.cutRadius,cut)
   }
   get eye(){
     return this.study?this.study.head.worldToLocal(this.camera.position.clone()).normalize():this.pose.direction.clone()
   }
   // Signed distance from the eye to the plane, relative to viewing distance.
   facing(cut:Cut){
-    if(!this.study||!this.input?.frame.attached)return 1
+    if(!this.study||!canSection(this.input?.frame))return 1
     const eye=this.study.head.worldToLocal(this.camera.position.clone())
-    return (direction(cut).dot(eye)-cut.depth*this.input.frame.width*.5)/eye.length()
+    return (direction(cut).dot(eye)-cut.depth*this.study.cutRadius)/eye.length()
   }
   cutDirection(cut:Cut){
     return this.study?direction(cut).applyQuaternion(this.study.head.getWorldQuaternion(new T.Quaternion())):initial()
@@ -299,7 +301,7 @@ export class View {
     this.camera.setViewOffset(w,fitHeight,0,-this.framing.offsetTop,w,b)
     // A lost specimen stops changing at abscission. Weather and the other season keep advancing.
     const modelDay=f.fallen&&f.h.dropped?f.h.end:f.day
-    const k=[f.h.skinSeed,modelDay,cuts.length].join(':')
+    const k=[f.h.skinSeed,modelDay,f.releaseView?.t,cuts.length].join(':')
     let old:Study|undefined
     if(k!==this.key||!this.study||prior?.frame.h!==f.h){
       const interrupted=!!this.turn
@@ -340,10 +342,14 @@ export class View {
     if(!study.visible)target.set(.002,0,0)
     else{
       target.copy(study.center())
-      const toStem=study.leafLength*.49-target.y*vertical
+      const context=1-(f.releaseView?.focus??0)
+      // The dry cherry flower is much smaller than its stalk. Follow
+      // the shrinking bloom so the cause of the loss stays legible.
+      const dry=f.h.v.kind==='cherry'&&f.h.end<f.h.set?f.wilt:0
+      const toStem=(study.leafLength*.49-target.y*vertical)*context*(1-.31*dry)
       fit=Math.max(fit,(toStem+study.span*.5)/1.42)
-      target.y+=vertical*Math.max(study.span*.104,toStem-fit*.735)
-      target.x+=vertical*study.span*.026
+      target.y+=vertical*context*Math.max(study.span*.104,toStem-fit*.735)
+      target.x+=vertical*context*study.span*.026
     }
     const span=study.visible?fit*1.61:.086
     this.length=span/(2*Math.tan(this.camera.fov*Math.PI/360))*Math.max(1,1/this.camera.aspect)

@@ -110,7 +110,8 @@ test('Inspect keeps its study, maps and full canopy for export through a season 
       const {organ,display,pieces}=tree
       const [flowers,fruit]=display!.batches
       const petals=organ.group.getObjectByName('Floral parts')!.children[0].children[0] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
-      const maps=[pieces[1].material.map!,petals.material.map!,organ.fruit!.material.map!,organ.fruit!.material.normalMap!,pieces[1].material.normalMap!]
+      // The cherry stays on the stalk during feeding. Only the pit travels.
+      const maps=[pieces[1].material.map!,petals.material.map!,organ.body!.material.map!,organ.body!.material.normalMap!,pieces[1].material.normalMap!]
       assert.equal(pieces.at(-1)!.material.map,maps[0])
       assert.equal(pieces.at(-1)!.material.normalMap,maps[4])
       assert.equal(flowers.material.map,maps[1])
@@ -131,7 +132,7 @@ test('Inspect keeps its study, maps and full canopy for export through a season 
         if(species==='prunus-avium'&&mesh===fruit){
           const stalk=organ.group.getObjectByName('Fruit stalk') as T.Mesh<T.TubeGeometry>
           const tip=stalk.localToWorld(stalk.geometry.parameters.path.getPointAt(1))
-          organ.fruit!.worldToLocal(tip)
+          organ.body!.worldToLocal(tip)
           assert.ok(Math.hypot(tip.x,tip.z)<.001&&tip.y>.35&&tip.y<.422,'stalk enters cherry socket')
         }
       }

@@ -1,8 +1,12 @@
+import type {Frame} from '../engine/fruitly/index.js'
+import type {ReleaseRoute} from '../engine/fruitly/release.js'
+import type {Study} from './fruitly/specimen.js'
 import * as T from 'three'
 import {replayParent,replayTiming,releaseMotion,smooth,mix,type Specimen} from '../engine/index.js'
 import {gravity,contactAt,releaseAt,type DispersalPacing} from '../engine/dispersal.js'
 import {impact as landingImpact,supportSurface} from './impact.js'
 import type {Plant} from './plants.js'
+export type ReleaseDetail={body:Study,frame:Frame,route:ReleaseRoute}
 const V=T.Vector3,pi=Math.PI
 // Keep a moving target at the same relative position in the picture as
 // the lens travels through several orders of magnitude.
@@ -38,9 +42,79 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
   function showParent(show:boolean){
     plant.group.visible=show
   }
-  function move(t:number,camera:T.PerspectiveCamera,target:T.Vector3,landingEye:T.Vector3,landingAim:T.Vector3,close=false,skin?:T.Texture){
+  // The parent and its seed are different coordinate systems. Sample the
+  // same socket on every seek, including a seek directly into mid-flight.
+  let overlay:T.Group|undefined
+  const tracked=new T.Group(),seat=new V(),driftFromSeat=new V()
+  function releasePose(detail:ReleaseDetail,attached:boolean,v:number,exposure:number,sinceContact:number){
+    const {body,frame,route}=detail,{root,head,freed}=body
+    const ground=route.when==='ground'
+    const {holder,attachment}=plant.organ.replaceBody()
+    overlay=root
+    root.visible=true
+    if(ground&&fruit&&carrier){
+      // Leave impact, rolling and the contact point to the physics mesh.
+      // It carries the detailed fruit until the seed is exposed once.
+      const dim=new V(frame.width,frame.height,frame.width)
+      const parent=attached?plant.organ.group:group
+      parent.add(root)
+      root.quaternion.copy(fruit.quaternion)
+      // Let the vessel finish rolling with its opening facing the lens.
+      // Spin about the long axis so its support height is unchanged.
+      const eye=new V(.15,.073,1).applyQuaternion(root.quaternion.clone().invert())
+      root.rotateY(Math.atan2(eye.x,eye.z)*smooth(sinceContact/.42))
+      root.scale.copy(fruit.scale).divide(dim)
+      root.position.copy(fruit.position).sub(delta.copy(head.position).add(head.parent!.position).multiply(root.scale).applyQuaternion(root.quaternion))
+      const slide=smooth((exposure-.52)/.45)
+      root.position.x-=Math.max(carrier.fruitWidth,carrier.fruitLength)*slide*2.15
+      root.position.z-=carrier.fruitWidth*slide*.59
+      root.visible=exposure<1
+      fruitShadow.x=root.position.x;fruitShadow.y=root.position.z
+      fruitShadow.w=.54*(1-slide)*(1-smooth((dropped.y-(landing?.height??end.y))/size))
+    }else{
+      plant.organ.group.add(root)
+      root.scale.setScalar(.001)
+      root.position.copy(attachment)
+      if(holder)root.quaternion.copy(holder.quaternion)
+      else root.rotation.set(0,0,p.form==='pine'?pi:0)
+    }
+    unit.visible=false
+    if(!freed||ground&&exposure<.54||!ground&&attached)return
+    // Carry the exact meshes used in the close-up. The ground pose at
+    // the end of the shot belongs to the germination model.
+    if(!tracked.parent)group.add(tracked)
+    for(const o of freed.active){
+      o.visible=false
+      const copy=o.clone()
+      copy.visible=true
+      copy.position.sub(freed.center)
+      tracked.add(copy)
+    }
+    head.localToWorld(seat.copy(freed.center))
+    head.getWorldScale(tracked.scale)
+    head.getWorldQuaternion(tracked.quaternion)
+    if(ground){
+      const settle=smooth((exposure-.54)/.36)
+      tracked.position.copy(seat).lerp(end,settle)
+      tracked.position.y=Math.max(end.y,tracked.position.y)
+    }else{
+      driftFromSeat.copy(seat).sub(start).sub(worldOffset).multiplyScalar(1-smooth(v))
+      tracked.position.copy(unit.position).add(driftFromSeat)
+      tracked.quaternion.premultiply(unit.quaternion.clone().multiply(from.clone().invert()))
+    }
+    const handoff=ground?smooth((exposure-.82)/.16):smooth(sinceContact/.37)
+    tracked.scale.lerp(new V().setScalar(seed.seedling.length/freed.span),handoff)
+    if(handoff)tracked.position.lerp(unit.position,handoff)
+    tracked.visible=handoff<1
+    unit.visible=!tracked.visible
+  }
+  function move(t:number,camera:T.PerspectiveCamera,target:T.Vector3,landingEye:T.Vector3,landingAim:T.Vector3,close=false,skin?:T.Texture,detail?:ReleaseDetail){
+    overlay?.removeFromParent();overlay=undefined
+    tracked.clear();tracked.visible=false
+    driftFromSeat.set(0,0,0)
+    if(detail?.body.freed)for(const o of detail.body.freed.active)o.visible=true
     const {flight:v,elapsed,settle:w,sinceContact,exposure,remaining:q,parentOpacity}=releaseMotion(t,timing)
-    const u=smooth(t/(releaseAt*(1-.14/timing.approachSeconds)))
+    const u=smooth(t/(!carrier?.328:releaseAt*(1-.14/timing.approachSeconds)))
     const away=smooth((u-.15)/.72)
     worldOffset.copy(offset).multiplyScalar(-away)
     plant.group.position.copy(worldOffset)
@@ -81,7 +155,7 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
         fruit.scale.copy(pose.scale)
         fruit.visible=exposure<.96
         const bruise=landing.damage*smooth(sinceContact/.13)
-        coating!.update(exposure,bruise,landing.spot)
+        if(!detail)coating!.update(exposure,bruise,landing.spot)
         unit.quaternion.copy(orientation).multiply(from).slerp(rest,decay)
         unit.position.y=mix(dropped.y,end.y,decay)
         fruitShadow.set(dropped.x,dropped.z,.54*carrier.fruitWidth,
@@ -99,12 +173,14 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
       if(skin)fruit.material.color.set(0xffffff)
     }
 
+    if(detail)releasePose(detail,attached,v,exposure,sinceContact)
     // Hold the whole vessel in frame through the handoff to the free seed.
     const ratio=Math.max(1,1/camera.aspect)
     const ripe=p.display?smooth((t-.29)/.14):1
     const track=smooth((elapsed-clear)/follow)
     const held=mix(Math.max(plant.organ.span,releaseSpan*.67),releaseSpan,ripe)
-    const bodySize=held*Math.pow(flyingSpan/held,track)
+    const housing=detail?Math.max(held,detail.body.span):held
+    const bodySize=housing*Math.pow(flyingSpan/housing,track)
     const near=bodySize*(wing?5.37:4.45)*ratio
     const far=camera.position.distanceTo(target)
     const distance=far*Math.pow(near/far,u)
@@ -133,8 +209,27 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
     // through the lower part of the frame on the last airborne samples.
     look.y-=.19*height*smooth((v-.68)/.24)*(1-Math.exp(-Math.max(0,flightY-touchdown)/(.35*height)))
     look.x-=height*.067*Math.sin(pi*v)**2
+    if(detail&&detail.route.when==='tree'){
+      const housing=detail.body.head.getWorldPosition(new V())
+      // Move the pivot *with* the falling unit. Holding it on the empty
+      // housing until the dolly completes loses small seeds below frame.
+      if(attached){
+        const lead=detail.body.freed
+        if(lead)housing.lerp(detail.body.head.localToWorld(lead.center.clone()),.54*detail.frame.releaseView!.free)
+        look.lerp(housing,smooth((t-.28)/.045))
+      }else if(tracked.visible){
+        const displacement=delta.copy(dropped).sub(start).sub(worldOffset)
+        housing.add(displacement)
+        look.copy(housing).lerp(tracked.position,.54+.46*track)
+        look.y-=height*.045*Math.sin(pi*v)
+      }
+    }
+    if(tracked.visible){
+      center.copy(tracked.position)
+      if(carrier)look.lerp(center,smooth((exposure-.62)/.23))
+    }
     target.lerp(look,dolly)
-    const settle=carrier?smooth((exposure-.56)/.44):smooth((sinceContact-.29)/(timing.settleSeconds-.29))
+    const settle=carrier?smooth((exposure-(detail?.route.when==='ground'?.67:.56))/(detail?.route.when==='ground'?.33:.44)):smooth((sinceContact-.29)/(timing.settleSeconds-.29))
     const landingDistance=arrival.subVectors(landingEye,landingAim).length()
     target.lerp(landingAim,travel(distance*pull,landingDistance,settle))
     eye.lerp(arrival.normalize(),settle).normalize()
@@ -146,14 +241,15 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
     // protruding fruit skin can sit well in front of the tracking pivot.
     camera.getWorldDirection(direction)
     const depth=delta.subVectors(center,camera.position).dot(direction)
-    focus.set(depth-subject.radius,depth+subject.radius)
+    const radius=tracked.visible&&detail?.body.freed?Math.max(subject.radius,detail.body.freed.span*tracked.scale.length()*.43):subject.radius
+    focus.set(depth-radius,depth+radius)
     if(attached||track<1){
       const at=delta.subVectors(look,camera.position).dot(direction)
       const radius=.79*bodySize
       focus.x=mix(Math.min(focus.x,at-radius),focus.x,track)
       focus.y=mix(Math.max(focus.y,at+radius),focus.y,track)
     }
-    if(carrier&&fruit?.visible&&!attached){
+    if(carrier&&fruit&&(fruit.visible||detail)&&!attached){
       const bound=fruit.geometry.boundingSphere!
       delta.copy(bound.center).multiply(fruit.scale).applyQuaternion(fruit.quaternion).add(fruit.position)
       const fruitDepth=delta.sub(camera.position).dot(direction)
@@ -173,6 +269,7 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
     return {shadowHeight,blur:close?.82+.18*u:u,impact,floating,parentOpacity,focus,environment,worldOffset,fruitShadow}
   }
   function dispose(){
+    overlay?.removeFromParent();tracked.clear()
     plant.group.position.set(0,0,0);plant.group.visible=true
     if(fruit){
       fruit.material.map=originalSkin??null

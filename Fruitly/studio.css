@@ -303,3 +303,8 @@ footer .species-id button{pointer-events:auto}
   #app .controls,#app #timeline{gap:6px}
 }
 @media(max-width:374px){#app #mobileSize{display:none}}
+
+.releaseNote{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);width:max-content;max-width:min(84%,32em);z-index:1;text-align:center;text-wrap:balance;font-size:14px;line-height:1.4;color:var(--muted)}
+.cutting .releaseNote{visibility:hidden}
+@media(max-width:1300px){#app #timeline:has([data-stop="8"]) #jumps{display:none}}
+@media(max-width:760px){.releaseNote{font-size:12px;bottom:8%}.comparing .releaseNote{font-size:11px;bottom:calc(10% + 28px)}}

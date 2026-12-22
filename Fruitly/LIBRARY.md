@@ -16,7 +16,7 @@ Treely includes three other trees. Ginkgo and monkey puzzle display a seed alone
 
 In Treely, open **Inspect** and choose **Bloom**, **Fruit** or **Cone**. **Section** reveals the inside of the developing specimen on the tree. Click the specimen or choose **Inspect in Fruitly Studio** to continue at the corresponding stage of the simulated growing period. A cone without a precise stage opens at maturity. Older tree and branch links open the selected individual.
 
-Treely keeps the same specimen and markings when Inspect closes. Neighboring flowers and fruit use shared Fruitly geometry and textures. The largest specimens in view gain finer petals, individual anthers, skin relief or cone scales as you zoom. The focused specimen has its own detail and cut plane. Up to four neighbors on desktop or two in compact views can show full detail at once. Treely reduces that number when frames slow down. Species without modeled petals keep their existing Treely flowering structures. The landing animation keeps its deformable fruit wall and uses the shared skin where available.
+Treely keeps the same specimen and markings when Inspect closes. Neighboring flowers and fruit use shared Fruitly geometry and textures. The largest specimens in view gain finer petals, individual anthers, skin relief or cone scales as you zoom. The focused specimen has its own detail and cut plane. Up to four neighbors on desktop or two in compact views can show full detail at once. Treely reduces that number when frames slow down. Species without modeled petals keep their existing Treely flowering structures. Treely uses the same detailed release as Studio. For fruit that falls before feeding, the existing impact model controls the bounce and roll.
 
 Open **Varieties** and search by common name, scientific name or variety. Select **Cones** to compare the conifers. A direct visit seeks the latest mature example for the individual.
 
@@ -40,9 +40,28 @@ The top row shows the exposed rimu seed, individual sandbox chambers, an acorn i
 
 The lower row shows [banksia](http://127.0.0.1:5177/?variety=banksia&growth=6.8), [traveler’s tree](http://127.0.0.1:5177/?variety=traveler&growth=6.8), [silk floss](http://127.0.0.1:5177/?variety=silkFloss&growth=6.8) and [kapok](http://127.0.0.1:5177/?variety=kapok&growth=6.8) during opening. Scrub through the last interval to separate the woody lips or capsule walls and release the seeds.
 
-In 65 studies, a successful history can pause with the contents exposed. Choose **Open with nuts** or **Open with seeds** in **Development** or **Field notes**. The shortcut is at 6.8, four fifths of the way from maturity to release. It preserves dates and the positions in existing study links. A failed crop, a fruit that drops whole or a capsule that bursts has no such stop.
+In 64 studies, a successful history can pause with the contents exposed. Choose **Open with nuts** or **Open with seeds** in **Development** or **Field notes**. The shortcut is at 6.8, four fifths of the way from maturity to release. It preserves dates and the positions in existing study links. A failed crop, a fruit that drops whole or a capsule that bursts has no such stop.
 
-At release, the empty case, cup or central axis can remain on the tree. The models use a 30-day display interval for persistent cases and axes. A whole fruit that falls retains its contents in Studio. Released seeds leave the study with their attached floss. They have no separate selection controls. **Clear cut** restores only what is present on the current day. Rewinding restores the occupied structure.
+At release, follow one seed, pit or fruit in close-up. **Section** works at its own scale. Fruit and seed cuts are stored separately. **Clear cut** clears only the current object. Scrub back to restore the occupied structure and its earlier cuts. A seedless fruit can still be eaten or detach. A failed crop stops at the recorded loss even if it had begun to form seeds.
+
+The [inventory](validation/library.json) lists the release action, timing, dispersal unit, final position and references for each study. The route illustrates one possible outcome. The anatomy and Treely dispersal traits guide the choice. Exact bite shapes, which seed to follow, opening speed and the choice among possible feeding sites are illustrative.
+
+| Route | Studies | Examples |
+| --- | ---: | --- |
+| Feeding before the seed falls | 27 | [Wild cacao](https://www.cocoaresearch.org.uk/get_file.php?ext=pdf&file=ALL83B+allen+in+search+of+the+perfect+cocoa+bean+%282020_01_20+09_16_53+UTC%29.pdf&sub=publications#page=3) opens on the trunk. The [cherry](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/wild-cherry) keeps its pit. |
+| Feeding after a fall | 33 | A fallen [apple](https://inspection.canada.ca/en/plant-varieties/plants-novel-traits/applicants/directive-94-08/biology-documents/malus-domestica) loses flesh around the core. A seedless orange has no seeds to release. |
+| Gnawing after a fall | 1 | An agouti opens a [Brazil nut fruit](https://www.kew.org/sites/default/files/2022-09/UKS2-Habitats-rainforests-pre-and-post-visit-resources.pdf#page=7). One intact seed leaves the shell. |
+| Splitting after a fall | 7 | The horse chestnut husk opens around the conker. |
+| Opening, bursting or breaking up on the tree | 76 | A Banksia follicle opens, a sandbox capsule bursts or a sycamore head breaks apart. |
+| Detaching intact | 23 | A samara keeps its wing and a coconut keeps its husk. This group includes the sterile zelkova. |
+
+[The Forest Service account of maga](https://nfsl.contentdm.oclc.org/digital/api/collection/p17053coll2/id/47194/download#page=2) describes a soft fruit carried off by birds or bats. This study now shows feeding before seed drop. It keeps the old dates and representative seed count. The flight of the animal is omitted.
+
+Existing dates and positions through maturity are unchanged. The original orchard varieties use position 7 for their new ending. Studies with a dated drop or opening before the final close-up use 8. The illustration holds the last observed date and weather. JSON and links store fruit planes in `cut` and `previousCuts`, and released planes in `seedCuts` (repeated `seedCut` URL parameters). On replay the model recomputes the outcome from the original inputs.
+
+Treely follows the same selected flower and season into release. A **Seeded example** label identifies a different, successful seeded example of the same species when the selected fruit fails or forms no seeds. This never replaces the crop in Studio. Treely hands the released unit to the growth model at its existing landing pose. The strangler fig and whitebark pine transition directly to the host fork or cache. Root lifecycles skip seed release.
+
+![Twelve studies from maturity to release, including intact coverings and a seedless fruit](validation/seed-release.jpg)
 
 ## Reading the surfaces
 
@@ -99,6 +118,8 @@ node --import tsx scripts/library-review.mjs .cache/library sheet
 node --import tsx scripts/library-review.mjs .cache/library bench
 node --import tsx scripts/library-review.mjs .cache/library opening
 node --import tsx scripts/library-review.mjs .cache/library heads
+node --import tsx scripts/library-review.mjs .cache/library release
+node --import tsx scripts/library-review.mjs .cache/library flight
 node --import tsx scripts/library-review.mjs .cache/after textures
 node --import tsx scripts/library-review.mjs .cache/after texture-bench
 node --import tsx scripts/texture-review.mjs .cache/before .cache/after .cache/texture-review
@@ -109,6 +130,8 @@ For a comparison, run the same `textures` and `texture-bench` commands against t
 The full library pass exercises each entry in the standalone and embedded studios. It checks lighting, longitudinal and transverse sections, angled depth changes, rewind and comparison. It also tests peach and cherry handoffs, saved comparisons across apps, keyboard playback, search and intact cone export. The `navigation` pass checks the [zoomed pepper fruit](validation/pepper-zoom.jpg) at the screen edges and verifies that the arrow keys browse specimens while sliders and search keep their normal controls. The other individual modes are `study`, `embedded`, `journey` and `smoke`. The `plates` mode writes the new WebP thumbnails into the chosen output directory’s `plates` folder for review. The `sheet` mode renders both comparison images above. Keep performance runs separate from other browser work.
 
 The `heads` pass captures the five stages above and both lengthwise sections. It checks both ways of jumping to 6.8, compares the frame after rewinding from release and verifies that the whole-model GLB retains the bristles and woody structures.
+
+The `release` pass captures the twelve sequences in `seed-release.jpg`, rewinds each study and checks separate fruit and seed cuts, saved studies and mobile Compare. The `flight` pass follows the selected fruit through Treely’s main lifecycle. It checks the seeded example label, scrubbing, the cache and branch fork, and reduced motion.
 
 The `inspection` pass checks the shoot and fact above the controls, persistent Royal Gala stripes when closing and reopening Inspect, both directions of the cut and reduced motion. The `journey` pass checks the studio button in Bloom, Fruit and Bark, including handoff of the cut and the individual. The `camera` pass checks recentering in Compare, manual interruption and reduced motion.
 

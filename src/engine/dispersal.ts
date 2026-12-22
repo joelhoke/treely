@@ -1,3 +1,4 @@
+import {afterLanding,feedsOnTree,type ReleaseRoute} from './fruitly/release.js'
 import {clamp,smooth,randomSource,type Model,type Specimen,type Point} from './tree.js'
 import {hasFlight} from './traits.js'
 import type {Display} from './reproduction.js'
@@ -77,9 +78,11 @@ export function restingShell(p:Species){
 }
 
 function carrierFor(p:Species){
-  if(p.display?.whole)return p.display
+  if(feedsOnTree(p.form))return null
+  if(p.display&&(p.display.whole||afterLanding(p.form)))return p.display
   switch(p.form){
     case 'ginkgo':return {kind:'drupe' as const,fruitLength:.03,fruitWidth:.026,fruitColor:'#e6ae48'}
+    case 'baobab':return {kind:'round' as const,fruitLength:.167,fruitWidth:.078,fruitColor:'#856039'}
     case 'brazil':return {kind:'round' as const,fruitLength:.139,fruitWidth:.14,fruitColor:'#795238'}
     default:return null
   }
@@ -144,7 +147,7 @@ export function replayTiming(s:Specimen,dispersalPacing:DispersalPacing='physica
     const u=clamp((elapsed-.35)/(airborneSeconds-.35-.65))
     return elapsed+(fall.seconds-airborneSeconds)*u*u*u*(10+u*(6*u-15))
   }
-  const approachSeconds=p.display&&p.display.bloom!=='cone'&&(s.season<.31||s.season>.705)?5.6:2.45
+  const approachSeconds=(p.display&&p.display.bloom!=='cone'&&(s.season<.31||s.season>.705)?5.6:2.45)+(feedsOnTree(p.form)?2.25:0)
   const settleSeconds=carrier?5.8:o.route==='propagule'?2.05:defaultSettle
   const contactSeconds=approachSeconds+airborneSeconds
   const duration=contactSeconds+settleSeconds
@@ -162,6 +165,14 @@ export function replayTiming(s:Specimen,dispersalPacing:DispersalPacing='physica
   return {dispersalPacing,airborneSeconds,physicalElapsed,secondsAt,settleSeconds,site,carrier,size,wing,clearance,releaseHeight,contactHeight,fall,approachSeconds,contactSeconds,duration,progress}
 }
 export type ReplayTiming=ReturnType<typeof replayTiming>
+
+// Attached feeding and dry openings finish before flight. A fruit that
+// travels whole must survive impact before its first bite or split.
+export function releaseProgress(route:ReleaseRoute,t:number,timing:ReplayTiming){
+  if(route.when==='tree')return clamp((t-.29)/(releaseAt-.29))
+  if(route.when==='ground')return releaseMotion(t,timing).exposure
+  return t>=releaseAt?1:0
+}
 
 export function releaseMotion(t:number,timing?:ReplayTiming){
   const flight=clamp((t-releaseAt)/(contactAt-releaseAt))

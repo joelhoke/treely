@@ -103,7 +103,8 @@ export function sycamore(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,b
   // kinds of bristles. The first tufts spread before any fruits leave.
   const groups=26,front=1.19*f.opening-.19
   for(let i=max(0,Math.floor(front*groups));i<groups;i++){
-    const patch=units.slice(Math.floor(n*i/groups),Math.floor(n*(i+1)/groups))
+    const departing=!!f.releaseView
+    const patch=departing?units.slice(-1):units.slice(Math.floor(n*i/groups),Math.floor(n*(i+1)/groups))
     const flare=ramp(front-i/groups,-.19,.02)
     for(const {dir,reach,roll,tone} of patch){
       const axis=new T.Vector3(dir.x*w,dir.y*l,dir.z*w)
@@ -118,8 +119,8 @@ export function sycamore(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,b
       }
     }
     if(!close)continue
-    const tips=shape('styles'+i,()=>bristles(patch,false))
-    const plumes=shape('plumes'+i,()=>bristles(patch,true))
+    const tips=shape((departing?'departing styles':'styles')+i,()=>bristles(patch,false))
+    const plumes=shape((departing?'departing plumes':'plumes')+i,()=>bristles(patch,true))
     const length=1+.118*(1-dry)+.041*flower+.037*flare
     add('Fruitlet bristles',tips,0,0,0,w*length,l*length,w*length,
       new T.Color('#ffffff').lerp(new T.Color('#ff7554'),flower).lerp(new T.Color('#e0a577'),dry),0,'fiber')

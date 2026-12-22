@@ -1,3 +1,4 @@
+import {lastPosition} from '../src/engine/fruitly/release.js'
 import {availableYears,locations,speciesId,cohorts,weatherVersion,stationVersion,varieties,version,type Individual,type Season,type Variety} from '../src/engine/fruitly/index.js'
 import type {Member} from '../src/engine/fruitly/crop.js'
 import type {Cut} from '../src/render/fruitly/cut.js'
@@ -14,6 +15,7 @@ export interface StudyRecord {
   align:'stage'|'date'
   cut:Cut|null
   previousCuts?:Cut[]
+  seedCuts?:Cut[]
   camera?:{direction:number[],zoom:number}
   secondCycle:boolean
   tree?:{species:string,seed:number,member:number,mode:string,branch?:number,node?:number,slot?:number,cluster?:number}
@@ -63,7 +65,7 @@ export function replayQuery(records:StudyRecord[],target?:'treely'){
   const [a,b]=records
   const v=varieties.find(v=>v.key===a.variety),p=a.individual,s=a.season
   if(!v||!compatibleModel(v,a.version)||!uint(p.seed)||!uint(p.cycle)||!inRange(p.exposure)||!inRange(p.competition)||
-     !inRange(a.position,v.profile?7:6)||!locations(v.kind).includes(s.place))throw Error('Unsupported specimen record')
+     !inRange(a.position,lastPosition(v))||!locations(v.kind).includes(s.place))throw Error('Unsupported specimen record')
   const dataVersion=v.profile?weatherVersion:stationVersion
   const cohort=a.cohort??(a.secondCycle?1:0)
   if(!uint(cohort)||cohort>=cohorts(v)||cohort>p.cycle)throw Error('Invalid cohort')
@@ -82,9 +84,11 @@ export function replayQuery(records:StudyRecord[],target?:'treely'){
   const maxSectionDepth=sectionLimit(v)
   const previous=a.previousCuts??[]
   if(!Array.isArray(previous)||previous.length&&!a.cut)throw Error('Invalid sections')
-  if(a.cut)for(const {tilt,rotation,depth} of [...previous,a.cut]){
+  const seedCuts=a.seedCuts??[]
+  if(!Array.isArray(seedCuts))throw Error('Invalid seed sections')
+  for(const [key,planes] of [['cut',a.cut?[...previous,a.cut]:[]],['seedCut',seedCuts]] as const)for(const {tilt,rotation,depth} of planes){
     if(!inRange(tilt,90,-90)||!inRange(rotation,180,-180)||!inRange(depth,maxSectionDepth,-maxSectionDepth))throw Error('Invalid section')
-    q.append('cut',[tilt,rotation,depth].join(','))
+    q.append(key,[tilt,rotation,depth].join(','))
   }
   if(a.camera){
     const {direction:d,zoom}=a.camera

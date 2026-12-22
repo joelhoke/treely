@@ -1,3 +1,5 @@
+import {releaseAt,releaseProgress} from './engine/dispersal.js'
+import {clamp} from './engine/tree.js'
 import {supportsStudy,studyStage} from './engine/fruitly/eligible.js'
 import './style.css'
 import {coordinates,normalize,searchText,statusLabel} from './geography.js'
@@ -26,6 +28,11 @@ let season:number|undefined=args.has('season')&&initialSeason>=0&&initialSeason<
 let lifecycle:Lifecycle|undefined
 let flight:number|undefined
 let replay:ReplayTiming|undefined,elapsedReplay=0
+// A bird carries these seeds to a cache or branch fork offscreen. There is
+// no ballistic trajectory or impact between those two views.
+const carriedSeconds=4.6
+const carried=()=>flight!==undefined&&!!s.origin.deposited
+const mayRelease=()=>hasFlight(model.species.origin)||!!model.species.origin.deposited
 type Study='bloom'|'fruit'|'bark'
 let study:Study|undefined,tracking=false
 type Pose=ReturnType<typeof cameraPose>
@@ -155,7 +162,7 @@ function beginFlight(fromView=false){
   if(first||origin.route==='sucker')pinned=undefined
   focusTravel=undefined
   selected=-1
-  if(reduce.matches||!hasFlight(origin)){
+  if(reduce.matches||!hasFlight(origin)&&!origin.deposited){
     stopTransition(true)
     maturity=0
     s=model.sample({maturity,season,lifecycle})
@@ -169,7 +176,8 @@ function beginFlight(fromView=false){
   maturity=1
   stopTransition(true)
   s=model.sample({maturity,season,lifecycle})
-  replay=replayTiming(s,dispersalPacing)
+  replay=origin.deposited?undefined:replayTiming(s,dispersalPacing)
+  void prepareFruit()
   elapsedReplay=0;flight=0
   app.classList.add('flying')
   for(const id of ['inspect','export','plus','minus','seed'])$<HTMLButtonElement>(id).disabled=true
@@ -209,15 +217,18 @@ function togglePlay(){
   setPlay(!playing)
 }
 function updateTimeline(force=false){
-  const release=flight===undefined?null:releaseStage(s,flight,replay!)
-  const fraction=release?elapsedReplay/replay!.duration:maturity
+  const release=flight===undefined?null:replay?releaseStage(s,flight,replay):
+    flight<.81?{label:'Release',note:s.origin.deposited==='cache'?'A nutcracker takes a seed from the cone.':'A bird eats the fig and carries its seeds away.'}:
+      s.origin.deposited==='cache'?{label:'Cache',note:'A buried seed remains in the bird’s cache.'}:{label:'Branch fork',note:'The bird deposits a seed in a fork of another tree.'}
+  const fraction=release?elapsedReplay/(replay?.duration??carriedSeconds):maturity
   range.value=String(Math.round(fraction*1000))
   range.setAttribute('aria-label',release?'Dispersal stage':'Growth stage')
   const bloom=followBloom&&!release?floweringStage(model.species,maturity):undefined
   const label=release?.label??bloom?.label??s.seedling.stage
   const pct=release?'':Math.round(maturity*100)+'%'
   const note=$('stageNote')
-  const detail=timeline.hidden?'':release?.note??growthNote(model.species,label)
+  const example=release&&fruitModels?.preview.substituted?'Seeded example · ':''
+  const detail=timeline.hidden?'':example+(release?.note??growthNote(model.species,label))
   if(note.textContent!==detail){
     note.textContent=detail
     note.hidden=!detail
@@ -236,16 +247,22 @@ function updateTimeline(force=false){
   $('season').setAttribute('aria-label',stageLabel==='Seasons'?stageLabel:'Seasons · '+stageLabel)
   $('seasonName').textContent=stageLabel
   if(open==='season')refreshSeasons()
-  if(lastStats===Math.floor(maturity*1000)&&!force)return
-  lastStats=Math.floor(maturity*1000)
+  const route=fruitModels?.preview.route
+  const shell=!!release&&(carried()?flight!<.81:route?.when==='ground'?releaseProgress(route,flight!,replay!)<.67:
+    route?.when==='tree'?flight!<releaseAt:!!replay?.carrier)
+  const statsKey=release?shell?-2:-3:Math.floor(maturity*1000)
+  if(lastStats===statsKey&&!force)return
+  lastStats=statsKey
   const size=(v:number):string[]=>v<.01?[fmt(1000*v,1),'mm']:v<1?[fmt(100*v,1),'cm']:[fmt(v),'m']
   // During dispersal the specimen is still the parent. Measure the
   // seed, fruit or propagule in the foreground and its release point.
   const {form}=model.species,origin=s.origin
-  const lengthLabel=origin.kind==='float'||origin.kind==='twin'?'Fruit length':origin.route==='sucker'?'Bud depth':origin.route==='propagule'?'Propagule length':
-    origin.kind==='acorn'?'Acorn length':origin.kind==='husk'||(replay?.carrier&&form!=='ginkgo')?'Fruit length':'Seed length'
-  const fields=release&&replay?
-    [[lengthLabel,...size(replay.carrier?.fruitLength??s.seedling.length)],['Release height',...size(replay.releaseHeight)]]:
+  const lengthLabel=release&&route?.unit==='Winged fruit'?'Winged fruit':origin.kind==='float'||origin.kind==='twin'?'Fruit length':origin.route==='sucker'?'Bud depth':origin.route==='propagule'?'Propagule length':
+    origin.kind==='acorn'?'Acorn length':origin.kind==='husk'||shell&&form!=='ginkgo'?(model.species.display?.bloom==='cone'?'Cone length':'Fruit length'):release&&route?.unit==='Pit'?'Pit length':'Seed length'
+  const v=fruitModels?.preview.seeded?.v
+  const housing=replay?.carrier?.fruitLength??(v?v.width*v.aspect*.001:model.species.display?.fruitLength)
+  const fields=release?
+    [[lengthLabel,...size((shell||route?.unit==='Winged fruit')&&housing?housing:s.seedling.length)],...(replay?[['Release height',...size(replay.releaseHeight)]]:[])]:
     [maturity<.038||s.height===0?[lengthLabel,...size(s.seedling.length)]:['Height',...size(s.height)]]
   if(!release&&s.spread>=.012)fields.push(['Crown',...size(s.spread)],['DBH',s.dbh?fmt(s.dbh*100,1):'—',s.dbh?'cm':''])
   $('mobileSize').textContent=fields[0].slice(1).join(' ')
@@ -621,7 +638,7 @@ const coneStudy=(p:Species)=>p.display?p.display.bloom==='cone':isConifer(p.fami
 // viewer until the growing fruit hangs vertically.
 const shootSection=(position:number)=>({tilt:-50*Math.min(1,Math.max(0,(4-position)/2)),rotation:0,depth:0})
 type TreeFruit=Awaited<ReturnType<typeof import('../Fruitly/canopy.js').treeFruit>>
-let fruitModels:TreeFruit|undefined,pendingFruit:symbol|undefined,sectioned=false
+let fruitUnavailable=false,fruitModels:TreeFruit|undefined,pendingFruit:symbol|undefined,sectioned=false
 const outgoingFruit:TreeFruit[]=[]
 function clearFruit(){
   sectioned=false
@@ -632,11 +649,11 @@ function clearFruit(){
 function releaseFruit(){
   pendingFruit=undefined
   if(fruitModels)outgoingFruit.push(fruitModels)
-  fruitModels=undefined
+  fruitUnavailable=false;fruitModels=undefined
   clearFruit()
 }
 async function prepareFruit(){
-  if(!hasCrop()||fruitModels||pendingFruit)return
+  if(!hasCrop()||fruitModels||pendingFruit||fruitUnavailable)return
   const tree=model,request=pendingFruit=Symbol()
   try{
     const {treeFruit}=await import('../Fruitly/canopy.js')
@@ -645,12 +662,14 @@ async function prepareFruit(){
     if(pendingFruit!==request){models.dispose();return}
     pendingFruit=undefined
     fruitModels=models
+    if(flight!==undefined)updateTimeline(true)
     if(study)updateStudy()
     dirty=true
   }catch(error){
     if(pendingFruit!==request)return
     // Keep the original tree available if the archive cannot be loaded.
     // Avoid retrying on every frame. A new tree starts a fresh request.
+    pendingFruit=undefined;fruitUnavailable=true
     console.error(error);notice('The detailed specimen could not load. Showing the tree model.')
   }
 }
@@ -660,6 +679,13 @@ function fruitPosition(at:number,renewal?:DrawOptions['renewal']){
   const phase=fruitDevelopment(model.species,at)
   return studyStage(phase.phase,at,phase.drupe)
 }
+function drawRelease(){
+  const preview=fruitModels?.preview
+  if(!preview?.route||flight===undefined)return
+  if(carried())return flight<.81?preview.release(clamp((flight-.17)/.61)):undefined
+  if(!replay||flight<.28)return
+  return preview.release(releaseProgress(preview.route,flight,replay))
+}
 function drawFruit(dt:number,renewal?:DrawOptions['renewal']){
   if(s.maturity<=.55||!hasCrop())return
   if(!fruitModels){
@@ -668,7 +694,7 @@ function drawFruit(dt:number,renewal?:DrawOptions['renewal']){
   }
   const {preview}=fruitModels
   const inspecting=study==='fruit'||study==='bloom'
-  const parent=flight===undefined?s:replayParent(s,flight)
+  const parent=flight===undefined||!replay?s:replayParent(s,flight)
   const position=fruitPosition(parent.season,renewal)
   const visible=position>0&&(position>=3||preview.hasPetals)&&(!renewal||renewal.progress>.5||renewal.drop<1)
   const cut=inspecting&&sectioned&&!renewal?shootSection(position):undefined
@@ -1033,8 +1059,8 @@ function attach(){
   range.oninput=()=>{
     turn=undefined
     const t=+range.value/1000
-    if(replay){
-      elapsedReplay=t*replay.duration;flight=playbackProgress(replay,elapsedReplay)
+    if(flight!==undefined){
+      elapsedReplay=t*(replay?.duration??carriedSeconds);flight=replay?playbackProgress(replay,elapsedReplay):t
       setPlay(false);updateTimeline();return
     }
     if(focusTravel?.rootParent)focusTravel=undefined
@@ -1131,10 +1157,10 @@ function frame(ms:number){
       maturity=stageTravel.at(stageTravel.elapsed)
       if(!focusTravel?.playback&&stageTravel.elapsed>=stageTravel.duration)setPlay(false)
     }else if(flight!==undefined){
-      elapsedReplay+=elapsed*.001
-      flight=playbackProgress(replay!,elapsedReplay)
+      if(!pendingFruit)elapsedReplay+=elapsed*.001
+      flight=replay?playbackProgress(replay,elapsedReplay):elapsedReplay/carriedSeconds
       if(flight>=1){
-        const overrun=Math.max(0,elapsedReplay-replay!.duration)
+        const overrun=Math.max(0,elapsedReplay-(replay?.duration??carriedSeconds))
         endFlight();maturity=Math.min(1,overrun/20)
       }
       else updateTimeline()
@@ -1209,9 +1235,12 @@ function frame(ms:number){
   dirty=false
   const renewal=transition?.renewal?.(transitionTime)??heldRenewal
   const fruitDetail=drawFruit(dt,renewal)
-  r.draw(s,{setting,terrariumMode,lighting,azimuth,panelShift,panelLift,dispersal:flight,autoFrame:!pinned||tracking,
-    reproductiveFocus:tracking&&study!=='bark',barkFocus:tracking&&study==='bark',focusTravel,
-    renewal,fruitDetail,fruitLayer:fruitDetail?fruitModels?.layer:undefined,fruitSweep:!!fruitDetail&&fruitModels?.preview.animating,speciesTurn:turn,
+  const fruitRelease=drawRelease()
+  const deposited=carried(),placed=deposited&&flight!>=.81
+  const shown=placed?model.sample({maturity:0,season,lifecycle}):s
+  r.draw(shown,{setting,terrariumMode,lighting,azimuth,panelShift,panelLift,dispersal:deposited?undefined:flight,autoFrame:deposited||!pinned||tracking,
+    reproductiveFocus:deposited&&!placed||tracking&&study!=='bark',barkFocus:tracking&&study==='bark',focusTravel,
+    renewal,fruitRelease,fruitDetail:deposited?fruitRelease?.body:fruitDetail,fruitLayer:fruitDetail&&!placed?fruitModels?.layer:undefined,fruitSweep:!!fruitDetail&&fruitModels?.preview.animating,speciesTurn:turn,
     time:windTime,wind,contactQuality:contacts,selected,
     litter:open!=='inspect',quality:active?quality:ms-lastAction<880?Math.max(1.2,quality):Math.min(compact?1.67:1.96,Math.max(1.46,window.devicePixelRatio))})
   if(focusTravel?.progress===1)focusTravel=undefined
@@ -1235,15 +1264,15 @@ try {
   r.ready.then(async()=>{
     // A direct close-up skips the camera approach. Load its exterior before
     // the first draw so the user never sees the fallback in that close-up.
-    if(args.get('view')==='fruit'&&args.get('fruitly')!=='1')await prepareFruit()
+    if((args.get('view')==='fruit'||args.has('flight'))&&args.get('fruitly')!=='1')await prepareFruit()
     anim=requestAnimationFrame(frame)
     if(args.get('fruitly')==='1'&&hasCrop()){void openCrop(true);return}
     const view=args.get('view')
-    if(args.has('flight')&&maturity===1&&(reduce.matches||!hasFlight(model.species.origin)))beginFlight()
+    if(args.has('flight')&&maturity===1&&(reduce.matches||!mayRelease()))beginFlight()
     else if(args.has('flight')&&maturity===1&&!reduce.matches){
       beginFlight()
       flight=Math.max(0,Math.min(1,Number(args.get('flight'))||0))
-      elapsedReplay=playbackSeconds(replay!,flight)
+      elapsedReplay=replay?playbackSeconds(replay,flight):flight*carriedSeconds
       setPlay(false);updateTimeline()
     }
     if(view)requestAnimationFrame(()=>{

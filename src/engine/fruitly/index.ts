@@ -1,5 +1,6 @@
 import {clamp, mix, randomSource, smooth} from '../tree.js'
 import {records} from './records.js'
+import {feedsOnTree} from './release.js'
 import {expanded,type Profile} from './profiles.js'
 import type {Form} from '../registry.js'
 import {seasonOpening,synthetic,weatherAt,yearsNeeded} from './regional.js'
@@ -40,7 +41,7 @@ export function stageNames(v:Variety){
   // The original cherry model already slows at stone formation. Use
   // Treely's label for that interval without moving any event dates.
   if(!p)return v.kind==='cherry'?stages.map((s,i)=>i===4?'Pit hardening':s):stages
-  const release=p.releaseSeeds?p.anatomy==='husk'?'Nut release':'Seed release':p.cone?'Cone drop':'Fruit drop'
+  const release=p.releaseSeeds||feedsOnTree(v.kind)?p.anatomy==='husk'?'Nut release':'Seed release':p.cone?'Cone drop':'Fruit drop'
   if(p.cone)return ['Cone bud','Pollination','Closure','Cone set','Seed growth','Maturation','Mature cone',release]
   if(v.kind==='sycamore')return ['Bud','Bloom','Pollination','Fruit set','Green head','Drying','Mature head',release]
   if(v.kind==='banksia')return ['Bud','Bloom','Pollination','Fruit set','Developing spike','Drying','Closed follicles',release]
@@ -274,7 +275,7 @@ export function sample(h:History,day:number){
   return {h,day,stage,index,opening,released,before,fallen,attached,progress,swell,ripe,open,shed,wilt,width,
     height:width*h.aspect,mass:attached?mass*(released?.6:1):0,light,scar,blush:clamp(h.blush*(.62+.021*light)),weather:c.daily[clamp(Math.floor(day),0,c.daily.length-1)]}
 }
-export type Frame=ReturnType<typeof sample>
+export type Frame=ReturnType<typeof sample>&{releaseView?:import('./release.js').ReleaseState}
 // In millimetres. Keep the first deterministic draw in the same place
 // for both the full model and the small instance in the canopy.
 export function pedicelLength(f:Frame,draw:number){

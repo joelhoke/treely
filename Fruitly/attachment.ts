@@ -1,5 +1,6 @@
+import {hasSeeds} from '../src/engine/fruitly/release.js'
 import type {Model} from '../src/engine/tree.js'
-import {availableYears,climate,cohorts,develop,locations,prepareWeather,varieties,type Variety} from '../src/engine/fruitly/index.js'
+import {availableYears,climate,cohorts,develop,individual,locations,prepareWeather,varieties,type History,type Variety} from '../src/engine/fruitly/index.js'
 import {focusedMember,orchardSites,siteIndividual,type Member} from '../src/engine/fruitly/crop.js'
 import {restoreMember,type StudyRecord} from './record.js'
 import {defaultSeason,latestHarvest} from './season.js'
@@ -29,4 +30,23 @@ export async function treeStudy(model:Model,position=6,v=varieties.find(x=>x.kin
   const season=latestHarvest(v,place,site.individual)??(position<6?latestHarvest(v,place,site.individual,position):undefined)
     ??defaultSeason(availableYears(v,place),place)
   return {h:develop(v,climate(v,season),site.individual),tree:attachment(model,site,member)}
+}
+
+// Playback alone needs a viable next generation. Keep Inspect and Studio
+// tied to the actual attachment, even if the failed crop had begun setting seed.
+export function seedHistory(tracked:History){
+  if(hasSeeds(tracked))return tracked
+  const {v,c,p}=tracked
+  const candidates=varieties.filter(other=>other.kind===v.kind&&other.fertility!=='sterile'&&other.fertility!=='seedless')
+  for(const variety of [v,...candidates.filter(other=>other!==v)]){
+    if(!candidates.includes(variety))continue
+    const years=availableYears(variety,c.s.place).filter(y=>y!==c.s.year)
+    for(const season of [c.s,...years.map(year=>({place:c.s.place,year,weatherSeed:null}))]){
+      const env=variety===v&&season===c.s?c:climate(variety,season)
+      for(let i=1;i<=500;i++){
+        const h=develop(variety,env,individual((p.seed+i)>>>0))
+        if(hasSeeds(h))return h
+      }
+    }
+  }
 }

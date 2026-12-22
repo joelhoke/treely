@@ -86,7 +86,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     dressFruit(holder.material,form,assets)
     holder.material.roughness=.79
   }
-  const insertionLength=holder&&d?d.fruitLength*.45:insertion
+  const insertionLength=holder&&d?d.fruitLength*(form==='cherry'?.408:.45):insertion
   const dry=holder&&d
   const upright=['lebanon','redcedar','wollemi','magnolia','tulip','spathodea','banksia'].includes(form)
   const attachment=pine?joint.clone().add(new V(-.018,.085,0)):joint.clone()
@@ -321,6 +321,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     const scale=smooth((sample.maturity-.55)/.29)
     group.visible=!!(show&&c[offset+3]&&scale>0&&(order<0||order===keyOrder))
     if(!group.visible){aim.copy(base);span=size;return}
+    carriers.visible=!study
     const carrying=!phase||phase.size>0
     stem.visible=carrying
     if(holder)holder.visible=carrying&&d?.kind!=='none'&&!intact
@@ -427,7 +428,16 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     group.removeFromParent()
   }
   update(s,true,0,0,-1)
-  return {group,unit,fruit,borne,ripeWings,detach:()=>{
+  // During a release the detailed body occupies this one socket. Do not
+  // change the shared material or the visibility of any neighboring shoot.
+  function replaceBody(){
+    if(holder)holder.visible=false
+    if(blossom)blossom.group.visible=false
+    if(fruit)fruit.visible=false
+    carriers.visible=false
+    return {attachment,holder}
+  }
+  return {group,unit,fruit,body:fruit??holder,borne,ripeWings,replaceBody,detach:()=>{
     if(intact)ripen(1)
     blossom?.detach(true)
   },seed,subject,start,rest,from,end,site,aim,releaseSpan,releaseOffset,get span(){return span},coating,update,restore,dispose}

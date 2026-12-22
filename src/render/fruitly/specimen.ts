@@ -1,3 +1,6 @@
+import {valveOffset} from './bite.js'
+import {freeSeeds} from './release.js'
+import {inspection} from '../../engine/fruitly/release.js'
 import {segmented,structures} from './anatomy.js'
 import {compoundRind} from './armor.js'
 import {contour} from './morphology.js'
@@ -22,6 +25,8 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   const studio=placement===true
   const cuts=cut===null?[]:'depth' in cut?[cut]:cut
   const {h,width:w,height:l,open,progress:t}=f,v=h.v
+  const releasing=f.releaseView&&f.releaseView.action!=='whole'
+  const contents=!!cuts.length||!!releasing
   const profile=v.profile,pome=profile?.anatomy==='pome'
   const apple=v.kind==='apple',cherry=v.kind==='cherry',orange=v.kind==='orange'
   // A failed flower dries with some petals and sepals still curled
@@ -65,7 +70,10 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   const hang=ramp(t,0,.29)
   // In the studio follow the detached specimen. In the orchard its
   // attachment site is left empty when the crop loses its load.
-  const release=studio?Math.max(ramp(wilt,.91,1),profile&&!profile.releaseSeeds&&!h.reason?ramp(f.day,h.ripe+(h.release-h.ripe)*.95,h.release):0):0
+  const detach=f.releaseView?.when==='intact'?ramp(f.releaseView.t,0,.88):
+    f.releaseView?.when==='ground'&&!profile?ramp(f.releaseView.t,0,.15):
+    profile&&!profile.releaseSeeds&&!h.reason&&f.releaseView?.when!=='tree'?ramp(f.day,h.ripe+(h.release-h.ripe)*.78,h.release):0
+  const release=studio?Math.max(detach,ramp(wilt,.91,1)):0
   hinge.position.set(.22*stem*wilt,-stem,stem*.27*(1-hang)*(1-.61*wilt))
   hinge.rotation.x=spike||pendant?-.07:-(.62+1.03*open)*(1-hang)*(1-.72*wilt)-.07
   hinge.rotation.z=h.skew*.33+.49*wilt
@@ -143,9 +151,16 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
       }
     }
   }
-  const cupOnly=!studio&&profile?.anatomy==='nut'&&f.released
-  const visible=f.attached||cupOnly||studio&&f.fallen&&(h.dropped||f.released)
+  const cupOnly=!studio&&!f.releaseView&&profile?.anatomy==='nut'&&f.released
+  const visible=!!f.releaseView||f.attached||cupOnly||studio&&f.fallen&&(h.dropped||f.released)
   if(studio&&profile?.anatomy==='nut'&&f.released)stalk.visible=false
+  if(studio&&f.releaseView?.when==='intact'){
+    // The attachment leaves the frame as the lens follows the drop.
+    stalk.position.y+=detach**2*(l+w+stem)
+    hinge.rotation.z+=detach*(profile?.anatomy==='wing'?-.58:.19)
+    hinge.rotation.y+=detach*(profile?.anatomy==='wing'?1.34:.22)
+    if(detach===1)stalk.visible=false
+  }
   if(!visible){
     head.visible=false;stalk.visible=false
     twig.scale.setScalar(2)
@@ -174,7 +189,10 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     const finishes=new Map<string,Surface>()
     const hidden=surface('#fcdfac')
     const batches=new Map<string,Tissue[]>()
-    structures(f,!!cuts.length,close,(name,g,x,y,z,dx,dy,dz,color,layer,show)=>{
+    // Release day normally draws the empty remnant. Retrieve its last
+    // occupied seats to let the very same seeds leave those sockets.
+    const seats=releasing?{...f,released:false,opening:pendant?.999:f.opening}:f
+    structures(seats,contents,close,(name,g,x,y,z,dx,dy,dz,color,layer,show)=>{
       const tint=new T.Color(color)
       if(show==='fiber'){
         // Decorative strands share a draw call, never touch the blade's
@@ -200,6 +218,8 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
         }
         mat=finish
       }
+      if(name==='Spine'&&f.releaseView?.action==='split')
+        x+=w*valveOffset(x/w,y/l,z/(w*profile.depth),f.releaseView.scoop)
       const o=part(name,g,mat,head,x,y,z)
       o.scale.set(dx,dy,dz)
       o.visible=!!show&&!repeat
@@ -224,7 +244,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
       head.add(copies)
     }
   }
-  if(cuts.length&&body){
+  if(contents&&body){
     const inside=surface('#efe5bc')
     const tissue=(name:string,g:T.BufferGeometry,x:number,y:number,z:number,dx:number,dy:number,dz:number,color:string|T.Color,layer:number)=>{
       const o=part(name,g,inside,head,x,y,z)
@@ -264,6 +284,11 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
           seed.material=surface(filled?seedColor.getStyle():'#e2bd80',{roughness:.3})
           if(cells)dressSurface(seed.material,f,cells,true,filled?'Pip':'Ovule')
           seed.visible=true
+          if(filled&&releasing){
+            const inner=tissue('Kernel',seedGeo,seed.position.x,seed.position.y,seed.position.z,
+              seed.scale.x*.78,seed.scale.y*.86,seed.scale.z*.76,'#ffefbb',7)
+            inner.quaternion.copy(seed.quaternion)
+          }
         }
       }
     }else if(cherry){
@@ -278,7 +303,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
       tissue('Pith',body,0,0,0,w*.925,l*.925,w*.925,'#fff3cb',2)
       citrusInterior(f,inside,(mesh,color,layer)=>{
         mesh.visible=false;head.add(mesh);solid(mesh,color,layer)
-      },close,shape)
+      },close,shape,releasing)
     }
   }
   const end=-(apple?.387:cherry?.47:v.key==='navel'?.43:.483)*l
@@ -368,20 +393,26 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   }
   // The pedicel and leaves begin in the branch frame. Preserve their world
   // transforms while putting every surface in the same mm space for tracing.
-  if(cuts.length&&visible){
+  const freed=releasing?freeSeeds(f,head,tissues,studio,cells):undefined
+  const cutRadius=(freed?.span??w)*.5
+  if(studio&&inspection(f)){
+    for(const part of root.children)if(part!==hinge)part.visible=false
+  }
+  if(cuts.length&&visible&&!freed){
     for(const part of [...root.children]){
       if(!(part instanceof T.Mesh)||!part.visible)continue
       head.attach(part)
       solid(part,part===stalk?'#d3b270':part===twig?'#b69862':'#b6d065',9)
     }
   }
-  const clipping=cuts.length?section(head,tissues,w*.5,h.phase,cuts,cells?{cells,halfHeight:l*.5,swell:f.swell,
+  const clipping=cuts.length?section(head,tissues,cutRadius,h.phase,cuts,cells?{cells,halfHeight:freed?cutRadius:l*.5,swell:f.swell,
     stain:v.kind==='peach'?ramp(t,.52,.93)*(v.key==='redhaven'?1:.4):0}:undefined):null
   const updateCut=clipping?.update??(()=>{})
-  const center=()=>{const a=new T.Vector3(0,petals?end*(.84+.57*(1-open))*(1-ramp(shed,.6,1)):0,0);return head.localToWorld(a)}
+  const center=()=>{const a=new T.Vector3(0,petals?end*(.84+.57*(1-open))*(1-ramp(shed,.6,1)):0,0);if(freed)a.lerp(freed.center,freed.focus);return head.localToWorld(a)}
   const reach=profile?.opening==='valves'?w*(1+.63*f.opening):w
-  const span=Math.max(reach,profile?0:apple?13:11,w,v.kind==='mangrove'?l*(1+3.9*ramp(t,.09,.93)):v.kind==='cashew'?l*1.4:l,(petals?1-ramp(shed,.50,1):0)*flowerSize*(1.49+.99*open),
-    cherry&&studio?stem*.81+.66*l:0)*.001
+  const frameSpan=Math.max(reach,profile?0:apple?13:11,w,v.kind==='mangrove'?l*(1+3.9*ramp(t,.09,.93)):v.kind==='cashew'?l*1.4:l,(petals?1-ramp(shed,.50,1):0)*flowerSize*(1.49+.99*open),
+    cherry&&studio?stem*(.81-(dryFlower?.235*wilt:0))+.66*l:0)*.001
+  const span=freed?mix(frameSpan,freed.span*.001,freed.focus):frameSpan
   function dispose(){
     root.traverse(o=>{
       if(o instanceof T.Mesh){materials.add(o.material);geometries.add(o.geometry)}
@@ -391,7 +422,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     for(const m of materials)m.dispose()
     root.removeFromParent()
   }
-  const contact=tissues.filter(t=>t.layer===0||['Nut shell','Scale seed','Seed coat','Floss','Aril','Blue aril'].includes(t.mesh.name)&&!!separate).map(t=>t.mesh)
-  return {root,head,contact,visible,span,center,socketDiameter:w*.001,stem:stem*.001,leafLength,stemTilt,updateCut,moveCut:clipping?.move,dispose,tissues}
+  const contact=freed?[...freed.active] as Part[]:tissues.filter(t=>t.layer===0||['Nut shell','Scale seed','Seed coat','Floss','Aril','Blue aril'].includes(t.mesh.name)&&!!separate).map(t=>t.mesh)
+  return {root,head,contact,cutRadius,freed,visible,span,center,socketDiameter:w*.001,stem:stem*.001,leafLength,stemTilt,updateCut,moveCut:clipping?.move,dispose,tissues}
 }
 export type Study=ReturnType<typeof specimen>

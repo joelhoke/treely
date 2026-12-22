@@ -20,7 +20,7 @@ export interface Profile {
   opening:'none'|'valves'|'scales'|'burst'|'breakup',remnant:'whole'|'cup'|'case'|'axis'|'shed',
   cone:boolean,releaseSeeds:boolean,site:'stem'|'limb'|'terminal'|'crown',
   petals:number,flowerSize:number,cluster:number,latitude:number,biome:string,
-  seedLength:number,depth:number,density:number,sources:string[][]
+  seedLength:number,wings:number,depth:number,density:number,sources:string[][]
 }
 // Days from set, retention and visible seed counts are simulation parameters.
 // Dense structures show representative units. No inferred count is a yield.
@@ -88,7 +88,10 @@ group(trait('capsule','plate','wood',16,202,122),'jacaranda')
 group(trait('capsule','nut','wood',13,230,200),'gum bottlebrush rainbow mountainAsh pohutukawa ohia')
 group(trait('capsule','spindle','wood',16,141,41),'spathodea phantom')
 group(trait('capsule','ribbed','silk',3,119,22),'ponytail goldenRain')
-group(trait('capsule','ribbed','wood',13,164,24),'money maga joshua queens')
+group(trait('capsule','ribbed','wood',13,164,24),'money joshua queens')
+// Retain the study's representative count and calendar. The ripe wall
+// softens and can be eaten before the seeds drop (Francis, USDA Forest Service).
+group(trait('capsule','round','grain',13,164,24,'#f5edd5'),'maga')
 group(trait('capsule','ribbed','wood',3,120,16),'frankincense hevea')
 group(trait('capsule','ribbed','grain',12,147,34),'jellyfish')
 group(trait('capsule','ribbed','wood',14,147,34),'sandbox')
@@ -135,6 +138,7 @@ const cues:Record<Anatomy,string>={
 }
 // Follow the structures illustrated by Treely's close-ups and dispersal view.
 const features:Partial<Record<Form,string>>={
+  maga:'Brown seeds sit in a soft white matrix. Birds and bats can carry the fruit away and drop seeds after feeding.',
   beech:'Four bristly valves part around two triangular nuts. The empty cup can hang on the twig.',
   lenga:'Two smooth, twisting valves cradle a single narrow, three-sided nut.',
   chestnut:'Dense branching spines surround a soft lining. The burr opens around a cluster of glossy nuts.',
@@ -162,7 +166,7 @@ function fromTree(p:Tree):Variety[]{
   const cone=t.anatomy==='cone'||t.anatomy==='fleshyCone'
   const site=kind==='palm'||p.origin.route==='palm'||kind==='traveler'?'crown':d?.site??'limb'
   const petals=cone||t.anatomy==='fig'?0:d?.petals??(['birch','maple','oak','willow'].includes(kind)?0:5)
-  const dryCarrier=t.anatomy==='cone'||['pods','capsule','aggregate'].includes(t.anatomy)&&!['tamarind','cassia','sausage','baobab','grandidier','guanacaste'].includes(kind)
+  const dryCarrier=t.anatomy==='cone'||['pods','capsule','aggregate'].includes(t.anatomy)&&!['maga','tamarind','cassia','sausage','baobab','grandidier','guanacaste'].includes(kind)
   const carrier=dryCarrier&&!['mopane','fernTree','khejri','winterThorn','kowhai'].includes(kind)
   const releaseSeeds=carrier||['beech','chestnut','lenga','nutmeg'].includes(kind)
   const axis=['lebanon','norfolk','parana','kauri','wollemi','sycamore','tulip','birch','paperBirch'].includes(kind)
@@ -179,7 +183,7 @@ function fromTree(p:Tree):Variety[]{
     density:cone?.42:t.anatomy==='wing'?.21:dryCarrier?.53:t.anatomy==='coconut'?.69:1,
     cluster,
     flowerSize:Math.min((d?.diameter??width*.001)*500,Math.max(3,width*.7),54),
-    seedLength:p.origin.mm,sources:p.refs.slice(0,3)}
+    seedLength:p.origin.mm,wings:p.origin.kind==='wing'?1:p.origin.kind==='double'?2:0,sources:p.refs.slice(0,3)}
   const base:Variety={kind,key:kind,name:p.name,skin,ground:skin,flesh:t.flesh,flower:d?.color??'#ffebbc',width,
     aspect:length/width,bloom:0,heat:t.days,fertility:kind==='zelkova'?'sterile':kind==='peach'||kind==='coffee'?'self':'cross',
     note:features[kind]??cues[t.anatomy],source:p.refs[0][1],profile}

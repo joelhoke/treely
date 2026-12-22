@@ -1,4 +1,5 @@
-import {availableYears,climate,develop,stageAt,stageNames,type History,type Individual,type Season,type Variety} from '../src/engine/fruitly/index.js'
+import {finalLabel,lastPosition,releaseRoute,withRelease} from '../src/engine/fruitly/release.js'
+import {availableYears,climate,develop,sample,stageAt,stageNames,type History,type Individual,type Season,type Variety} from '../src/engine/fruitly/index.js'
 
 export function defaultSeason(years:number[],place:string):Season{
   return years.length?{place,year:years[0],weatherSeed:null}:{place,year:2024,weatherSeed:42}
@@ -32,4 +33,24 @@ export function timeline(h:History,comparing:boolean){
     stepAt:(position:number)=>position<=last?position:last+(Math.min(position,end)-last)/(end-last),
     positionAt:(step:number)=>step<=last?step:step>=steps?end:last+(step-last)*(end-last)
   }
+}
+
+// The release close-up is an illustration attached to the last observation.
+// Preserve fractional stops and the short, dated timeline of a failed study.
+export function playbackTimeline(h:History,comparing:boolean){
+  const dated=timeline(h,comparing)
+  if(h.reason&&!comparing)return dated
+  const steps=lastPosition(h.v),labels=dated.labels.slice()
+  labels[steps]=comparing?'Release':finalLabel(h)
+  return {labels,steps,end:steps,stepAt:(n:number)=>n,positionAt:(n:number)=>n}
+}
+export function playbackFrame(h:History,day:number,position:number){
+  const f=sample(h,day),start=lastPosition(h.v)-1
+  const route=releaseRoute(h.v)
+  const fraction=position-start
+  // At the dated opening, take over on the last occupied pose. Otherwise
+  // an empty case would flash for a frame before the moving seed appeared.
+  if(h.reason||fraction<0||fraction===0&&(start===6||route.when!=='tree')||day<h.days[start])return f
+  if(route.when==='intact')return fraction>.61?withRelease(f,(fraction-.61)/.39):f
+  return withRelease(f,fraction)
 }

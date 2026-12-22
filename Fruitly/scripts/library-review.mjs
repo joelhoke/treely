@@ -1,9 +1,10 @@
-// Run with node --import tsx scripts/library-review.mjs <output> [smoke|study|embedded|bench|journey|navigation|inspection|camera|sheet|plates|textures|texture-bench|opening|heads|all].
+// Run with node --import tsx scripts/library-review.mjs <output> [smoke|study|embedded|bench|journey|navigation|inspection|camera|sheet|plates|textures|texture-bench|opening|heads|release|flight|all].
 // Images come from the app's live WebGL buffer, including the same seasonal skin.
 import {createRequire} from 'node:module'
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
+import {releaseRoute} from '../../src/engine/fruitly/release.ts'
 import {replayQuery} from '../record.ts'
 import {varieties,speciesId,labels} from '../../src/engine/fruitly/index.ts'
 const {chromium}=createRequire(new URL('../../.cache/review-tools/package.json',import.meta.url))('playwright')
@@ -477,19 +478,19 @@ async function opening(){
     await click('play')
     // The slider rounds to a thousandth. Wait for the actual release
     // frame and the stopped playhead before reading the color buffer.
-    await get('stage').filter({hasText:/release/i}).waitFor()
-    assert.equal(await get('time').inputValue(),'7000')
+    await get('stage').filter({hasText:/^(Seed|Nut)$/}).waitFor()
+    assert.equal(await get('time').inputValue(),'8000')
     assert.equal(await get('play').getAttribute('aria-label'),'Play development')
     assert.equal(await get('seed').inputValue(),id)
     const empty=await render()
     await shot(v.key+'-released')
     assert.ok(!cut.equals(empty),v.key+' visible seeds are released')
-    await click('off')
-    assert.ok(!(await render()).equals(intact))
     await click('stageInfo')
     await root.locator('[data-jump="6.8"]').click()
     assert.equal(await get('time').inputValue(),'6800')
     assert.equal(await get('seed').inputValue(),id)
+    assert.ok((await render()).equals(cut),v.key+' restores the cut occupied husk')
+    await click('section');await click('off')
     assert.ok((await render()).equals(intact),v.key+' restores the intact occupied husk')
     await page.goto(studio+'?'+replayQuery(saved));await canvas.waitFor()
     await page.waitForTimeout(1100)
@@ -512,6 +513,99 @@ async function opening(){
     await click('dismiss')
     console.log(v.key,width,'opening, two cuts, release, rewind and saved replay passed')
   }
+}
+// Exercise the main Play lifecycle control independently of Inspect and Studio.
+async function flightReview(){
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  for(const [kind,seed,time,caption,example=false] of [
+    ['apple',42,.918,'Feeding'],['apple',10,.918,'Feeding',true],['orange',4,.918,'Feeding',true],
+    ['cherry',42,.53,'Pit'],['cacao',42,.39,'Feeding'],['brazil',42,.918,'Gnawing'],
+    ['banksia',42,.396,'Follicle'],['sycamore',42,.39,'Breaking up'],['maga',42,.39,'Feeding'],
+    ['whitebark',42,.89,'Cache'],['strangler',42,.89,'Branch fork']
+  ]){
+    await page.goto(treely+'?'+new URLSearchParams({species:speciesId[kind],seed,flight:time,season:.656}))
+    const slider=page.locator('#growth')
+    await slider.waitFor()
+    const note=page.locator('#stageNote')
+    await page.locator('#stage').filter({hasText:caption}).waitFor()
+    assert.equal((await note.textContent()).includes('Seeded example'),example,kind)
+    const position=await slider.inputValue()
+    const seek=n=>slider.evaluate((e,t)=>{e.value=t;e.dispatchEvent(new Event('input',{bubbles:true}))},n)
+    await seek(200);await seek(position)
+    await page.locator('#stage').filter({hasText:caption}).waitFor()
+    await page.waitForTimeout(180)
+    await shot('flight-'+kind+'-'+seed)
+    console.log(kind,seed,caption,example?'seeded example':'tracked')
+  }
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto(treely+'?species='+speciesId.apple+'&seed=10&flight=.918')
+  await page.locator('#growth[aria-label="Growth stage"]').waitFor()
+  assert.equal(await page.locator('#growth').inputValue(),'0')
+}
+async function releaseReview(){
+  const {createCanvas,loadImage}=await import('@napi-rs/canvas')
+  const cases=['gala','regina','navel','cacao','brazil','banksia','sycamore','kapok','pine','maple','palm','durian']
+  const sheet=createCanvas(1350,128+cases.length*208),ctx=sheet.getContext('2d')
+  ctx.fillStyle='#131d1e';ctx.fillRect(0,0,sheet.width,sheet.height)
+  ctx.fillStyle='#f6f1dc';ctx.font='40px Georgia'
+  ctx.fillText('Fruitly    /    From maturity to release',28,55)
+  ctx.fillStyle='#c1d597';ctx.font='16px sans-serif'
+  ctx.fillText('STUDY',28,107)
+  const headings=['MATURE','OPENING OR FEEDING','EXPOSURE','SEPARATION','FINAL VIEW']
+  headings.forEach((label,i)=>ctx.fillText(label,282+i*214,107))
+  for(const [j,key] of cases.entries()){
+    const v=varieties.find(x=>x.key===key)
+    await visit(v,false)
+    await click('lifecycle');await click('play')
+    const last=Number(await get('time').getAttribute('max'))
+    const y=122+j*208
+    const route=releaseRoute(v)
+    ctx.fillStyle='#394342';ctx.fillRect(26,y,1298,1)
+    ctx.fillStyle='#fff3dc';ctx.font='23px Georgia';ctx.fillText(v.name,28,y+99,232)
+    ctx.fillStyle='#c1d597';ctx.font='16px sans-serif'
+    ctx.fillText(key==='navel'?'No seeds':route.unit,28,y+127)
+    const steps=last===8000&&route.when==='tree'?[6000,6800,7200,7620,last]:
+      route.when==='intact'?[6000,6610,6750,6860,last]:[6000,last-810,last-540,last-220,last]
+    for(const [i,stage] of steps.entries()){
+      await value('time',stage)
+      ctx.drawImage(await loadImage(await render(300)),278+i*214,y+10,188,188)
+      if(i===4)await shot(key+'-final')
+    }
+    await reference()
+    if(key!=='navel'){
+      await click('section');await click('long')
+      await get('guide').evaluate(b=>{b.click();b.click()})
+      assert.ok(await difference()>.05,key+' section')
+      await click('off')
+    }
+    await value('time',6000);await value('time',last)
+    assert.ok(await difference()<.4,key+' replay')
+    console.log(key,last,'release and rewind passed')
+  }
+  writeFileSync(resolve(out,'seed-release.jpg'),sheet.toBuffer('image/jpeg',92))
+  // The link must retain two different plane stacks, even inside Treely.
+  await visit(varieties.find(v=>v.key==='gala'),false)
+  await click('lifecycle');await click('play');await value('time',6000)
+  await click('section');await click('across');await value('depth',19)
+  await value('time',7000);await click('section');await click('long')
+  await value('depth',-18)
+  const saved=await record()
+  assert.equal(saved[0].cut.depth,.19)
+  assert.equal(saved[0].seedCuts[0].depth,-.18)
+  await page.goto(treely+'?'+replayQuery(saved,'treely'));await canvas.waitFor()
+  assert.equal(await get('time').inputValue(),'7000')
+  assert.equal(await get('depth').inputValue(),'-18')
+  await value('time',6000);await click('section')
+  assert.equal(await get('depth').inputValue(),'19')
+  await value('time',7000)
+  assert.equal(await get('section').getAttribute('aria-pressed'),'true')
+  await page.setViewportSize({width:390,height:844})
+  await page.goto(studio+'?variety=gala&individual=42&year=2020&other=2013&align=stage&growth=7')
+  await get('pane1').locator('canvas').waitFor()
+  assert.match(await get('caption0').textContent(),/Pip/)
+  assert.match(await get('caption1').textContent(),/Early fruit drop/)
+  await shot('release-compare-mobile')
+  console.log('Independent sections, saved release and Compare passed')
 }
 // Compare what remains attached to the same stalk throughout a season.
 async function heads(){
@@ -686,6 +780,8 @@ async function sheet(release=false){
 }
 
 try{
+  if(mode==='flight')await flightReview()
+  if(mode==='release')await releaseReview()
   if(mode==='heads')await heads()
   if(mode==='opening')await opening()
   if(mode==='textures'||mode==='texture-bench')await textures(mode==='texture-bench')

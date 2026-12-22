@@ -1,8 +1,9 @@
+import {canSection,inspection,lastPosition,releaseState} from '../src/engine/fruitly/release.js'
 import {Vector3} from 'three'
 import treelyStyle from '../src/style.css?inline'
 import {flip,sectionLimit,sweepCut,sweepDuration,type Slice} from './slice.js'
 import style from './studio.css?inline'
-import {latestHarvest,timeline,defaultSeason,comparison} from './season.js'
+import {latestHarvest,playbackTimeline as timeline,playbackFrame,defaultSeason,comparison} from './season.js'
 import {compatibleModel,replayQuery,savedTree,type StudyRecord} from './record.js'
 import {legacySpecimen,treeStudy} from './attachment.js'
 import {btn,icon,layout,pane} from './layout.js'
@@ -10,7 +11,7 @@ import {View,homePose,lifecyclePose,orbitTo,type Lighting,type Pose} from './vie
 import {LeafSway} from './sway.js'
 import type {Direction} from './turn.js'
 import {availableYears,climate,dateAt,dayForStage,develop,example,individual,locations,weatherAt,cohorts,cohortOffset,prepareWeather,labels,weatherVersion,stationVersion,
- openLabel,sample,stageAt,syncDate,taxonomy,varieties,version,type Frame,type History,type Season} from '../src/engine/fruitly/index.js'
+ openLabel,stageAt,syncDate,taxonomy,varieties,version,type Frame,type History,type Season} from '../src/engine/fruitly/index.js'
 import {clamp,type Model} from '../src/engine/tree.js'
 import type {Cut} from '../src/render/fruitly/cut.js'
 const plates=import.meta.glob<string>('./plates/*.webp',{eager:true,query:'?url',import:'default'})
@@ -37,7 +38,7 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
  const archiveVersion=()=>v.profile?weatherVersion:stationVersion
  if(params.has('archive')&&params.get('archive')!==archiveVersion()||params.has('model')&&!compatibleModel(v,params.get('model')!))
    throw Error('Study requires another model or archive version')
- let position=focus??clamp(numeric('growth',6),0,v.profile?7:6),speed=1,playing=false,wind=false,match=params.get('align')==='stage'
+ let position=focus??clamp(numeric('growth',6),0,lastPosition(v)),speed=1,playing=false,wind=false,match=params.get('align')==='stage'
  const seed=clean(numeric('individual',42))
  let cycle=clean(numeric('crop',0))
  let later=clamp(clean(numeric('later',0)),0,cohorts(v)-1)
@@ -55,7 +56,17 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
  let single=entry?.h.p??legacy?.individual??individual(seed,cycle,numeric('light',-1)>=0?clamp(numeric('light',0)):undefined,
    numeric('competition',-1)>=0?clamp(numeric('competition',0)):undefined)
  let cut:Cut|null=null
- let previousCuts:Cut[]=[]
+ let previousCuts:Cut[]=[],parkedCuts:Cut[]=[]
+ let onSeed=false
+ const planes=()=>cut?[...previousCuts,cut]:[]
+ function cutTarget(seed:boolean){
+   if(seed===onSeed)return
+   const outgoing=planes()
+   cut=parkedCuts.pop()??null
+   previousCuts=parkedCuts;parkedCuts=outgoing;onSeed=seed
+   lengthwisePreset=undefined;guide=false;armed=false
+   sectionUI(false)
+ }
  let framing:{from:Pose,section?:Vector3,progress:number}|undefined
  let returning:{from:Pose,to:Pose,progress:number}|undefined
  let request=0,last=0,clock=0,timeout=0,disposed=false
@@ -211,13 +222,17 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
  }
  function render(direction?:Direction,camera?:Pose){
    const a=runs[0],day=position===track.end&&runs.length===1&&a.reason?a.end:dayForStage(a,position)
-   frames=runs.map((h,i)=>sample(h,!i?day:match?dayForStage(h,position):syncDate(day,a.c.s.year,h.c.s.year)))
+   frames=runs.map((h,i)=>playbackFrame(h,!i?day:match?dayForStage(h,position):syncDate(day,a.c.s.year,h.c.s.year),position))
+   cutTarget(frames.some(inspection))
+   if(!el('slice').hidden&&!frames.some(canSection))sectionUI(false)
    const f=frames[0]
-   const cuts=cut?[...previousCuts,cut]:[]
+   const cuts=planes()
    const pose=camera??(framing&&orbitTo(framing.from,lifecyclePose(frames,framing.section),framing.progress))
    for(const [i,view] of views.entries()){
      const cur=frames[i]
-     view.display({frame:cur,cuts},pose,reduced.matches?undefined:direction)
+     const note=cur.releaseView?.note??''
+     text('releaseNote'+i,note);el('releaseNote'+i).hidden=!note
+     view.display({frame:cur,cuts:canSection(cur)&&inspection(cur)===onSeed?cuts:[]},pose,reduced.matches?undefined:direction)
      view.arm(armed)
      if(views.length>1)text('caption'+i,format(cur)+' · '+cur.stage)
    }
@@ -233,21 +248,22 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    root.querySelectorAll<HTMLElement>('[data-stop]').forEach(b=>{
      const n=Number(b.dataset.stop)
      b.classList.toggle('current',n===Math.floor(step)&&(!f.fallen||views.length===1))
-     b.classList.toggle('unreached',views.length>1&&n>a.maxStage)
+     b.classList.toggle('unreached',views.length>1&&!!a.reason&&n>a.maxStage)
    })
    const weather=el('weather')
    if(weather.dataset.day!==[Math.floor(day),a.c.s.weatherSeed,a.c.s.year,a.c.s.place].join('/')){
      weather.innerHTML=describe(f);weather.dataset.day=[Math.floor(day),a.c.s.weatherSeed,a.c.s.year,a.c.s.place].join('/')
      weather.title='Daily mean of minimum and maximum, precipitation and solar energy'
    }
-   el('sizeMetric').hidden=!f.attached
-   el('massMetric').hidden=!f.attached||f.day<a.set
-   text('sizeLabel',f.day<a.set?v.profile?.cone?'Cone':'Ovary':'Diameter')
-   const measure=f.width.toFixed(1),grams=f.mass
+   const released=inspection(f),span=views[0].releasedSpanMm
+   el('sizeMetric').hidden=!released&&(!f.attached||!!f.releaseView)
+   el('massMetric').hidden=!f.attached||!!f.releaseView||f.day<a.set
+   text('sizeLabel',released&&span?'Span':f.day<a.set?v.profile?.cone?'Cone':'Ovary':'Diameter')
+   const measure=(released&&span?span:f.width).toFixed(1),grams=f.mass
    metric('size',measure,'mm')
    if(grams>0&&grams<.1)metric('mass',(grams*1000).toPrecision(2),'mg')
    else metric('mass',grams.toFixed(1),'g')
-   text('mobileSize',f.attached?'Ø '+measure+' mm':'')
+   text('mobileSize',released?measure+' mm':f.attached&&!f.releaseView?'Ø '+measure+' mm':'')
  }
  function metric(id:string,value:string,unit:string){
    const element=el(id)
@@ -331,7 +347,7 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
      sway.reset()
      showTimeline(true)
      if(!el('slice').hidden)sectionUI(false)
-     position=0
+     position=0;cutTarget(false)
      const from=views[0].orientation
      const progress=reduced.matches?1:0
      // A section rotates with the opening flower. Take its bearing at
@@ -363,7 +379,7 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
  function showFacing(){
    if(!cut||armed||el('slice').hidden)return
    if(sweep){text('cutTitle','Section plane');el('align').classList.remove('hint');return}
-   const view=views.find((_,i)=>frames[i]?.attached)
+   const view=views.find((_,i)=>canSection(frames[i]))
    const facing=view?.facing(cut)??1
    text('cutTitle',facing<-.05?'Cut faces away':facing<.09?'Edge-on cut':'Section plane')
    el('align').classList.toggle('hint',facing<.09)
@@ -378,7 +394,7 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    el('slice').setAttribute('aria-busy',String(!!sweep))
    if(armed)text('cutTitle',cut?'Slice again':'Slice specimen')
    else if(!preview)showFacing()
-   text('cutPrompt',cut?'Swipe through the remaining piece, or choose another preset.':position<2?'Swipe across the blossom to cut it, or choose a preset.':'Swipe across the fruit to cut it, or choose a preset.')
+   text('cutPrompt',cut?'Swipe through the remaining piece, or choose another preset.':onSeed?'Swipe across the released specimen, or choose a preset.':position<2?'Swipe across the blossom to cut it, or choose a preset.':'Swipe across the fruit to cut it, or choose a preset.')
    el('cutPrompt').hidden=!armed;el('editCut').hidden=el('again').hidden=!editing
    text('off',armed?'Cancel':'Clear cut')
    active('guide',guide)
@@ -435,8 +451,9 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    el('section').focus({preventScroll:true})
  }
  function openSection(redraw=false){
-   if((!cut||redraw)&&!frames.some(f=>f.attached)){
-     announce(el('timeline').hidden?'Choose Play lifecycle to cut the blossom before it drops.':'Rewind to an attached blossom or fruit to make a cut.');return
+   if(!frames.some(canSection)){
+     if(frames.every(f=>f.releaseView&&!f.h.seeds)){announce('This fruit has no seeds. Rewind to section the ripe fruit.');return}
+     announce(el('timeline').hidden?'Choose Play lifecycle to cut the blossom before it drops.':frames.some(f=>f.releaseView)?'Finish release to inspect the seed, or rewind to inspect the fruit.':'Rewind to an attached blossom or fruit to make a cut.');return
    }
    stop();cancelReturn();sway.reset();finishTurns();wind=false;active('wind',false)
    framing=undefined
@@ -501,7 +518,7 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
  }
  function preset(across:boolean){
    endSweep();stop()
-   const view=views.find((_,index)=>frames[index].attached)??views[0]
+   const view=views.find((_,index)=>canSection(frames[index]))??views[0]
    const eye=view.eye,rotation=across?0:lengthwise(eye)
    const target:Cut={tilt:across?(eye.y<0?-90:90):view.stemTilt(rotation),depth:0,rotation}
    target.depth=view.presetDepth(target,armed&&cut?[...previousCuts,cut]:previousCuts)
@@ -519,8 +536,10 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
  function recipe(f:Frame){
    const h=f.h,{direction,zoom}=views[0].orientation
    const station=weatherAt(h.c.s.place),cohort=later
+   const fruitCuts=onSeed?parkedCuts:planes(),seedCuts=onSeed?planes():parkedCuts
    return {camera:{direction:direction.toArray(),zoom},version,weatherVersion:archiveVersion(),cohort,position,align:match?'stage' as const:'date' as const,secondCycle:cohort>0,variety:v.key,individual:h.p,season:h.c.s,station:station.id,coordinates:[station.lat,station.lon],weatherType:h.c.s.weatherSeed!==null?'generated':v.profile?'regional':'station',day:f.day,date:format(f),stage:f.stage,
-     cut,...(previousCuts.length?{previousCuts}:{}),attached:f.attached,diameterMm:f.width,massGrams:f.mass,weather:f.weather,events:h.events,
+     cut:fruitCuts.at(-1)??null,...(fruitCuts.length>1?{previousCuts:fruitCuts.slice(0,-1)}:{}),...(seedCuts.length?{seedCuts}:{}),
+     ...(f.releaseView?{release:{...f.releaseView,spanMm:views[frames.indexOf(f)].releasedSpanMm}}:{}),attached:f.attached,diameterMm:f.width,massGrams:f.mass,weather:f.weather,events:h.events,
      anatomy:{ovulesOrSeeds:f.day<h.set?0:h.seeds,scar:f.scar,aspect:h.aspect,segments:v.kind==='orange'?h.sectors:undefined},
      sources:{variety:v.source,weather:station.noaa||station.power,solar:station.power},
      tree:origin} satisfies StudyRecord & Record<string,unknown>
@@ -552,9 +571,9 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    const step=track.stepAt(position)
    const current=h.openStage!==null&&step>=h.openStage&&step<7?h.openStage:Math.floor(step)
    drawer('stage','Development','<div class="events">'+stages.map(({name,i})=>{
-     const loss=!compare&&i>h.maxStage
-     const date=compare&&i>h.maxStage?'Unreached':format({...frames[0],day:loss?h.end:dayForStage(h,i)},h.release>=h.c.stride)
-     const state=compare&&i>h.maxStage?'unreached':i===current?'current':''
+     const loss=!compare&&!!h.reason&&i>h.maxStage
+     const date=compare&&!!h.reason&&i>h.maxStage?'Unreached':!loss&&i>=h.days.length?'After maturity':format({...frames[0],day:loss?h.end:dayForStage(h,i)},h.release>=h.c.stride)
+     const state=compare&&!!h.reason&&i>h.maxStage?'unreached':i===current?'current':''
      return '<button data-jump="'+i+'" class="'+state+'">'+(loss?h.reason:name)+'<span>'+date+'</span></button>'
    }).join('')+'</div>'+(rewind?'<button class="primary" id="rewind">'+(compare?'Last shared stage':'Rewind to attachment')+'</button>':''))
    root.querySelectorAll<HTMLElement>('[data-jump]').forEach(b=>b.onclick=()=>{hide();jumpTo(track.positionAt(Number(b.dataset.jump)))})
@@ -593,12 +612,18 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    const evidence=v.profile?.sources.filter(([,url])=>url!==v.source).map(([name,url])=>source(url,name)).join(' · ')??''
    const history=frames.map((f,i)=>{
      const h=f.h
+     const last=releaseState(h,1)
+     const ending=h.reason?'':'<button data-ending="'+i+'">'+last.stage+'<span>After maturity</span></button>'
      const reason=h.reason==='Insufficient pollen'?'The model estimated insufficient pollen transfer during bloom.':h.reason==='Cold injury'?'The model estimated frost damage during bloom.':h.reason==='Early fruit drop'?'The model combined exposure, water availability and competition when calculating early loss.':h.reason==='Season ended'?'The available season ended before ripening.':h.reason?'The flower did not retain a fruit.':'This simulation reached maturity.'
-     return '<section><h3>'+(h.c.s.weatherSeed===null?(v.profile?'Regional estimate · ':'Recorded weather · ')+h.c.s.year:'Generated weather · '+h.c.s.year+' · Seed '+h.c.s.weatherSeed)+'</h3><div class="data">'+describe(f)+'</div><p>Exposure '+Math.round(h.p.exposure*100)+'% · '+(v.fertility==='sterile'?'Sterile':v.fertility==='seedless'?'Seedless':v.fertility==='self'?'Self-fertile':'Cross-pollinated')+'</p><p>'+(v.fertility==='cross'?'Estimated bloom overlap '+Math.round(h.overlap*100)+'% · ':'')+'Set probability '+Math.round(h.chance*100)+'% · Rain during bloom '+h.wet.toFixed(1)+' mm</p><div class="events">'+h.events.map(e=>'<button data-event="'+i+':'+e.d+'">'+e.title+'<span>'+format({...f,day:e.d},!!v.profile)+'</span></button>').join('')+'</div><p>'+reason+'</p></section>'
+     return '<section><h3>'+(h.c.s.weatherSeed===null?(v.profile?'Regional estimate · ':'Recorded weather · ')+h.c.s.year:'Generated weather · '+h.c.s.year+' · Seed '+h.c.s.weatherSeed)+'</h3><div class="data">'+describe(f)+'</div><p>Exposure '+Math.round(h.p.exposure*100)+'% · '+(v.fertility==='sterile'?'Sterile':v.fertility==='seedless'?'Seedless':v.fertility==='self'?'Self-fertile':'Cross-pollinated')+'</p><p>'+(v.fertility==='cross'?'Estimated bloom overlap '+Math.round(h.overlap*100)+'% · ':'')+'Set probability '+Math.round(h.chance*100)+'% · Rain during bloom '+h.wet.toFixed(1)+' mm</p><div class="events">'+h.events.map(e=>'<button data-event="'+i+':'+e.d+'">'+e.title+'<span>'+format({...f,day:e.d},!!v.profile)+'</span></button>').join('')+ending+'</div><p>'+reason+(h.reason?'':' '+last.note)+'</p></section>'
    }).join('')
    drawer('sources','Field notes','<em>'+taxonomy[v.kind]+'</em><h2>'+v.name+'</h2><p>'+v.note+'</p>'+source(v.source,'Specimen reference')+' '+evidence+'<h3>Simulated individual · '+runs[0].p.seed+'</h3><p>Crop '+(runs[0].p.cycle+1)+'. Opening, pollen transfer, growth, dimensions and losses are estimates. Shape and timing vary with the seed and local exposure.</p>'+history+
      '<h3>Weather sources</h3><p>'+station.name+' · '+station.lat+'°, '+station.lon+'°. '+provenance+'</p>'+(station.noaa?source(station.noaa,'NOAA GHCN-Daily')+' ':'')+source(station.power,'NASA POWER')+'<p>Fruitly model '+version+' · Illustrative botany</p><button class="primary" id="example">Play a ripe example</button>')
    on('example',()=>{hide();findSuccess()})
+   root.querySelectorAll<HTMLElement>('[data-ending]').forEach(b=>b.onclick=()=>{
+     if(b.dataset.ending==='1'&&!match){match=true;controls()}
+     hide();jumpTo(track.end)
+   })
    root.querySelectorAll<HTMLElement>('[data-event]').forEach(b=>b.onclick=()=>{
      const [i,d]=b.dataset.event!.split(':').map(Number)
      if(i===1&&!match){match=true;controls()}
@@ -612,7 +637,7 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    finishTurns()
    drawer('export','Export study','<p>Keep a record of this specimen and its growing conditions.</p><div class="events"><button id="png">Current view <span>PNG</span></button><button id="json">Specimen record <span>JSON</span></button><button id="glb">Whole model <span>GLB</span></button><button id="link">Copy study link '+icon('link')+'</button><button id="openRecord">Open saved study <span>JSON</span></button><input id="recordFile" type="file" accept=".json,application/json" hidden></div><p>The 3D model keeps the specimen intact. The image preserves the visible cut.</p>')
    const name='fruitly-'+v.key+'-'+runs[0].p.seed
-   if(!frames[0].attached){
+   if(!frames[0].attached&&!inspection(frames[0])){
      const button=el<HTMLButtonElement>('glb')
      button.disabled=true;button.textContent='No attached specimen to export'
    }
@@ -672,7 +697,7 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    const reset=next.kind!==v.kind
    if(reset&&views.length===2)compare()
    v=next;later=0
-   if(reset&&cut){previousCuts=[];cut=null;sectionUI(false)}
+   if(reset){previousCuts=[];parkedCuts=[];cut=null;sectionUI(false)}
    if(reset)initSeasons()
    browseSeason(true)
    position=6
@@ -833,7 +858,7 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
  if(params.has('other')){
    compare()
    // A shorter single-season timeline may have clamped the shared playhead.
-   position=clamp(numeric('growth',6),0,v.profile?7:6)
+   position=clamp(numeric('growth',6),0,lastPosition(v))
    const b=seasons[1]
    const year=numeric('other',0)
    if(params.has('otherWeather')&&validYear(year)){
@@ -850,16 +875,18 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
      lengthwisePreset={...initialCut,tilt:views[0].stemTilt(initialCut.rotation)}
      setCut(lengthwisePreset)
    }else setCut(initialCut)
- }else if(params.has('cut')){
+ }else if(params.has('cut')||params.has('seedCut')){
    const maxSectionDepth=sectionLimit(v)
-   const planes=params.getAll('cut').map(value=>{
+   const read=(key:string)=>params.getAll(key).map(value=>{
      const [tilt,rotation,depth]=value.split(',').map(Number)
      return {tilt,rotation,depth}
    })
-   if(planes.every(c=>Math.abs(c.tilt)<=90&&Math.abs(c.rotation)<=180&&Math.abs(c.depth)<=maxSectionDepth)){
-     const current=planes.pop()!
+   const planes=read(onSeed?'seedCut':'cut'),other=read(onSeed?'cut':'seedCut')
+   if([...planes,...other].every(c=>Math.abs(c.tilt)<=90&&Math.abs(c.rotation)<=180&&Math.abs(c.depth)<=maxSectionDepth)){
+     parkedCuts=other
+     const current=planes.pop()
      previousCuts=planes
-     setCut(current)
+     if(current)setCut(current)
    }
  }
  const [x,y,z,zoom]=(params.get('pose')??'').split(',').map(Number)

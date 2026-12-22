@@ -1,10 +1,12 @@
+import {releaseRoute,withRelease} from '../src/engine/fruitly/release.js'
+import {clamp} from '../src/engine/tree.js'
 import {Mesh,Raycaster,Vector2,type Camera,type Plane} from 'three'
 import type {Model} from '../src/engine/tree.js'
 import {dayForStage,develop,example,sample,stageNames,type Frame,type History} from '../src/engine/fruitly/index.js'
 import type {Cut} from '../src/render/fruitly/cut.js'
 import {specimen,type Study} from '../src/render/fruitly/specimen.js'
 import {surfaces,type Surfaces} from '../src/render/fruitly/surfaces.js'
-import {treeStudy} from './attachment.js'
+import {seedHistory,treeStudy} from './attachment.js'
 import {surfaceDepth,sweepCut,sweepDuration} from './slice.js'
 
 const sameCut=(a?:Cut,b?:Cut)=>a===b||!!a&&!!b&&a.tilt===b.tilt&&a.rotation===b.rotation&&a.depth===b.depth
@@ -18,6 +20,30 @@ export async function closeup(model:Model){
   const alternate=h.reason?example(h.v,h.c,h.p.seed+1):null
   const illustration=alternate?develop(h.v,h.c,alternate):undefined
   const textures=new Map<History,Surfaces>()
+  const seeded=seedHistory(h)
+  const route=seeded&&releaseRoute(seeded.v)
+  let releaseBody:Study|undefined,oldRelease:Study|undefined,releaseFrame:Frame|undefined
+  // Cache one independent release pose. Inspect keeps its own cut, season
+  // and outcome, even when a different flower supplies the next generation.
+  function release(progress:number){
+    if(!seeded||!route||route.action==='whole')return
+    const opening=route.when==='tree'&&route.action!=='feed'
+    const position=opening?6+clamp(progress/.61):route.when==='ground'&&seeded.v.profile?7:6
+    const day=dayForStage(seeded,position)
+    const t=opening?clamp((progress-.61)/.39):progress
+    const f=sample(seeded,day)
+    const frame:Frame=opening&&position<7?f:withRelease(f,t)
+    if(!releaseBody||day!==releaseFrame?.day||frame.releaseView?.t!==releaseFrame.releaseView?.t){
+      let maps=textures.get(seeded)
+      if(!maps){maps=surfaces(seeded);textures.set(seeded,maps)}
+      oldRelease?.dispose()
+      oldRelease=releaseBody
+      releaseFrame=frame
+      releaseBody=specimen(frame,maps,null,'shoot',.72,true)
+      releaseBody.root.traverseVisible(o=>{if(o instanceof Mesh)o.castShadow=o.receiveShadow=true})
+    }
+    return {body:releaseBody,frame,route}
+  }
   let frame:Frame|undefined,body:Study|undefined,retired:Study|undefined
   let detailed=false,illustrative=false,plane:Cut|undefined,target:Cut|undefined
   let sweep:{from:Cut,to:Cut,duration:number,time:number}|undefined
@@ -93,14 +119,17 @@ export async function closeup(model:Model){
       object instanceof Mesh&&!object.material.clippingPlanes?.some((p:Plane)=>p.distanceToPoint(point)<0))
   }
   // Keep the previous program alive until the next frame has drawn with it.
-  function afterDraw(){retired?.dispose();retired=undefined}
+  function afterDraw(){
+    retired?.dispose();retired=undefined
+    oldRelease?.dispose();oldRelease=undefined
+  }
   function dispose(){
-    sweep=undefined;afterDraw();body?.dispose()
+    sweep=undefined;afterDraw();body?.dispose();releaseBody?.dispose()
     frame=undefined;body=undefined
     for(const maps of textures.values())maps.dispose()
     textures.clear()
   }
-  return {update,hit,afterDraw,dispose,note:h.v.note,labels:stageNames(h.v),failed:!!h.reason,
+  return {update,hit,afterDraw,dispose,release,route,seeded,substituted:!!seeded&&seeded!==h,note:h.v.note,labels:stageNames(h.v),failed:!!h.reason,
     hasPetals:h.v.profile?.petals!==0,
     get animating(){return !!sweep},get illustrative(){return illustrative},
     get frame(){return frame},get textures(){return frame&&textures.get(frame.h)}}

@@ -1,9 +1,17 @@
 // From Fruitly use node --import tsx scripts/coverage.mjs
 import {writeFileSync} from 'node:fs'
+import {lastPosition,releaseRoute} from '../../src/engine/fruitly/release.ts'
 import {catalog} from '../../src/engine/catalog.ts'
 import {availableYears,climate,cohorts,dateAt,labels,locations,prepareWeather,speciesId,stationVersion,taxonomy,varieties,version,weatherAt,weatherVersion} from '../../src/engine/fruitly/index.ts'
 import {yearsNeeded} from '../../src/engine/fruitly/regional.ts'
 const regions={},entries=[]
+const routes={
+  maga:'https://nfsl.contentdm.oclc.org/digital/api/collection/p17053coll2/id/47194/download#page=2',
+  apple:'https://inspection.canada.ca/en/plant-varieties/plants-novel-traits/applicants/directive-94-08/biology-documents/malus-domestica',
+  cherry:'https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/wild-cherry',
+  cacao:'https://www.cocoaresearch.org.uk/get_file.php?ext=pdf&file=ALL83B+allen+in+search+of+the+perfect+cocoa+bean+%282020_01_20+09_16_53+UTC%29.pdf&sub=publications#page=3',
+  brazil:'https://www.kew.org/sites/default/files/2022-09/UKS2-Habitats-rainforests-pre-and-post-visit-resources.pdf#page=7'
+}
 function monthly(v,place,years,generated){
   const months=Array.from({length:12},()=>({n:0,t:0,rain:0}))
   for(const year of years){
@@ -37,11 +45,12 @@ for(const v of varieties){
     widthMm:v.width,lengthMm:+(v.width*v.aspect).toFixed(1),anatomy:profile?.anatomy??({apple:'pome',cherry:'stone',orange:'citrus'})[v.kind],
     surface:profile?.surface??v.key,site:profile?.site??p.display.site,traits:v.note,
     ...(profile?{opening:profile.opening,remnant:profile.remnant,representativeSeeds:profile.seeds}:{}),
-    references:[...new Set([v.source,...p.refs.slice(0,3).map(r=>r[1])])],
+    release:{...releaseRoute(v),position:lastPosition(v)},
+    references:[...new Set([v.source,...p.refs.slice(0,3).map(r=>r[1]),routes[v.kind]].filter(Boolean))],
     yearsNeeded:yearsNeeded(v),cohorts:cohorts(v),completeStarts:Object.fromEntries(sites.map(site=>[site,availableYears(v,site)]))})
 }
 const report={model:version,regionalArchive:weatherVersion,stationArchive:stationVersion,
-  units:'Monthly pairs are daily mean temperature in °C and total precipitation in mm per month, averaged over starting years. Simulation dimensions and durations are illustrative.',
+  units:'Monthly pairs are daily mean temperature in °C and total precipitation in mm per month, averaged over starting years. Simulation dimensions, release routes and durations are illustrative.',
   regions,entries}
 writeFileSync(new URL('../validation/library.json',import.meta.url),JSON.stringify(report,null,2)+'\n')
 const series=Object.values(regions).filter(r=>r.source==='NASA POWER')
