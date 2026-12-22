@@ -1,4 +1,4 @@
-// Run with node --import tsx scripts/library-review.mjs <output> [smoke|study|embedded|bench|journey|navigation|inspection|camera|sheet|plates|textures|texture-bench|opening|all].
+// Run with node --import tsx scripts/library-review.mjs <output> [smoke|study|embedded|bench|journey|navigation|inspection|camera|sheet|plates|textures|texture-bench|opening|heads|all].
 // Images come from the app's live WebGL buffer, including the same seasonal skin.
 import {createRequire} from 'node:module'
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
@@ -46,10 +46,10 @@ const visit=async(v,embedded)=>{
   assert.equal(await get('name').textContent(),v.name)
   assert.equal(await get('time').inputValue(),'6000',v.key+' mature example')
 }
-const render=async()=>{
-  const data=await canvas.evaluate(src=>{
+const render=async(pixelsPerSide=288)=>{
+  const data=await canvas.evaluate((src,size)=>{
     const out=document.createElement('canvas')
-    out.width=out.height=288
+    out.width=out.height=size
     const ctx=out.getContext('2d')
     const gl=src.getContext('webgl2'),pixels=new Uint8Array(src.width*src.height*4)
     gl.readPixels(0,0,src.width,src.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
@@ -61,7 +61,7 @@ const render=async()=>{
     const side=Math.max(x1-x0,y1-y0)*1.12
     ctx.drawImage(src,(x0+x1-side)/2,(y0+y1-side)/2,side,side,0,0,out.width,out.height)
     return out.toDataURL('image/webp',.92).split(',')[1]
-  })
+  },pixelsPerSide)
   return Buffer.from(data,'base64')
 }
 // Compare the visible pixels, excluding encoder metadata and subpixel
@@ -513,6 +513,52 @@ async function opening(){
     console.log(v.key,width,'opening, two cuts, release, rewind and saved replay passed')
   }
 }
+// Compare what remains attached to the same stalk throughout a season.
+async function heads(){
+  const {createCanvas,loadImage}=await import('@napi-rs/canvas')
+  const sheet=createCanvas(1800,940),ctx=sheet.getContext('2d')
+  ctx.fillStyle='#111a1b'
+  ctx.fillRect(0,0,sheet.width,sheet.height)
+  const studies=[
+    ['sycamore',[1,4.5,6,6.8,7],['Bloom','Green head','Mature head','Breaking up','Bare core']],
+    ['banksia',[1,4.8,6,6.8,7],['Bloom','Developing spike','Closed follicles','Open follicles','After release']]
+  ]
+  for(const [row,[key,stages,captions]] of studies.entries()){
+    const v=varieties.find(v=>v.key===key)
+    await visit(v,false)
+    const y=row*470
+    ctx.fillStyle='#fff3dc'
+    ctx.font='bold 28px sans-serif'
+    ctx.fillText(v.name,30,y+40)
+    for(const [i,stage] of stages.entries()){
+      if(stage===6.8){
+        const title=row?'Open with seeds':'Breaking up'
+        await click('notes')
+        await root.locator('[data-event]').filter({hasText:title}).click()
+        assert.equal(await get('time').inputValue(),'6800')
+        assert.equal(await get('stage').textContent(),title)
+      }else await value('time',stage*1000)
+      const picture=await render(480)
+      writeFileSync(resolve(out,key+'-'+stage+'.webp'),picture)
+      ctx.drawImage(await loadImage(picture),360*i,48+y,360,360)
+      ctx.font='21px sans-serif'
+      ctx.fillStyle='#dfd7c4'
+      ctx.fillText(captions[i],360*i+30,y+440)
+      if(i===3)await reference()
+    }
+    await click('stageInfo')
+    await root.locator('[data-jump="6.8"]').click()
+    assert.ok(await difference()<.4,key+' release rewind')
+    if(!row)await value('time',6000)
+    await click('section');await click('long');await click('align')
+    await get('guide').evaluate(b=>{b.click();b.click()})
+    writeFileSync(resolve(out,key+'-section.webp'),await render(480))
+    const gltf=await wholeModel()
+    for(const name of row?['Follicle lip','Socket lining','Wing']:['Fruit unit','Achene hairs','Fruitlet bristles'])
+      assert.ok(gltf.nodes.some(n=>n.name===name),key+' exports '+name)
+  }
+  writeFileSync(resolve(out,'heads.jpg'),sheet.toBuffer('image/jpeg',94))
+}
 // Matched studies use the same deterministic individual, Studio light and
 // camera controls across revisions. 6.8 also records formerly closed husks.
 async function textures(bench){
@@ -522,7 +568,7 @@ async function textures(bench){
     await page.setViewportSize({width,height:width===390?844:width===1440?900:810})
     for(const v of varieties){
       const key=v.key
-      if(bench&&!dense.includes(key)||process.env.ONLY&&!process.env.ONLY.split(',').includes(key))continue
+      if(process.env.ONLY?!process.env.ONLY.split(',').includes(key):bench&&!dense.includes(key))continue
       await visit(v,false)
       const id=await get('seed').inputValue()
       if(bench){
@@ -640,6 +686,7 @@ async function sheet(release=false){
 }
 
 try{
+  if(mode==='heads')await heads()
   if(mode==='opening')await opening()
   if(mode==='textures'||mode==='texture-bench')await textures(mode==='texture-bench')
   if(['study','all','smoke'].includes(mode)){

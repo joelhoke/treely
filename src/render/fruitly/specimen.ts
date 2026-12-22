@@ -61,12 +61,13 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   const green=surface('#608033',{side:T.DoubleSide}),bark=surface('#664326',{bumpMap:tex.body.bump,bumpScale:.16})
   green.color.lerp(new T.Color('#71442a'),wilt)
   const stem=pedicelLength(f,rng())
+  const spike=v.kind==='banksia',pendant=v.kind==='sycamore'
   const hang=ramp(t,0,.29)
   // In the studio follow the detached specimen. In the orchard its
   // attachment site is left empty when the crop loses its load.
   const release=studio?Math.max(ramp(wilt,.91,1),profile&&!profile.releaseSeeds&&!h.reason?ramp(f.day,h.ripe+(h.release-h.ripe)*.95,h.release):0):0
   hinge.position.set(.22*stem*wilt,-stem,stem*.27*(1-hang)*(1-.61*wilt))
-  hinge.rotation.x=-(.62+1.03*open)*(1-hang)*(1-.72*wilt)-.07
+  hinge.rotation.x=spike||pendant?-.07:-(.62+1.03*open)*(1-hang)*(1-.72*wilt)-.07
   hinge.rotation.z=h.skew*.33+.49*wilt
   head.position.y=-(apple?.322:cherry?.36:.475)*l
   head.position.x=-h.skew*.048*w
@@ -79,10 +80,30 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   }
   const insertion=profile?Math.min(l*.028,.49):.49
   const anchor:XYZ=[hinge.position.x,hinge.position.y-insertion,hinge.position.z]
-  const start:XYZ=[0,0,0],curveX=(rng()-.5)*stem*.56
-  const pedicel=curve([start,[curveX+.17*stem*wilt,-stem*.41,-stem*.48*(1-hang)+stem*.07],anchor],
-    (profile?clamp(Math.min(v.width*.016,w*.096),.022,6):orange?1.7:apple?1.05:.52)*(.75+.25*hang),.76,true)
-  const stalk=part('Pedicel',pedicel,t>.22&&!cherry?bark:green,root)
+  const start:XYZ=[0,0,0],curveX=(rng()-.5)*stem*(pendant||spike?.14:.56)
+  const path:XYZ[]=[start,[curveX+.17*stem*wilt,-stem*.41,pendant||spike?anchor[2]*.5:-stem*.48*(1-hang)+stem*.07],anchor]
+  // A single continuous stalk is exposed when a sycamore head breaks up.
+  if(pendant)path.push(head.position.clone().add(new T.Vector3(0,l*.08,0)).applyEuler(hinge.rotation).add(hinge.position).toArray())
+  const pedicel=curve(path,
+    (spike?w*.108:pendant?w*.018:profile?clamp(Math.min(v.width*.016,w*.096),.022,6):orange?1.7:apple?1.05:.52)*(.75+.25*hang),spike?1.07:.76,true)
+  if(spike){
+    bark.color.set('#5a4a3e')
+    const {position,uv}=pedicel.attributes,colors:number[]=[]
+    for(let i=0;i<position.count;i++){
+      const u=uv.getX(i),a=tau*uv.getY(i)
+      const groove=sin(4*a+2*u+h.phase)*cos(2*a-u)
+      const collar=ramp(u,.65,.82)-ramp(u,.82,.94)
+      const ridge=.92+.38*groove+.73*collar
+      colors.push(ridge,ridge*.95,ridge*(1-.26*collar))
+      const center=pedicel.parameters.path.getPointAt(u)
+      const pt=new T.Vector3().fromBufferAttribute(position,i).lerp(center,-.11*groove-.21*collar)
+      position.setXYZ(i,pt.x,pt.y,pt.z)
+    }
+    pedicel.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    pedicel.computeVertexNormals()
+    bark.vertexColors=true
+  }
+  const stalk=part('Pedicel',pedicel,spike||t>(pendant?.61:.22)&&!cherry?bark:green,root)
   // Pivot the lengthwise guide through the core and the near side of the
   // curved stalk's centerline. Free sections always use the exact input plane.
   function stemTilt(rotation:number){
@@ -97,11 +118,11 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     }
     return Math.round(clamp(-Math.atan(slope)*180/PI,-12,12)*10)/10
   }
-  const twig=part('Stalk scar',sphere(12),bark,root)
+  const twig=part('Stalk scar',sphere(12),spike?surface('#524031'):bark,root)
   twig.scale.set(orange?3.8:2.3,1.3,orange?3.8:2.3)
-  if(profile)twig.scale.setScalar(Math.min(v.width*.058,w*.32))
+  if(profile)twig.scale.setScalar(pendant?w*.042:spike?w*.166:Math.min(v.width*.058,w*.32))
   let leafLength=0
-  if(studio&&!profile?.cone&&profile?.site!=='stem'&&profile?.site!=='crown'){
+  if(studio&&!spike&&!pendant&&!profile?.cone&&profile?.site!=='stem'&&profile?.site!=='crown'){
     const leafMat=surface('#ffffff',{map:tex.leaf,bumpMap:tex.leaf,bumpScale:.135,side:T.DoubleSide,roughness:.52,emissive:'#142008',emissiveIntensity:.5})
     const len=(profile?Math.min(v.width*.66,110):cherry?26:orange?51:48)*(.8+.28*rng())*(.24+.13*open+.63*ramp(t,0,.77))
     leafLength=len*.001*(1-release)
@@ -270,7 +291,9 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   style.color.lerp(new T.Color('#6d462b'),wilt)
   const d=flowerRadius(v)
   const flowerSize=d*(1-.33*wilt)*(.52+open*.48)*(.94+.09*Math.sin(h.phase))
-  const petals=profile?Math.min(profile.petals,14):5
+  // The two flower heads carry their own styles. Retain the profile’s
+  // original flower traits for the frost and pollination model.
+  const petals=spike||pendant?0:profile?Math.min(profile.petals,14):5
   const flowerScale=profile?d/15:1
   if(apple||pome||shed<1&&petals){
     for(let i=0;i<5;i++){

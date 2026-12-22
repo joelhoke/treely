@@ -1,4 +1,4 @@
-import {Color,Frustum,Group,InstancedMesh,Matrix4,Mesh,MeshStandardMaterial,Sphere,Vector3,
+import {Color,Frustum,Group,InstancedMesh,Matrix4,Mesh,MeshStandardMaterial,Sphere,SphereGeometry,Vector3,
   type PerspectiveCamera} from 'three'
 import type {Frame} from '../src/engine/fruitly/index.js'
 import type {Model} from '../src/engine/tree.js'
@@ -32,11 +32,24 @@ function projection(){
 function exterior(f:Frame,maps:Surfaces,level:number,capacity:number){
   const group=new Group()
   const bloom=f.day<f.h.set,farBloom=bloom&&!level
-  const model=level||bloom?specimen(f,maps,null,'shoot',farBloom?.25:.52,level===2):undefined
-  const shell=model?undefined:new Mesh(maps.shape('canopy',()=>fruitBody(f,14)),
+  const head=bloom&&(f.h.v.kind==='banksia'||f.h.v.kind==='sycamore')
+  // Distant flower heads read as one colored mass. A petal-only draw
+  // would leave the stalk bare, and individual styles are subpixel here.
+  const simple=head&&level<2
+  const model=!simple&&(level||bloom)?specimen(f,maps,null,'shoot',farBloom?.25:.52,level===2):undefined
+  const shell=model?undefined:simple?new Mesh(maps.shape('flower head'+level,()=>new SphereGeometry(.5,level?14:8,8)),
+    new MeshStandardMaterial({color:f.h.v.flower,roughness:.85})):new Mesh(maps.shape('canopy',()=>fruitBody(f,14)),
     new MeshStandardMaterial({map:maps.body.color,roughness:.57}))
   const center=new Matrix4()
-  if(model){
+  if(head){
+    // The tree supplies the stem, so put the base of the entire head
+    // at the attachment, including on the detailed neighboring shoot.
+    const scale=1/f.height
+    if(model){
+      model.head.updateWorldMatrix(true,true)
+      center.makeScale(scale,-scale,-scale).setPosition(0,.48,0).multiply(model.head.matrixWorld.clone().invert())
+    }else center.makeScale(f.width*scale,1,f.width*scale).setPosition(0,.48,0)
+  }else if(model){
     model.head.updateWorldMatrix(true,true)
     if(bloom){
       // Flowers attach at the socket and face along local +Y. A Fruitly
@@ -52,7 +65,7 @@ function exterior(f:Frame,maps:Surfaces,level:number,capacity:number){
   const exteriorRoot=model?.head??shell!
   exteriorRoot.traverseVisible(part=>{
     if(!(part instanceof Mesh))return
-    if(farBloom&&part.name!=='Skin'&&part.name!=='Pollen disk'&&!part.name.startsWith('Petal '))return
+    if(farBloom&&!head&&part.name!=='Skin'&&part.name!=='Pollen disk'&&!part.name.startsWith('Petal '))return
     // Flatten repeated structures, including cone scales, into the same
     // instanced draw across all visible specimens of this resolution.
     const count=part instanceof InstancedMesh?part.count:1

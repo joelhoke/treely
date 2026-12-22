@@ -123,6 +123,31 @@ test('Blossoms share the studio petals, stay on the stalk and shed into the same
   }
 })
 
+for(const kind of ['banksia','sycamore'])test(kind+' keeps its flower head at all distances and fruits on the correct side of the stalk',async t=>{
+  const {model,fruit,camera}=await setup(t,kind)
+  const batch=new InstancedMesh(undefined,undefined,3)
+  t.after(()=>{batch.dispose();batch.geometry.dispose();batch.material.dispose()})
+  for(const [i,z] of [-8,-1.4,-.33].entries())
+    batch.setMatrixAt(i,new Matrix4().makeScale(.04,.04,.04).setPosition(0,0,z))
+  const bloom=fruit.update(1,undefined,0,camera,800,true)
+  assert.ok(fruit.preview.hasPetals)
+  assert.ok(!bloom.head.getObjectByName('Petal 1'))
+  fruit.layer.update(batch,Uint16Array.of(1,2,3),camera,800,false,1)
+  const flowers=visible(fruit.layer)
+  assert.equal(flowers.filter(o=>o.name==='Fruitly skin').length,2)
+  assert.ok(flowers.some(o=>o.name===(kind==='banksia'?'Spent styles':'Fruit unit group')))
+  const tree=model.sample({season:.656,maturity:1})
+  const sprout=germination(model.species,model.seed),organ=makeOrgan(sprout,null,tree)
+  t.after(()=>{organ.dispose();sprout.dispose()})
+  const ripe=fruit.update(6,undefined,0,camera,800,true)
+  organ.update(tree,true,0,0,-1,true,undefined,ripe)
+  const root=ripe.root.getWorldPosition(new Vector3())
+  assert.ok((ripe.center().y-root.y)*(kind==='banksia'?1:-1)>0)
+  const {path,radius}=organ.borne.getObjectByName('Fruit stalk').geometry.parameters
+  if(kind==='sycamore')assert.ok(path.getLength()>.75*model.species.display.fruitWidth)
+  else assert.ok(radius>.05*model.species.display.fruitWidth)
+})
+
 test('The live canopy uses one stable flower site per pedicel even when wind moves the branches',async t=>{
   const {model,camera,fruit}=await setup(t,'apple')
   const display=makeDisplay(model,0,null),tree=model.sample({season:.155,maturity:1})

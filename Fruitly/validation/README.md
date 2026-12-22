@@ -12,7 +12,7 @@ The [inventory](library.json) records the opening method, what remains after rel
 
 The [lifecycle browser check](../scripts/library-review.mjs) follows sweet chestnut at desktop width and Queensland bottle tree at phone width. It jumps to a fully open specimen, applies two cuts, plays to release, clears the cuts, rewinds and reopens the saved cut. It compares the rendered images and checks that the intact GLB includes the attached strands. The [geometry tests](../tests/library.test.mjs) check the seed count at every opening shortcut, movement with the wall, discarded roots and the length of fray on successive cuts.
 
-The [timing samples](texture-performance.json) cover sweet chestnut, stone pine, old man banksia, rambutan, jackfruit and kapok. Local development builds ran in desktop Chrome at 1440 × 900 and 390 × 844. Each action uses 48 animation frames and omits the first six. Rotation uses pointer events. The development test moves the playhead through the final interval. The cut test sweeps the depth of a lengthwise section. Frame intervals measure time between animation frame timestamps. Input time includes event dispatch through `gl.finish()`. These samples describe desktop hardware at two viewport sizes. Physical phone performance remains unverified.
+The [original timing samples](texture-performance.json) cover sweet chestnut, stone pine, old man banksia, rambutan, jackfruit and kapok. Local development builds ran in desktop Chrome at 1440 × 900 and 390 × 844. Each action uses 48 animation frames and omits the first six. Rotation uses pointer events. The development test moves the playhead through the final interval. The cut test sweeps the depth of a lengthwise section. Frame intervals measure time between animation frame timestamps. Input time includes event dispatch through `gl.finish()`. These samples describe desktop hardware at two viewport sizes. Physical phone performance remains unverified.
 
 The 95th percentile frame interval stayed within 16.7–16.8 ms across both runs. The ranges below show the lowest and highest 95th percentile input times across the twelve study and viewport combinations. The largest increase for a cut was on old man banksia at 390 pixels wide, from 3.7 to 6.2 ms.
 
@@ -21,6 +21,19 @@ The 95th percentile frame interval stayed within 16.7–16.8 ms across both runs
 | Rotate | 0.4–0.7 ms | 0.5–1.0 ms |
 | Move through late development | 1.9–8.1 ms | 1.3–3.0 ms |
 | Move the section | 3.2–5.2 ms | 4.2–6.2 ms |
+
+### American sycamore and old man banksia
+
+The [five-stage comparison](heads.jpg) follows individual 42 for both species. The sycamore releases groups of fruitlets with their bristles. Banksia retains both woody lips of each open chamber. The `heads` review checks the two late-stage shortcuts, rewind, sections and GLB exports. The same four captures of sweetgum and sheoak were byte-identical to the earlier pass.
+
+For the follow-up measurements, run `ONLY=sycamore,banksia node --import tsx scripts/library-review.mjs .cache/heads texture-bench`. These 95th percentile input times use the same method described above. The 95th percentile frame intervals were 16.7–16.8 ms across these runs.
+
+| Study | Viewport | Rotate | Late development | Section sweep |
+| --- | --- | ---: | ---: | ---: |
+| American sycamore | 1440 × 900 | 0.4 ms | 4.3 ms | 9.0 ms |
+| American sycamore | 390 × 844 | 0.4 ms | 4.9 ms | 10.2 ms |
+| Old man banksia | 1440 × 900 | 0.4 ms | 3.1 ms | 5.9 ms |
+| Old man banksia | 390 × 844 | 0.3 ms | 1.9 ms | 8.9 ms |
 
 ## Historical coverage
 

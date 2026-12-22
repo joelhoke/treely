@@ -46,6 +46,12 @@ At release, the empty case, cup or central axis can remain on the tree. The mode
 
 ## Reading the surfaces
 
+![American sycamore and old man banksia in five stages from bloom to seed release](validation/heads.jpg)
+
+Follow the [green sycamore head](http://127.0.0.1:5177/?variety=sycamore&growth=4.5) through to the [tawny ball](http://127.0.0.1:5177/?variety=sycamore&growth=6) on its long stalk. A cross section reveals tightly packed, single-seeded fruits called achenes. The [USDA plant guide](https://plants.sc.egov.usda.gov/DocumentLibrary/plantguide/pdf/pg_ploc.pdf) describes the bristles at the base of each one. Choose **Breaking up** in **Development** or **Field notes** to see those tufts spread as groups of fruits leave. The model uses 1,248 representative achenes at full detail and leaves their attachment marks on the core.
+
+Start [old man banksia](http://127.0.0.1:5177/?variety=banksia&growth=1) in bloom. Follow the curved flower parts as the spike becomes woody. At [6.8](http://127.0.0.1:5177/?variety=banksia&growth=6.8), cut through a pair of raised lips to find a winged seed on each side of a thin divider. At [release](http://127.0.0.1:5177/?variety=banksia&growth=7), the deep cavities remain. [VicFlora](https://vicflora.rbg.vic.gov.au/flora/taxon/eac71775-0f64-4b0b-a201-2b529e9cf277) describes how these follicles sit partly embedded in the spike. The dark, weathered finish and the timing of opening are illustrative. The model does not simulate fire.
+
 ![Matched views of scales, sockets, burrs, beech cups, jackfruit and rambutan](validation/structures.jpg)
 
 Turn the closed sheoak to see where the pointed bracts meet. Compare its small angular openings at 6.8 with the warm recesses behind the thick lips of banksia. On stone pine, follow a single overlapping scale from its base to the brighter edge. The jackfruit rind consists of adjoining raised cells. Rambutan hairs have broad red roots and taper into pale curls.
@@ -92,6 +98,7 @@ node --import tsx scripts/library-review.mjs .cache/library camera
 node --import tsx scripts/library-review.mjs .cache/library sheet
 node --import tsx scripts/library-review.mjs .cache/library bench
 node --import tsx scripts/library-review.mjs .cache/library opening
+node --import tsx scripts/library-review.mjs .cache/library heads
 node --import tsx scripts/library-review.mjs .cache/after textures
 node --import tsx scripts/library-review.mjs .cache/after texture-bench
 node --import tsx scripts/texture-review.mjs .cache/before .cache/after .cache/texture-review
@@ -100,6 +107,8 @@ node --import tsx scripts/texture-review.mjs .cache/before .cache/after .cache/t
 For a comparison, run the same `textures` and `texture-bench` commands against the earlier app first, saving to `.cache/before`. Keep each timing run separate from the other browser checks. The [comparison script](scripts/texture-review.mjs) checks the study order, individual, viewport and view list and produces a searchable offline gallery, ten review sheets and two selected comparisons. See [validation notes](validation/README.md#structure-and-texture-review) for the capture conditions.
 
 The full library pass exercises each entry in the standalone and embedded studios. It checks lighting, longitudinal and transverse sections, angled depth changes, rewind and comparison. It also tests peach and cherry handoffs, saved comparisons across apps, keyboard playback, search and intact cone export. The `navigation` pass checks the [zoomed pepper fruit](validation/pepper-zoom.jpg) at the screen edges and verifies that the arrow keys browse specimens while sliders and search keep their normal controls. The other individual modes are `study`, `embedded`, `journey` and `smoke`. The `plates` mode writes the new WebP thumbnails into the chosen output directory’s `plates` folder for review. The `sheet` mode renders both comparison images above. Keep performance runs separate from other browser work.
+
+The `heads` pass captures the five stages above and both lengthwise sections. It checks both ways of jumping to 6.8, compares the frame after rewinding from release and verifies that the whole-model GLB retains the bristles and woody structures.
 
 The `inspection` pass checks the shoot and fact above the controls, persistent Royal Gala stripes when closing and reopening Inspect, both directions of the cut and reduced motion. The `journey` pass checks the studio button in Bloom, Fruit and Bark, including handoff of the cut and the individual. The `camera` pass checks recentering in Compare, manual interruption and reduced motion.
 

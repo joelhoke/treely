@@ -16,7 +16,7 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
   const f=p.form,cone=d.bloom==='cone'
   const cluster=f!=='bottlebrush'&&(d.bloom==='spray'||d.bloom==='candle'||d.bloom==='hanging')
   const diameter=cluster?Math.min(.052,d.diameter*.24):d.diameter
-  const upright=['lebanon','redcedar','wollemi'].includes(f)||f==='magnolia'||f==='tulip'||f==='spathodea'
+  const upright=['lebanon','redcedar','wollemi','banksia'].includes(f)||f==='magnolia'||f==='tulip'||f==='spathodea'
   const group=new T.Group(),head=new T.Group()
   group.name='Floral parts';group.add(head)
   const geometry=corolla(d,f,'study')

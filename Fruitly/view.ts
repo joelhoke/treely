@@ -334,14 +334,16 @@ export class View {
     const study=this.study
     const target=new T.Vector3()
     let fit=study.span
-    study.root.rotation.z=-.12+this.breeze*Math.sin(this.clock)*.024
+    // An upright terminal spike carries its stalk below the seed chambers.
+    const upright=f.h.v.kind==='banksia',vertical=upright?-1:1
+    study.root.rotation.z=(upright?Math.PI:0)-.12+this.breeze*Math.sin(this.clock)*.024
     if(!study.visible)target.set(.002,0,0)
     else{
       target.copy(study.center())
-      const top=study.leafLength*.49-target.y
-      fit=Math.max(fit,(top+study.span*.5)/1.42)
-      target.y+=Math.max(study.span*.104,top-fit*.735)
-      target.x+=study.span*.026
+      const toStem=study.leafLength*.49-target.y*vertical
+      fit=Math.max(fit,(toStem+study.span*.5)/1.42)
+      target.y+=vertical*Math.max(study.span*.104,toStem-fit*.735)
+      target.x+=vertical*study.span*.026
     }
     const span=study.visible?fit*1.61:.086
     this.length=span/(2*Math.tan(this.camera.fov*Math.PI/360))*Math.max(1,1/this.camera.aspect)

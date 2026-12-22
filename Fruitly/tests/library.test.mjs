@@ -288,6 +288,68 @@ test('Exposed rimu seed, individual sandbox chambers and paired woody lips have 
     model.dispose()
   }
 })
+test('Sycamore loses patches of plumed fruits while the scarred core stays on its stalk',async()=>{
+  const h=await ripe(byKey('sycamore'))
+  const stage=t=>sample(h,dayForStage(h,t))
+  assert.equal(stage(4).stage,'Green head')
+  assert.equal(stage(6).stage,'Mature head')
+  assert.equal(stage(6.8).stage,'Breaking up')
+  assert.equal(stage(6.8).released,false)
+  assert.ok(h.events.some(e=>e.title==='Breaking up'&&e.d===dayForStage(h,6.8)))
+  const cache=new Map()
+  const tex={...maps,shape(key,fn){
+    if(!cache.has(key))cache.set(key,fn())
+    return cache.get(key)
+  }}
+  const study=(t,plane=null)=>specimen(stage(t),tex,plane,true)
+  const counts=[]
+  let young,positions
+  for(const t of [4,6,6.8,6.9,7,6.8]){
+    const f=stage(t),o=study(t,cut)
+    const fruit=o.tissues.filter(p=>p.mesh.name==='Fruit unit')
+    const hairs=o.head.children.filter(p=>p.name==='Achene hairs')
+    const tips=o.head.children.filter(p=>p.name==='Fruitlet bristles')
+    assert.equal(tips.length,hairs.length)
+    assert.equal(o.tissues.filter(p=>p.mesh.name==='Scale seed').length,fruit.length)
+    assert.equal(o.head.getObjectByName('Fruit unit group')?.count??0,fruit.length)
+    assert.equal(hairs.length>0,fruit.length>0)
+    assert.ok(o.head.getObjectByName('Receptacle')&&o.head.getObjectByName('Pedicel'))
+    assert.ok(!o.head.getObjectByName('Spine group'))
+    if(t===4)young=tips[0].scale.x/f.width
+    if(t===6)assert.ok(young>tips[0].scale.x/f.width)
+    if(t===6.8){
+      assert.ok(hairs.some(o=>o.scale.x>f.width))
+      const roots=fruit.map(p=>p.mesh.position.toArray())
+      if(positions)assert.deepEqual(roots,positions)
+      positions=roots
+    }
+    counts.push(fruit.length)
+    o.dispose()
+  }
+  assert.ok(h.seeds>500&&counts[0]===h.seeds&&counts[1]===h.seeds)
+  assert.ok(counts[1]>counts[2]&&counts[2]>counts[3]&&counts[3]>0)
+  assert.equal(counts[4],0)
+  for(const g of cache.values())g.dispose()
+})
+test('Banksia opens each pair of woody valves in place and keeps the empty spike',async()=>{
+  const h=await ripe(byKey('banksia'))
+  const study=t=>specimen(sample(h,dayForStage(h,t)),maps,null,true)
+  const bloom=study(1),closed=study(6),open=study(6.8),released=study(7)
+  assert.ok(bloom.head.getObjectByName('Spent styles'))
+  assert.ok(!bloom.head.getObjectByName('Petal 1'))
+  assert.ok(!bloom.head.getObjectByName('Follicle lip group'))
+  const lips=o=>o.tissues.filter(p=>p.mesh.name==='Follicle lip').map(p=>p.mesh)
+  const roots=o=>lips(o).map(p=>p.position.toArray())
+  assert.deepEqual(roots(closed),roots(open))
+  assert.deepEqual(roots(open),roots(released))
+  assert.notDeepEqual(lips(closed)[0].geometry.attributes.position.array,lips(open)[0].geometry.attributes.position.array)
+  assert.equal(open.head.getObjectByName('Wing group').count,h.seeds)
+  assert.ok(released.head.getObjectByName('Floret scars'))
+  assert.ok(!released.head.getObjectByName('Spent styles'))
+  assert.equal(released.head.getObjectByName('Socket lining group').count,h.seeds/2)
+  for(const name of ['Wing','Scale seed','Seed separator'])assert.ok(!released.head.getObjectByName(name+' group'))
+  for(const o of [bloom,closed,open,released])o.dispose()
+})
 test('Opening capsules expose fibers and arils, then release the seeds',async()=>{
   for(const key of ['silkFloss','kapok','aspen','willow','euphrates','traveler']){
     const h=await ripe(byKey(key))

@@ -17,7 +17,7 @@ type Shape='round'|'pear'|'seam'|'ribbed'|'star'|'oval'|'plate'|'beaded'|'tube'|
 export interface Profile {
   anatomy:Anatomy,surface:Surface,shape:Shape,seeds:number,days:number,retain:number,
   // Separating scales, exposing seeds and shedding the carrier are different events.
-  opening:'none'|'valves'|'scales'|'burst',remnant:'whole'|'cup'|'case'|'axis'|'shed',
+  opening:'none'|'valves'|'scales'|'burst'|'breakup',remnant:'whole'|'cup'|'case'|'axis'|'shed',
   cone:boolean,releaseSeeds:boolean,site:'stem'|'limb'|'terminal'|'crown',
   petals:number,flowerSize:number,cluster:number,latitude:number,biome:string,
   seedLength:number,depth:number,density:number,sources:string[][]
@@ -106,7 +106,7 @@ group(trait('wing','wing','silk',1,134,34),'maple japanese bigleaf apitong lime 
 group(trait('aggregate','spindle','silk',24,106,35),'birch paperBirch')
 group(trait('wing','plate','silk',1,36,10),'elm')
 group(trait('wing','taper','fibre',1,49,17),'daisy cabbage')
-group(trait('aggregate','round','fibre',48,178,105),'sycamore')
+group(trait('aggregate','round','fibre',1248,178,105),'sycamore')
 group(trait('aggregate','round','spines',36,184,96),'sweetgum')
 group(trait('cone','cone','scales',52,830,116),'pine')
 group(trait('cone','cone','scales',38,478,530),'sequoia')
@@ -150,7 +150,8 @@ const features:Partial<Record<Form,string>>={
   silkFloss:'Five valves part around dark seeds packed in white floss.',
   kapok:'Silky fibers surround the seeds inside the dry capsule.',
   sandbox:'Each chamber in the ring encloses one flat seed. The chambers separate at release.',
-  banksia:'Pairs of woody lips open on the old flower spike and release winged seeds.',
+  banksia:'Pairs of woody valves swell among the spent flowers. Each pair opens to expose two winged seeds, one on each side of a divider.',
+  sycamore:'A pendant green ball dries to tawny brown. Each tiny fruit carries one seed and a tuft of hairs that spreads as the head breaks apart.',
   sheoak:'Pairs of woody bracts open around winged nuts.',
   traveler:'The capsule opens around dark seeds with bright blue arils.'
 }
@@ -166,7 +167,7 @@ function fromTree(p:Tree):Variety[]{
   const releaseSeeds=carrier||['beech','chestnut','lenga','nutmeg'].includes(kind)
   const axis=['lebanon','norfolk','parana','kauri','wollemi','sycamore','tulip','birch','paperBirch'].includes(kind)
   const burst=['sandbox','hevea'].includes(kind)
-  const opening=!releaseSeeds||axis||kind==='whitebark'?'none':burst?'burst':
+  const opening=kind==='sycamore'?'breakup':!releaseSeeds||axis||kind==='whitebark'?'none':burst?'burst':
     ['aggregate','cone'].includes(t.anatomy)?'scales':'valves'
   const remnant=t.anatomy==='nut'?'cup':!releaseSeeds?'whole':axis?'axis':burst?'shed':'case'
   const depth=t.shape==='plate'?.42:t.shape==='flat'?.23:t.shape==='wing'?.4:kind==='mango'?.78:1

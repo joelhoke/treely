@@ -62,7 +62,10 @@ export function fruitDevelopment(p:Species,season:number){
   if(f==='silkFloss')note=season<.25?'Five pink petals surround a pale staminal column.':'The capsule separates into valves around a mass of white floss and dark seeds.'
   if(f==='dove')note='Two white bracts hang beside the purple flower head. The fertile flower can form a single drupe.'
   if(f==='sandbox')note='The flat capsule dries into a ring of chambers. Each chamber holds a single seed.'
-  if(f==='banksia')note='Woody follicles open in the old flower spike, releasing winged seeds.'
+  if(f==='banksia')note=season<.255?'Hundreds of curved styles give the cream flower spike its brushlike outline.':
+    'Woody follicles form in the old spike. Each pair of valves can open to release two winged seeds.'
+  if(f==='sycamore')note=season<.255?'Tiny flowers form a round red head on a slender stalk.':
+    'The green head dries to a tawny ball. Each tiny fruit leaves with a tuft of hairs when the head breaks up.'
   if(f==='apitong')note='Two sepals grow into long wings that remain attached to the fruit.'
   if(f==='cannonball')note='Woody fruit hangs on long stalks growing from the trunk.'
   if(f==='zelkova')note='Small flowers sometimes form in the leaf axils. Their fruit has no known viable seed.'

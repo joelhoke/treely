@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {Fibers} from './fibers.js'
 import {grid} from './geometry.js'
 import {contour} from './morphology.js'
 import {ramp,type Frame} from '../../engine/fruitly/index.js'
@@ -92,66 +91,48 @@ export function coneScale(thin:boolean,block:boolean,close:boolean){
 
 // A lip is a hollow half-shell. Its upper and lower halves meet at the
 // sides of a chamber, with a full return sweep and warm inner surface.
-function lip(angular:boolean,close:boolean,opening:number){
+function lip(close:boolean,opening:number){
   const colors:number[]=[]
   const g=grid(close?30:14,close?18:8,(u,v)=>{
-    const a=PI*.5*cos(tau*u),inner=sin(tau*u)
-    if(angular){
-      // Sheoak bracteoles meet at a point. As they dry, the seam
-      // recedes into a polygonal socket whose corners stay joined.
-      const t=cos(tau*u),edge=abs(t),rim=pow(max(0,sin(PI*v)),.54)
-      const arch=1-.28*edge-.72*pow(edge,3)
-      const span=pow(v,.39)*(1.31-.31*v)-.14*inner*rim
-      const x=v-.5-.34*edge*v*v-.11*opening*arch*pow(v,3)
-      const y=arch*(.535*rim+.337*opening*v*v-.182*inner*rim)
-      const z=-.49*t*span
-      const light=(.25+.83*v+.22*rim)*(1-.28*edge)
-      const warm=ramp(inner,-.18,.29)*opening
-      colors.push(light*(1+.36*warm),light*(1-.36*warm),light*(1-.57*warm))
-      return [x,y,z]
-    }
-    const scale=pow(max(0,sin(PI*v)),.34)
-    const size=pow(v,.47)*(1.26-.26*v)-.22*inner*scale
-    const arc=cos(a)
-    const z=-.49*size*sin(a)
-    // The outer arch and the warm return sweep meet at a thin
-    // pointed edge, so a closed socket has a seam instead of a hole.
-    const rim=1-ramp(v,.61,1)
-    const y=arc*(.48*size*rim-.11*inner*scale)-.011*v
-    const ridge=ramp(v,.77,.94)
-    const x=v-.5+.044*ridge-.173*sin(a)**2*pow(v,3)
-    const warmth=ramp(inner,-.15,.27)
-    const light=.46+.81*v+.26*ridge
-    colors.push(light*(1+1.99*warmth),light*(1+.26*warmth),light*(1-.19*warmth))
+    const inner=sin(tau*u)
+    // Sheoak bracteoles meet at a point. As they dry, the seam
+    // recedes into a polygonal socket whose corners stay joined.
+    const t=cos(tau*u),edge=abs(t),rim=pow(max(0,sin(PI*v)),.54)
+    const arch=1-.28*edge-.72*pow(edge,3)
+    const span=pow(v,.39)*(1.31-.31*v)-.14*inner*rim
+    const x=v-.5-.34*edge*v*v-.11*opening*arch*pow(v,3)
+    const y=arch*(.535*rim+.337*opening*v*v-.182*inner*rim)
+    const z=-.49*t*span
+    const light=(.25+.83*v+.22*rim)*(1-.28*edge)
+    const warm=ramp(inner,-.18,.29)*opening
+    colors.push(light*(1+.36*warm),light*(1-.36*warm),light*(1-.57*warm))
     return [x,y,z]
   },true)
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   return g
 }
 
-export function follicles(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,ball:(n?:number)=>T.BufferGeometry){
-  const {width:w,height:l,h,opening}=f,she=h.v.kind==='sheoak'
-  const ripe=ramp(f.progress,she?.88:.37,1)
-  const tint=new T.Color(she?'#809542':'#806444').lerp(new T.Color(she?'#a26a3b':'#392f2b'),she?ripe*.25+.75*opening:ripe)
+export function sheoak(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,ball:(n?:number)=>T.BufferGeometry){
+  const {width:w,height:l,h,opening}=f
+  const ripe=ramp(f.progress,.88,1)
+  const tint=new T.Color('#809542').lerp(new T.Color('#a26a3b'),ripe*.25+.75*opening)
   const axis=shape('receptacle'+close,()=>grid(close?184:26,close?138:22,(u,v)=>{
     const a=tau*u,y=sin((v-.5)*PI)
-    const r=(she?.322:.353)*pow(max(0,1-y*y),.36)*(1+.052*sin(44*a+65*y)*cos(86*y-5*a)+.018*cos(27*a-139*y))
+    const r=.322*pow(max(0,1-y*y),.36)*(1+.052*sin(44*a+65*y)*cos(86*y-5*a)+.018*cos(27*a-139*y))
     return [r*cos(a),.5*y,r*sin(a)]
   },true))
   add('Receptacle',axis,0,0,0,w,l,w,tint.clone().multiplyScalar(.55),0,'outer')
   if(cut)add('Core column',ball(20),0,0,0,w*.26,l*.96,w*.26,'#c79767',1)
-  const build=()=>lip(she,close,opening)
-  const g=she&&opening>0&&opening<1?build():shape('lip'+close+(she&&opening===1?' open':''),build)
-  // Stagger six close rings of bracts. The banksia has fewer, much
-  // broader, irregularly spaced follicles on its persistent flower spike.
-  const ringCounts=she?[7,10,11,11,10,7]:[3,5,5,3]
+  const build=()=>lip(close,opening)
+  const g=opening>0&&opening<1?build():shape('lip'+close+(opening===1?' open':''),build)
+  const ringCounts=[7,10,11,11,10,7]
   let i=0
   for(const [row,count] of ringCounts.entries())for(let j=0;j<count;j++,i++){
-    const y=(.5-(row+.5)/ringCounts.length)*(she?.963:.785)+(she?.017:.045)*sin(i*19+h.phase)
-    const a=h.phase+tau*(j+.5*(row%2))/count+(she?.014:.088)*sin(17*i)
+    const y=(.5-(row+.5)/ringCounts.length)*.963+.017*sin(i*19+h.phase)
+    const a=h.phase+tau*(j+.5*(row%2))/count+.014*sin(17*i)
     const r=pow(1-4*y*y,.36),x=cos(a),z=sin(a)
-    const hinge=(she?.265:.304)*r,depth=(she?.225:.209)*(.83+.17*r)
-    const width=(she?.258:.465)*(.41+.68*r)*(1+.066*sin(i*17))
+    const hinge=.265*r,depth=.225*(.83+.17*r)
+    const width=.258*(.41+.68*r)*(1+.066*sin(i*17))
     const radial=(name:string,mesh:T.BufferGeometry,center:number,dy:number,len:number,height:number,breadth:number,
       color:T.Color|string,layer:number,tilt=0,inside=false)=>{
       const o=add(name,mesh,center*w*x,l*y+w*dy,center*w*z,w*len,w*height,w*breadth,color,layer,inside?'inside':'outer')
@@ -160,34 +141,29 @@ export function follicles(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,
     }
     const shade=tint.clone().multiplyScalar(.79+.29*cos(13*i+h.skinPhase))
     for(const sign of [-1,1]){
-      const angle=she?y*.65+.063*sin(16*i):sign*(opening*.46+.005)+y*.27
-      const o=radial(she?'Bract pair':'Follicle lip',g,hinge+depth*.5*cos(angle),depth*.5*sin(angle),
-        depth,she?.21:.217,width,shade,0,angle)
+      const angle=y*.65+.063*sin(16*i)
+      const o=radial('Bract pair',g,hinge+depth*.5*cos(angle),depth*.5*sin(angle),
+        depth,.21,width,shade,0,angle)
       if(sign<0)o.rotateX(PI)
     }
-    radial('Socket lining',ball(close?16:8),hinge+.037,0,.077,she?.103:.14,width*.81,she?'#84421c':'#ae4c1f',1,0,true)
+    radial('Socket lining',ball(close?16:8),hinge+.037,0,.077,.103,width*.81,'#84421c',1,0,true)
     if(h.seeds&&f.day>=h.set&&!f.released&&(cut||close)){
       const d=hinge+depth*.421
-      if(!she)radial('Seed separator',ball(12),d,0,.128,.015,.18,'#af6443',2,0,true)
-      for(const s of she?[0]:[-1,1]){
-        radial('Wing',ball(12),d+.017,s*.014,.095,.011,.083,'#d7a061',2,0,true)
-        radial('Scale seed',ball(14),d-.016,s*.023,.071,.032,.075,'#693317',3,0,true)
-        if(cut)radial('Kernel',ball(10),d-.016,s*.023,.053,.025,.057,'#fad49b',4).visible=false
-      }
+      radial('Wing',ball(12),d+.017,0,.095,.011,.083,'#d7a061',2,0,true)
+      radial('Scale seed',ball(14),d-.016,0,.071,.032,.075,'#693317',3,0,true)
+      if(cut)radial('Kernel',ball(10),d-.016,0,.053,.025,.057,'#fad49b',4).visible=false
     }
   }
 }
 
-// The heads of plane trees and sweetgums are radial. Bristled fruitlets
-// leave the former as a unit. The latter retains its spurred capsules.
-export function roundHead(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,ball:(n?:number)=>T.BufferGeometry){
-  const {width:w,height:l,h,opening}=f,gum=h.v.kind==='sweetgum',n=h.v.profile!.seeds
+// The two horns remain on each sweetgum capsule after seed release.
+export function sweetgum(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,ball:(n?:number)=>T.BufferGeometry){
+  const {width:w,height:l,h,opening}=f,n=h.v.profile!.seeds
   const tint=new T.Color('#829942').lerp(new T.Color(h.v.skin),ramp(f.progress,.37,.99))
-  const d=gum?.687:.45
+  const d=.687
   add('Receptacle',ball(close?36:14),0,0,0,w*d,l*d,w*d,tint,0,'outer')
   // The flower stalk continues into the head.
   add('Core column',ball(14),0,l*.321,0,w*.074,l*.364,w*.074,'#795332',0,'outer')
-  if(!gum&&f.released)return
   const g=shape('radial unit',()=>grid(12,12,(u,t)=>{
     const r=pow(max(0,sin(PI*t)),.45)*(.41+.58*t)
     return [t-.5,.54*r*sin(tau*u),.51*r*cos(tau*u)]
@@ -209,27 +185,13 @@ export function roundHead(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,
       o.quaternion.copy(rot)
       return o
     }
-    if(gum){
-      for(const sign of [-1,1]){
-        place('Fruit unit',g,.366,sign*(.037+.021*opening),.226,.123,.248,shade,0).rotateZ(sign*.36*opening)
-        place('Spine',horn(),.48,sign*(.048+.036*opening),.179,.052,.052,shade,0).rotateZ(sign*(.15+.41*opening))
-      }
-    }else place('Fruit unit',g,.332,0,.321,.257,.257,shade,0)
+    for(const sign of [-1,1]){
+      place('Fruit unit',g,.366,sign*(.037+.021*opening),.226,.123,.248,shade,0).rotateZ(sign*.36*opening)
+      place('Spine',horn(),.48,sign*(.048+.036*opening),.179,.052,.052,shade,0).rotateZ(sign*(.15+.41*opening))
+    }
     if(h.seeds&&f.day>=h.set&&!f.released&&(close||cut)){
       place('Scale seed',ball(12),.388,0,.094,.043,.079,'#b8783f',2)
       if(cut)place('Kernel',ball(10),.388,0,.071,.028,.052,'#f1d6a1',3).visible=false
     }
   }
-  if(!gum&&close)add('Fruitlet bristles',shape('head hairs',()=>{
-    const hairs=new Fibers(3)
-    for(let i=0;i<n;i++){
-      const dir=normal(i),tangent=vec().crossVectors(dir,new T.Vector3(0,1,0)).normalize()
-      for(let j=0;j<27;j++){
-        const bend=tangent.clone().applyAxisAngle(dir,j*2.4)
-        hairs.strand(t=>dir.clone().multiplyScalar(.239+(.243+.032*cos(j*13+i))*t).addScaledVector(bend,.163*t),
-          .0039,new T.Color('#784527'),new T.Color('#efc589'))
-      }
-    }
-    return hairs.geometry()
-  }),0,0,0,w,l,w,'#ffffff',0,'fiber')
 }

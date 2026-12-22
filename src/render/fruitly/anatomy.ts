@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {ramp,type Frame} from '../../engine/fruitly/index.js'
 import {grid,stone} from './geometry.js'
-import {coneScale,follicles,roundHead} from './armor.js'
+import {coneScale,sheoak,sweetgum} from './armor.js'
+import {sycamore,banksia} from './heads.js'
 import {skinFibers} from './fibers.js'
 import {valves,nuts,gumCup} from './valves.js'
 import {pulp,cashew,mace,fluff} from './interiors.js'
@@ -81,14 +82,10 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
     return
   }
   if(a==='cone'||a==='aggregate'){
-    if(v.kind==='sycamore'||v.kind==='sweetgum'){
-      roundHead(f,cut,close,add,shape,ball)
-      return
-    }
-    if(v.kind==='banksia'||v.kind==='sheoak'){
-      follicles(f,cut,close,add,shape,ball)
-      return
-    }
+    if(v.kind==='sycamore')return sycamore(f,cut,close,add,shape,ball)
+    if(v.kind==='sweetgum')return sweetgum(f,cut,close,add,shape,ball)
+    if(v.kind==='banksia')return banksia(f,cut,close,add,shape,ball)
+    if(v.kind==='sheoak')return sheoak(f,cut,close,add,shape,ball)
     const tall=v.aspect>1.5,round=p.shape==='round',n=p.seeds
     const axis=a==='cone'?'Cone axis':'Receptacle'
     const diam=.245

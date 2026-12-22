@@ -88,12 +88,12 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   }
   const insertionLength=holder&&d?d.fruitLength*.45:insertion
   const dry=holder&&d
-  const upright=['lebanon','redcedar','wollemi','magnolia','tulip','spathodea'].includes(form)
+  const upright=['lebanon','redcedar','wollemi','magnolia','tulip','spathodea','banksia'].includes(form)
   const attachment=pine?joint.clone().add(new V(-.018,.085,0)):joint.clone()
   // A dispersal unit still enclosed by a fruit starts inside its wall.
   // Retain the original attachment for the older open dry fruit studies.
   const enclosed=d&&!['lebanon','redcedar','wollemi','magnolia','tulip','spathodea','horse','cassia','flamboyant','cypress','redwood'].includes(form)
-  if(dry&&upright&&d?.bloom==='cone')attachment.y=start.y-insertionLength
+  if(dry&&upright&&(d.bloom==='cone'||form==='banksia'))attachment.y=start.y-insertionLength
   else if(dry&&enclosed)attachment.y=start.y+insertionLength
   else if(dry&&upright){
     attachment.y=start.y-.095*dry.fruitLength
@@ -108,16 +108,17 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   // tree coordinates, so neither resizing nor wind can open a gap.
   const leafy=!!(carrier||prop||o.kind==='acorn'||d)
   const stemLength=form==='sausage'?1.04:form==='peach'?.009:form==='cherry'?.026:form==='pear'?.03:
-    form==='apple'?.023:form==='cacao'?.016:Math.min(.053,Math.max(.008,size*.28))
+    form==='apple'?.023:form==='cacao'?.016:form==='sycamore'&&d?d.fruitWidth*.84:Math.min(.053,Math.max(.008,size*.28))
   const fork=attachment.clone().add(new V(-.42*stemLength,(upright?-1:1)*stemLength,-.27*stemLength))
+  if(form==='sycamore')fork.set(attachment.x-.13*stemLength,attachment.y+stemLength,attachment.z)
   if(form==='sausage')fork.set(base.x,attachment.y+stemLength,base.z+.09)
   const control=fork.clone().lerp(attachment,.54)
   control.x+=stemLength*.068
   const petiole=new T.QuadraticBezierCurve3(fork,control,attachment)
   // The flare should stay narrower than the socket even on tiny drupes.
-  const thickness=form==='zelkova'?.00031:pine?.0045:form==='cherry'?.00049:
+  const thickness=form==='zelkova'?.00031:pine?.0045:form==='cherry'?.00049:form==='banksia'?.0041:
     Math.min(.0044,(d?.fruitWidth||size)*.042,Math.max(.00068,.019*size))
-  const stem=part(borne,new T.TubeGeometry(petiole,24,thickness,9,false),'#77813c')
+  const stem=part(borne,new T.TubeGeometry(petiole,24,thickness,9,false),form==='banksia'?'#645141':'#77813c')
   stem.name='Fruit stalk'
   // A flared insertion and a dark collar at each end of the pedicel.
   const stemPos=stem.geometry.getAttribute('position'),stalkTint:number[]=[]

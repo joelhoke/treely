@@ -302,11 +302,11 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
       if(growth){
         const size=(.77+rand*.42)*growth
         const l=length*size,w=width*size
-        const upright=['wollemi','lebanon','redcedar','yulan'].includes(f)||f==='spathodea'||f==='magnolia'||f==='tulip'
+        const upright=['wollemi','lebanon','redcedar','yulan','banksia'].includes(f)||f==='spathodea'||f==='magnolia'||f==='tulip'
         const sign=upright?1:-1
         top.copy(root).addScaledVector(radial,stem?w*(f==='jabuticaba'?.05:.32):w*.16)
         if(f==='sausage')top.y-=.68+1.42*rand
-        top.y+=sign*l*(stem?.14:f==='cherry'?.8:.46)
+        top.y+=sign*l*(stem?.14:f==='cherry'||f==='sycamore'?.8:.46)
         dir.copy(radial).multiplyScalar(stem?.11+.39*rand:.24*rand);dir.y=sign;dir.normalize()
         tip.copy(top).addScaledVector(dir,l*.48)
         stalkTo(root,tip,Math.min(radius*.89,Math.max(.00045,w*.035)))
