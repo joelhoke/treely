@@ -176,7 +176,8 @@ export function releaseStage(s:Specimen,t:number,timing:ReplayTiming){
   if(f==='banksia')return phase('Landing','The winged seed comes to rest on the soil.')
   if(f==='dragon')return phase('Landing','The seed rests on the soil. Its first shoot will be a narrow green spear.')
   if(!timing.carrier)return phase('Landing',o.description.split('. ')[0].replace(/\.$/,'')+'.')
-  if(feedsAfterLanding(f))return phase(e<.67?'Feeding':pome.includes(f)?'Pip':stone.includes(f)?'Pit':'Seed',
+  if(feedsAfterLanding(f)&&e>=.64&&e<.88)return phase('Decay','The remaining flesh breaks down around the seed.')
+  if(feedsAfterLanding(f))return phase(e<.64?'Feeding':pome.includes(f)?'Pip':stone.includes(f)?'Pit':'Seed',
     pome.includes(f)?'Bites expose the core. Follow one pip as it comes free.':stone.includes(f)?'The flesh is eaten after the fruit falls. The pit stays intact.':'Feeding on the fallen fruit frees the seeds.')
   if(f==='cassia'||f==='kowhai')return phase('Dry pod','The fallen pod breaks apart and releases its seeds.')
   if(f==='durian')return phase('Rind','The spiny rind splits open, exposing the seeds inside.')

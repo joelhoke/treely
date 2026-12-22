@@ -2,7 +2,7 @@ import * as T from 'three'
 import {randomSource} from '../../engine/tree.js'
 import {ramp,type Frame} from '../../engine/fruitly/index.js'
 import {grid} from './geometry.js'
-import {contour} from './morphology.js'
+import {contour,podAxis} from './morphology.js'
 import {Fibers} from './fibers.js'
 import type {Add,Shape} from './anatomy.js'
 
@@ -71,8 +71,7 @@ export function valves(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape){
   // The broad faces of flattened pods lie in the XY plane. Their seam
   // runs along the thin margin, independent of the individual's phase.
   const orientation=p.depth<1?PI*.5:phase
-  const centerX=(y:number)=>.04*f.h.skew*y+(p.shape==='hook'?.172*y*y-.047:
-    p.shape==='beaded'||p.shape==='flat'?.12*(y*y-.5):0)
+  const centerX=(y:number)=>podAxis(f,y)
   const wall=(y:number,lining:boolean,rim:number)=>(lining?thickness*.91+.061*rim:thickness*rim)*(1-y*y*.68)
   for(let i=0;i<n;i++){
     const mid=orientation+tau*i/n

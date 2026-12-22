@@ -124,6 +124,17 @@ const reliefGLSL=`
       sheen=.18;
       diffusion=.21;
     #endif
+  #elif defined(BITE)
+    // Broken cells catch small, damp highlights. The field lives on the
+    // cut surface, independent of mesh density and camera distance.
+    vec4 pulp=grainAt(P*vec3(13.,9.,13.));
+    float pores=1.-smoothstep(.08,.24,pulp.g+.1*fine);
+    float torn=pulp.a-.5;
+    height=.022*torn-.019*pores+.012*fine+.005*textureGrain;
+    albedo*=.83+.13*ripple+.19*torn+.13*fine-.09*pores;
+    roughnessFactor+=.21*torn+.13*fine;
+    sheen=.26;
+    diffusion=.21;
   #elif defined(NUT_COAT)
     vec4 striae=grainAt(P*vec3(12.8,1.04,12.8)+.26*pebble.g);
     float line=1.-smoothstep(.044,.177,striae.g+.11*fine);
@@ -259,7 +270,7 @@ const scatteringGLSL=`
 export function dressSurface(material:T.MeshStandardMaterial,f:Frame,cells:T.Data3DTexture,inner=false,part=''){
   const v=f.h.v
   const finish=v.profile?.surface
-  const special=part==='Nut'||part==='Receptacle'||part==='Socket lining'?'CORK':
+  const special=part==='Bite'?'BITE':part==='Nut'||part==='Receptacle'||part==='Socket lining'?'CORK':
     ['Nut shell','Pip','Seed coat','Exposed seed','Scale seed'].includes(part)?'NUT_COAT':
     ['Aril','Blue aril','Mace','Liquid'].includes(part)?'ARIL':
     ['Cup lining','Pod lining','Floss','Dry pulp'].includes(part)?'SKIN_VELVET':

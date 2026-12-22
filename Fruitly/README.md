@@ -21,7 +21,7 @@ In Treely, open **Inspect** and scroll past the 3D shoot and fun fact to **Close
 
 Choose **Play lifecycle** or press Space with the specimen focused to start at the bud. The camera frames the blossom and adjusts as fruit develops. Drag to turn the specimen or scroll or pinch to zoom. Either action gives you control of the camera through pause and resume. A full replay frames the specimen again. Use the recenter button or **R** to ease back to the original view. Drag or zoom to interrupt the move. With reduced motion enabled, the camera returns immediately.
 
-Drag slowly and then flick the specimen to see the leaf tip trail your movement and settle. Switching varieties, seeds or weather turns the model and returns to your viewing angle and zoom. Smooth fruits change shape as they turn, including their stems and leaves. Blossoms, failed fruit, sections and specimens with moving walls, cells or strands use a rotating dissolve. Reduced motion skips the turn and leaf sway.
+Drag slowly and then flick the specimen to see the leaf tip trail your movement and settle. Switching varieties, seeds or weather turns the model and returns to your viewing angle and zoom. Smooth fruits change shape as they turn, including their stems and leaves. Try stepping from [royal poinciana](http://127.0.0.1:5177/?variety=flamboyant) to golden shower tree and African tulip tree. The closed pods and capsule share one outline through the turn. Blossoms, failed fruit, sections, opening walls and separate cone scales use a rotating dissolve. Reduced motion skips the turn and leaf sway.
 
 The timeline stays available after playback pauses or finishes. Switching varieties brings back **Play lifecycle**. Each stage gets equal space on the timeline. Read the date for elapsed time.
 

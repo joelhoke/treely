@@ -168,7 +168,10 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   const close=detailed&&visible
   const cells=close?tex.cells:undefined
   const distantFlower=placement==='shoot'&&quality<.5
-  const resolution=distantFlower?8:close?256:quality===1?116:48
+  // Treely frames the entire fruit through impact. Honour its mesh
+  // budget for the moving wall while keeping the full texture and relief.
+  const detail=placement==='shoot'&&releasing?Math.round(quality*256):256
+  const resolution=distantFlower?8:close?detail:quality===1?116:48
   const shellMesh=()=>profile?.anatomy==='multiple'?compoundRind(f,close):fruitBody(f,resolution,close)
   // Scales and opening valves have no solid envelope. Skip the otherwise
   // unused full-resolution body, especially while a new cone is growing.
@@ -309,24 +312,29 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   const end=-(apple?.387:cherry?.47:v.key==='navel'?.43:.483)*l
   const crown=surface('#819240',{side:T.DoubleSide})
   crown.color.lerp(new T.Color('#72532d'),Math.max(wilt,ramp(t,.04,.45)))
-  const style=surface('#d4b953'),pollen=surface(orange?'#f4c158':'#ed9e18',{roughness:.89})
+  const pollen=surface(orange?'#f4c158':'#ed9e18',{roughness:.89})
   const filament=surface('#ffedbb')
-  filament.color.lerp(new T.Color('#a17448'),wilt)
-  pollen.color.lerp(new T.Color('#62371c'),wilt)
-  style.color.lerp(new T.Color('#6d462b'),wilt)
+  const spent=Math.max(wilt,ramp(shed,.23,.87))
+  filament.color.lerp(new T.Color('#a17448'),spent)
+  pollen.color.lerp(new T.Color('#75401f'),spent)
   const d=flowerRadius(v)
   const flowerSize=d*(1-.33*wilt)*(.52+open*.48)*(.94+.09*Math.sin(h.phase))
   // The two flower heads carry their own styles. Retain the profile’s
   // original flower traits for the frost and pollination model.
   const petals=spike||pendant?0:profile?Math.min(profile.petals,14):5
   const flowerScale=profile?d/15:1
+  // Attach the styles at the actual blossom pole, including its skew and
+  // the depression in a navel orange. Specimens with separate walls have
+  // no continuous skin across the pole.
+  const pole=body&&profile?.anatomy!=='multiple'?new T.Vector3().fromBufferAttribute(body.attributes.position,0).multiply(new T.Vector3(w,l,w)):
+    new T.Vector3(0,end,0)
   if(apple||pome||shed<1&&petals){
     for(let i=0;i<5;i++){
       const blade=part('Sepal',shape('sepal'+i,()=>leaf((apple?6:4)*flowerScale*(1+.07*sin(i)),1.15*flowerScale,.22)),crown,head,0,end,0)
       blade.rotation.order='YXZ';blade.rotation.y=tau*(i+.5)/5
       blade.rotation.z=-1.23+1.33*open-.69*shed-.56*wilt;blade.rotation.x=-.36+.32*sin(i)*wilt
       const a=blade.rotation.y,basal=(1-open)*w*.54
-      blade.position.x+=cos(a)*basal
+      blade.position.x+=cos(a)*basal+(apple||pome?pole.x:0)
       blade.position.z-=sin(a)*basal
       blade.scale.setScalar((.9+.10*open)*(apple||pome?1-.48*shed*(1-ramp(t,.02,.63)):1-shed))
     }
@@ -340,8 +348,9 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
       sepal.rotation.y=i*tau/5
       sepal.rotation.z=-.18
     }
-    if(v.key==='navel'&&t>.12){
-      const disk=part('Navel',new T.TorusGeometry(w*.047,w*.020,9,32),crown,head,0,end-.23,0)
+    if(v.key==='navel'&&t>.06){
+      const disk=part('Navel',new T.TorusGeometry(w*.047,w*.020,9,32),crown,head,pole.x,pole.y-.23,0)
+      disk.scale.setScalar(ramp(t,.06,.18))
       disk.rotation.x=Math.PI/2
     }
   }
@@ -351,7 +360,9 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     silk.color.lerp(new T.Color(h.reason==='Cold injury'?'#73452e':'#a96a39'),wilt)
     for(let i=0;i<petals;i++){
       const a=tau*i/petals+h.phase+.06*sin(i+3)
-      const lost=dryFlower&&i>=3?0:ramp(shed,.05+i*.775/petals,.36+i*.775/petals)
+      // Even the last petal of a many-petalled flower finishes its arc.
+      const delay=.62*i/Math.max(1,petals-1)
+      const lost=dryFlower&&i>=3?0:ramp(shed,.05+delay,.36+delay)
       if(lost>=1)continue
       const o=part('Petal '+(i+1),petal(f,i,flowerSize*(.94+.10*cos(i*413+h.phase)),clamp(open+.045*sin(a)-wilt*(.42+.16*sin(a))),distantFlower),silk,head,0,end,0)
       o.rotation.order='YXZ';o.rotation.y=a;o.rotation.z=(.125+.036*cos(i))*open+lost*1.72
@@ -369,7 +380,9 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
       const n=profile?Math.max(5,Math.min(25,4*petals)):orange?26:21,budGeo=sphere(9)
       for(let i=0;i<n;i++){
         const a=i*tau/n+.1*sin(i+2),len=flowerSize*(.33+.14*sin(i*16+h.phase))
-        const x=sin(a),z=cos(a),s=1-ramp(shed,.42,1)
+        const delay=.16*(.5+.5*sin(7*i+h.phase))
+        const x=sin(a),z=cos(a),s=1-ramp(shed,.37+delay,.84+delay)
+        if(!s)continue
         const rad=flowerSize*(.12+.15*open+.05*sin(i))
         const tip:XYZ=[x*rad,-len,z*rad]
         const rod=part('Filament',curve([[x*flowerScale,-.25*flowerScale,z*flowerScale],[x*rad*.62,-len*.59,z*rad*.62],tip],.104*flowerScale,.8),filament,head,0,end,0)
@@ -377,11 +390,56 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
         const sac=part('Anther',budGeo,pollen,head,x*rad*s,end-len*s,z*rad*s)
         sac.scale.set(.62*s,1.25*s,.58*s).multiplyScalar(flowerScale);sac.rotation.z=.4*cos(i)
       }
-      for(let i=0;i<(apple?5:1);i++){
-        const x=sin(i*tau/5)*flowerScale,z=cos(i*tau/5)*flowerScale,len=flowerSize*.45*(1-shed)
-        const tip:XYZ=[x,-len,z]
-        part('Style',curve([[0,0,0],[x*.6,-len*.5,z*.6],tip],.16*flowerScale,.72),style,head,0,end,0)
-        part('Stigma',budGeo,green,head,x,end-len,z).scale.setScalar(.68*flowerScale*(1-shed))
+    }
+  }
+  if(petals&&!distantFlower){
+    // Petal fall and loss of the style are separate events. Keep a failed
+    // blossom together, and leave the dry styles in the eye of a pome.
+    const keep=apple||pome
+    const drops=orange||cherry||profile?.anatomy==='stone'
+    const age=(Math.min(f.day,h.end)-h.fall)/(h.set-h.fall)
+    const dry=Math.max(wilt,ramp(age,-.15,.56))
+    const fall=drops&&!dryFlower?clamp((age-.55)/.43):0
+    const remain=keep||dryFlower?1:drops?1-ramp(fall,.7,1):1-ramp(age,.47,.97)
+    if(drops&&!dryFlower){
+      // A small, flattened scar fills the socket as the base loosens.
+      const size=ramp(age,.36,.56)*(.275*flowerScale+.011*w)*(v.key==='navel'?1-ramp(t,.06,.18):1)
+      if(size>0){
+        const scar=part('Style scar',sphere(14),surface('#80562f',{roughness:.94}))
+        scar.position.copy(pole)
+        scar.scale.set(size,.28*size,size*.92)
+      }
+    }
+    if(remain>0){
+      const style=surface('#d4b953'),stigma=surface('#86a137')
+      style.color.lerp(new T.Color('#86502a'),dry)
+      stigma.color.lerp(new T.Color('#523420'),dry)
+      const radius=flowerScale*.16*(1-.48*dry)
+      const origin=pole.clone()
+      if(fall){
+        // Clear the rind, then tumble down in the stalk's reference frame.
+        const drop=2.4*Math.max(w,l,stem,d)*fall**2
+        const travel=new T.Vector3(.17*d*fall,-drop,0)
+        if(placement!=='shoot')travel.applyQuaternion(hinge.quaternion.clone().invert())
+        origin.add(travel)
+        origin.y-=.44*w*fall
+      }
+      for(let i=0;i<(keep?5:1);i++){
+        const a=i*tau/5+.22*sin(h.phase+i),x=sin(a),z=cos(a)
+        const length=flowerSize*.45*(1-dry*(keep?.84:.62))*(1+.12*cos(7*i+h.phase))
+        const spread=flowerScale*(1-.48*dry),curl=length*.45*dry
+        const point=(u:number):XYZ=>[
+          x*spread*u+z*curl*u*u,
+          -length*u*(1-.33*dry*u*u),
+          z*spread*u-x*curl*u*u]
+        const tip=point(1)
+        const path:XYZ[]=[[0,radius*.4,0],point(.32),point(.66),tip]
+        const rod=part('Style',curve(path,radius,.67,true),style)
+        rod.position.copy(origin);rod.scale.setScalar(remain)
+        rod.rotation.set(fall*1.13,0,fall*3.6)
+        const bud=part('Stigma',sphere(10),stigma)
+        bud.position.set(...tip).multiplyScalar(remain).applyQuaternion(rod.quaternion).add(origin)
+        bud.scale.setScalar(flowerScale*.68*(1-.74*dry)*remain)
       }
     }
   }

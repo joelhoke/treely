@@ -46,6 +46,8 @@ At release, follow one seed, pit or fruit in close-up. **Section** works at its 
 
 The [inventory](validation/library.json) lists the release action, timing, dispersal unit, final position and references for each study. The route illustrates one possible outcome. The anatomy and Treely dispersal traits guide the choice. Exact bite shapes, which seed to follow, opening speed and the choice among possible feeding sites are illustrative.
 
+The 61 feeding and gnawing studies use the same method to cut a continuous edge between the peel and the exposed flesh. Successive bites overlap around an apple core. In cacao and Brazil nut, smaller bites widen one opening. In Treely, the remains of fallen fruit brown, wrinkle and collapse where the fruit landed. This time-lapse keeps the selected seed in view through decay.
+
 | Route | Studies | Examples |
 | --- | ---: | --- |
 | Feeding before the seed falls | 27 | [Wild cacao](https://www.cocoaresearch.org.uk/get_file.php?ext=pdf&file=ALL83B+allen+in+search+of+the+perfect+cocoa+bean+%282020_01_20+09_16_53+UTC%29.pdf&sub=publications#page=3) opens on the trunk. The [cherry](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/wild-cherry) keeps its pit. |
@@ -84,6 +86,8 @@ Cut a coconut lengthwise to see loose coir, a dark shell and white flesh around 
 Fine tips emerge from the exposed fibrous tissue on both sides of a cut. A second cut clips those tips and removes any strand that lost its root. Fine hairs alone cannot trigger a swipe. Their positions come from the individual and section planes, so reopening a study recreates them.
 
 ## Botanical interpretation
+
+The style at the center of a flower dries separately from the petals. In the apple and pear models, short curled styles remain at the blossom end, as in [Millersville University’s apple diagram](https://herbarium.millersville.edu/class-web/botany2012/13-angiosperms.pdf#page=13). In citrus and stone fruit, the animation shows the style falling away and leaving a small scar. See the [Florida citrus description](https://ask.ifas.ufl.edu/publication/SS716) and [sweet cherry review](https://www.frontiersin.org/journals/sustainable-food-systems/articles/10.3389/fsufs.2025.1534778/full). For other individually modeled blossoms the dry style shrinks back to its base. These movements and their timing are illustrative.
 
 The [trait table](../src/engine/fruitly/profiles.ts) combines Treely’s species references, dimensions, habitat and reproductive structure with explicit choices for the shape, finish, interior and development of each study. The original ten apple, cherry and orange varieties retain their historical model. The cherry timeline now uses Treely’s “Pit hardening” label for the same interval previously called “Expansion.” Six additional named studies compare contrasting pairs.
 

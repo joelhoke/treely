@@ -101,6 +101,45 @@ test('separate cuts survive a saved release and invalid seed cuts are rejected',
   assert.throws(()=>replayQuery([{...r,seedCuts:[{...cut,tilt:100}]}]))
   assert.throws(()=>replayQuery([{...r,position:9}]))
 })
+test('Every feeding and gnawing study cuts a shared rim through the peel triangles',async()=>{
+  let count=0
+  for(const v of varieties){
+    if(!['feed','gnaw'].includes(releaseRoute(v).action))continue
+    await prepareWeather(v)
+    const place=locations(v.kind)[0],c=climate(v,defaultSeason(availableYears(v,place),place))
+    const h=develop(v,c,example(v,c))
+    const fruit=specimen(at(h,lastPosition(v)-.65),maps,null,true,.5,false)
+    const peel=fruit.head.getObjectByName('Skin').geometry,cut=fruit.head.getObjectByName('Bite').geometry
+    assert.equal(peel.attributes.position,cut.attributes.position,v.key)
+    assert.ok(cut.attributes.position.array.every(Number.isFinite),v.key)
+    const rim=new Set(peel.index.array),shared=new Set(cut.index.array.filter(i=>rim.has(i)))
+    assert.ok(shared.size>4,v.key)
+    assert.equal(peel.attributes.uv.count,cut.attributes.position.count,v.key)
+    assert.equal(cut.attributes.color.count,cut.attributes.position.count,v.key)
+    fruit.dispose()
+    count++
+  }
+  assert.equal(count,61)
+})
+
+test('a splitting rind leaves an open gap between its halves',async()=>{
+  const v=varieties.find(v=>v.key==='durian')
+  await prepareWeather(v)
+  const place=locations(v.kind)[0],c=climate(v,defaultSeason(availableYears(v,place),place))
+  const h=develop(v,c,example(v,c))
+  const body=specimen(at(h,lastPosition(v)-.22),maps,null,true,.5,false)
+  for(const part of ['Skin','Split edge']){
+    const {attributes,index}=body.head.getObjectByName(part).geometry
+    assert.ok(index.count>0)
+    // A face joining the two sides would span most of the opening.
+    for(let i=0;i<index.count;i+=3){
+      const x=attributes.position.getX(index.getX(i)),y=attributes.position.getX(index.getX(i+1)),z=attributes.position.getX(index.getX(i+2))
+      assert.ok(Math.max(x,y,z)-Math.min(x,y,z)<.12)
+    }
+  }
+  body.dispose()
+})
+
 test('bites use private geometry and rewind to the same specimen and pip',()=>{
   const h=study('gala',42,2020)
   const cache=new Map()
@@ -114,6 +153,7 @@ test('bites use private geometry and rewind to the same specimen and pip',()=>{
     return values
   }
   const ripe=trace(6),a=trace(6.15),b=trace(6.51)
+  assert.equal(trace(6.00001)[1],0)
   assert.ok(a[1]>0&&a[1]<b[1])
   assert.deepEqual(trace(6.15),a)
   assert.deepEqual(trace(6),ripe)
@@ -136,6 +176,8 @@ test('one seed leaves the focal shoot, replays in both directions and joins grow
     group.add(sprout.group,organ.group)
     const film=dispersal({group,organ},s,'cinematic')
     const camera=new T.PerspectiveCamera(32,1.4,.000001,5000),eye=new T.Vector3(.13,.15,.5),aim=new T.Vector3(0,.11,0)
+    const feeding=['feed','gnaw'].includes(route.action)
+    const blend=.86+.14*(timing.carrier?.36+.815*(timing.settleSeconds-.36):.185)/timing.settleSeconds
     function seek(time){
       const progress=releaseProgress(route,time,timing)
       const detail=preview.release(progress)
@@ -146,12 +188,29 @@ test('one seed leaves the focal shoot, replays in both directions and joins grow
       group.updateMatrixWorld(true);film.group.updateMatrixWorld(true)
       assert.ok(camera.position.toArray().every(Number.isFinite),form)
       if(timing.carrier&&time<=.86)assert.equal(detail.frame.releaseView.scoop,0)
+      if(timing.carrier&&time===.97){
+        const {head}=detail.body,skin=head.getObjectByName('Skin'),bite=head.getObjectByName('Bite')
+        const center=head.getWorldPosition(new T.Vector3())
+        assert.ok(center.distanceTo(organ.fruit.getWorldPosition(new T.Vector3()))<1e-7,form+' stays at contact')
+        assert.equal(skin.geometry.attributes.position,bite.geometry.attributes.position)
+        assert.equal(skin.geometry.attributes.color.itemSize,4)
+        assert.ok(skin.geometry.attributes.color.array.some((v,i)=>i%4===3&&v<.48),form+' eroding')
+      }
       if(!timing.carrier&&time===.58){
         const tracked=film.group.children.find(o=>o.visible&&o!==organ.unit)
         assert.ok(tracked,form)
         camera.updateMatrixWorld()
         const screen=tracked.position.clone().project(camera)
         assert.ok(Math.abs(screen.x)<1&&Math.abs(screen.y)<1,form+' in frame')
+      }
+      if(feeding&&time===blend){
+        const original=detail.body.freed.chosen.mesh
+        const released=film.group.children.find(o=>o.visible&&o!==organ.unit&&o!==detail.body.root&&o.isGroup)
+        assert.ok(released&&organ.unit.visible,form+' both coats')
+        assert.ok(released.position.distanceTo(organ.unit.position)<1e-8,form+' one centre')
+        const coat=released.getObjectByName(original.name)
+        assert.ok(coat.material.opacity>0&&coat.material.opacity<1,form+' blending')
+        assert.equal(original.material.opacity,1)
       }
       if(time===1){
         assert.ok(organ.unit.visible)
@@ -165,7 +224,13 @@ test('one seed leaves the focal shoot, replays in both directions and joins grow
     }
     const middle=timing.carrier?.925:.41
     const first=seek(middle),flight=seek(.58)
-    seek(.86);seek(.97);seek(1)
+    seek(.86)
+    const coats=feeding&&seek(blend)
+    const decaying=seek(.97)
+    assert.deepEqual(seek(.97),decaying,form+' paused')
+    seek(1)
+    if(feeding)assert.deepEqual(seek(blend),coats,form+' coat transition on rewind')
+    assert.deepEqual(seek(.97),decaying,form+' rewind')
     assert.deepEqual(seek(.58),flight,form)
     assert.deepEqual(seek(middle),first,form)
     assert.equal(releaseState(preview.seeded,1).free,1)

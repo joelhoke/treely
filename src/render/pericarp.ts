@@ -154,35 +154,27 @@ export function pericarp(fruit:Body,p:Species,seed:number){
     }
   }
   const tint=new T.Color(),old=new T.Color('#745337'),bruise=new T.Color('#5b3924')
-  const baked=Array.from({length:count},(_,i)=>{
-    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+  function point(x:number,y:number,z:number,peach=false){
     const a=Math.atan2(x,z),seam=Math.abs(sin(a*sectors*.5))
     const patch=.39*sin(13*x+3*z)*cos(y*14+5*z)+.12*sin(36*z+16*y)+.042*sin(x*66+y*46)
     const front=.5+z*.7+y*.32
     const time=hard?.13+.12*(1-front)+.03*patch:.25+.49*(1-front)+.21*patch
-    return {x,y,z,a,seam,patch,time,blush:f==='peach'?clamp(.47+.64*x+.32*y+.11*patch):0}
-  })
+    return {x,y,z,a,seam,patch,time,blush:peach?clamp(.47+.64*x+.32*y+.11*patch):0}
+  }
+  // The detailed shell already carries its own cultivar markings.
+  const baked=Array.from({length:count},(_,i)=>point(pos.getX(i),pos.getY(i),pos.getZ(i),f==='peach'))
   const blushColor=new T.Color('#ed5250')
-  let last=-1,previousDamage=-1
-  function update(e:number,damage=0,spot?:T.Vector3){
-    if(last===e&&previousDamage===damage)return
-    last=e;previousDamage=damage
-    const slump=ramp(e,.14,.75)
+  // Both the atlas shell and a detailed bitten shell use the same decay
+  // field. Compute it in the final pose so the collapsed wall rests on soil.
+  function collapse(e:number,rotation:T.Quaternion,center:number,damage=0,spot?:T.Vector3){
     const opening=f==='cannonball'?ramp(e,.01,.22):ramp(e,.12,.64)
-    const cavity=hard?.934:.89
-    if(calyx)calyx.visible=e<.14
-    const cap=fruit.getObjectByName('Persistent calyx')
-    if(cap)cap.visible=e<.29
-    tissue.visible=e>0&&e<.93
     // Local normal gives height in metres. Its inverse-scale counterpart
     // converts a vertical collapse in metres back into the rind frame.
-    vertical.set(0,1,0).applyQuaternion(inverse.copy(fruit.quaternion).invert())
+    vertical.set(0,1,0).applyQuaternion(inverse.copy(rotation).invert())
     normal.copy(vertical).multiply(fruit.scale)
     vertical.divide(fruit.scale)
-    const center=spot?fruit.position.y:.5
     const width=fruit.scale.x
-    for(let i=0;i<count;i++){
-      const {x,y,z,a,seam,patch,time,blush}=baked[i]
+    return ({x,y,z,a,seam,patch,time,blush}:ReturnType<typeof point>)=>{
       const bruiseAt=spot&&!hard?damage*Math.exp(-8*((x-spot.x)**2+(y-spot.y)**2+(z-spot.z)**2))*(1+.27*patch):0
       const exposed=ramp(e,time-.13*bruiseAt,time+.22-.13*bruiseAt)
       const dry=ramp(e,.12+.19*patch,.55+.19*patch)
@@ -196,14 +188,31 @@ export function pericarp(fruit:Body,p:Species,seed:number){
       const target=width*(.011+(hard?.19:.069)*(.5+y)+.043*patch+.014*sin(8*a))
       const sink=fold===0?0:height-Math.max(0,mix(height,target,fold))
       const dx=px-vertical.x*sink,dy=py-vertical.y*sink,dz=pz-vertical.z*sink
-      pos.setXYZ(i,dx,dy,dz)
-      const low=(1-cavity)*center*fold
-      inside.setXYZ(i,dx*cavity-vertical.x*low,dy*cavity-vertical.y*low,dz*cavity-vertical.z*low)
       tint.setScalar(1).lerp(blushColor,blush).lerp(bruise,clamp(dry*(hard?.34:.88)+bruiseAt*.88))
       tint.multiplyScalar(1+patch*.4*dry)
       const seamOpen=hard?ramp(e,time,time+.09)*(1-ramp(seam,0,opening*(.28+.42*(y+.5))+.029)):0
       const end=hard?ramp(e,.69+.09*patch+.11*(.5-y),.91+.055*patch):ramp(e,.73+.12*patch,.9+.08*patch)
       const loss=Math.max(seamOpen,end)
+      return {dx,dy,dz,fold,dry,loss,exposed}
+    }
+  }
+  let last=-1,previousDamage=-1
+  function update(e:number,damage=0,spot?:T.Vector3){
+    if(last===e&&previousDamage===damage)return
+    last=e;previousDamage=damage
+    const slump=ramp(e,.14,.75)
+    const cavity=hard?.934:.89
+    if(calyx)calyx.visible=e<.14
+    const cap=fruit.getObjectByName('Persistent calyx')
+    if(cap)cap.visible=e<.29
+    tissue.visible=e>0&&e<.93
+    const center=spot?fruit.position.y:.5
+    const deform=collapse(e,fruit.quaternion,center,damage,spot)
+    for(let i=0;i<count;i++){
+      const {dx,dy,dz,fold,dry,loss,exposed}=deform(baked[i])
+      pos.setXYZ(i,dx,dy,dz)
+      const low=(1-cavity)*center*fold
+      inside.setXYZ(i,dx*cavity-vertical.x*low,dy*cavity-vertical.y*low,dz*cavity-vertical.z*low)
       skin.setXYZW(i,tint.r,tint.g,tint.b,1-Math.max(loss,hard?0:exposed*.79))
       tint.setScalar(1).lerp(old,dry*.71)
       flesh.setXYZW(i,tint.r,tint.g,tint.b,1-Math.max(loss,hard?0:exposed*.568))
@@ -214,8 +223,66 @@ export function pericarp(fruit:Body,p:Species,seed:number){
     g.computeVertexNormals()
     if(tissue.visible)lining.computeVertexNormals()
   }
+  // Each release pose owns a private pair of meshes. The two materials
+  // meet along the same cut and share positions. Deform those positions
+  // just once, including on redraws of a paused frame.
+  function weatherRemains(head:T.Group,rotation:T.Quaternion,e:number,active:Set<T.Object3D>,seeds:Set<T.Object3D>){
+    const rind=head.getObjectByName('Skin') as Body|undefined
+    const pulp=(head.getObjectByName('Bite')??head.getObjectByName('Split edge')) as Body|undefined
+    if(!rind||!pulp||e<=0||rind.customDepthMaterial===depth)return
+    const vertices=rind.geometry.attributes.position
+    const deform=collapse(e,rotation,fruit.position.y)
+    function paint(mesh:Body){
+      const source=mesh.geometry.attributes.color
+      const target=new T.BufferAttribute(new Float32Array(vertices.count*4),4)
+      mesh.geometry.setAttribute('color',target)
+      mesh.material.vertexColors=true;mesh.material.side=T.DoubleSide;mesh.material.alphaTest=.48
+      mesh.customDepthMaterial=depth
+      return (i:number,alpha:number)=>{
+        target.setXYZW(i,tint.r*(source?.getX(i)??1),tint.g*(source?.getY(i)??1),tint.b*(source?.getZ(i)??1),alpha)
+      }
+    }
+    const paintRind=paint(rind),paintPulp=paint(pulp)
+    for(let i=0;i<vertices.count;i++){
+      const v=point(vertices.getX(i),vertices.getY(i),vertices.getZ(i))
+      const {dx,dy,dz,dry,exposed,loss}=deform(v)
+      vertices.setXYZ(i,dx,dy,dz)
+      const alpha=1-Math.max(loss,hard?0:exposed*.72)
+      paintRind(i,alpha)
+      tint.setScalar(1).lerp(old,dry*.83)
+      paintPulp(i,alpha)
+    }
+    for(const mesh of [rind,pulp]){
+      mesh.geometry.computeVertexNormals()
+      mesh.geometry.boundingSphere=null
+    }
+    // The tracked pip belongs to the camera. Its neighbours leave their
+    // actual chambers as the core gives way, without a second set of seeds.
+    let i=0
+    const offset=new T.Vector3(),roll=new T.Vector3()
+    for(const part of head.children){
+      if(!part.visible||part===rind||part===pulp||active.has(part))continue
+      const seed=seeds.has(part)
+      const t=seed?ramp(e,.17+.1*sin(i*9),.68):ramp(e,.03,.46)
+      const size=1-(seed?ramp(e,.65,.92):t)
+      part.scale.multiplyScalar(size)
+      part.visible=size>0
+      if(!part.visible)continue
+      offset.copy(part.position).divide(rind.scale)
+      if(seed){
+        const a=i++*2.399963+seedPhase
+        roll.set(cos(a),0,sin(a)).applyQuaternion(inverse).divide(fruit.scale)
+        offset.addScaledVector(roll,t*fruit.scale.x*(.42+.19*sin(i*13)))
+      }
+      const height=fruit.position.y+normal.dot(offset)
+      const floor=seed?.031*fruit.scale.x*size:0
+      offset.addScaledVector(vertical,(floor-height)*t)
+      part.position.copy(offset).multiply(rind.scale)
+    }
+  }
+  const seedPhase=seed*.137
   update(0)
-  return {update,hard,dispose(){
+  return {update,weatherRemains,hard,dispose(){
     flake.dispose();rind.dispose();depth.dispose();kernel.dispose();coat.dispose();lining.dispose();tissue.material.dispose()
   }}
 }

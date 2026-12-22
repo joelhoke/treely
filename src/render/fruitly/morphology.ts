@@ -2,10 +2,17 @@ import type {Frame} from '../../engine/fruitly/index.js'
 import {undulation} from './microstructure.js'
 
 const {sin,cos,abs,pow,PI,sqrt}=Math
+// The two walls meet along a curved axis on a hook or a flattened pod.
+// Measure both the thickness of a valve and its longitude from this axis.
+export function podAxis(f:Frame,y:number){
+  const shape=f.h.v.profile!.shape
+  return .04*f.h.skew*y+(shape==='hook'?.172*y*y-.047:
+    shape==='beaded'||shape==='flat'?.12*(y*y-.5):f.h.v.kind==='sausage'?.095*y*y-.04:0)
+}
 // Coordinates in units of mature width, length, width. Frame dimensions
 // are applied by the specimen. Never sample time in the surface field.
 export function contour(f:Frame,a:number,y:number,detail=false):[number,number,number]{
-  const {phase,skew,v,skinPhase}=f.h,p=v.profile!
+  const {phase,v,skinPhase}=f.h,p=v.profile!
   const s=sqrt(Math.max(0,1-y*y)),angle=a-phase
   let r=s,x=0,depth=p.depth,b=y*.5
   switch(p.shape){
@@ -38,20 +45,19 @@ export function contour(f:Frame,a:number,y:number,detail=false):[number,number,n
     case 'tube':
       if(v.kind==='sausage'){
         r=pow(s,.34)*(.94+.057*sin(4*y-.6)+.014*cos(7*angle+.54*y))
-        x=.095*y*y-.04
       }else r=pow(s,.18)*(.98+.018*cos(p.seeds*PI*y))
       break
     case 'flat':
     case 'beaded':
       r=pow(s,.53)*(p.shape==='flat'?1:.86+.14*cos(PI*y*p.seeds))
-      x=.12*(y*y-.5);break
+      break
     case 'taper':
       r=v.kind==='lenga'?pow(s,1.06)*(.83+.166*y+.069*cos(2*angle-1.14*y)):pow(s,1.19)*(1+.21*y)
       break
     case 'spindle':r=pow(s,1.31);break
     case 'plate':r=pow(s,.86);break
     case 'lobed':r=pow(s,.8)*(1-.27*pow(abs(sin(a)),7));break
-    case 'hook':r=pow(s,.82)*(1-.19*y);x=.172*y*y-.047;break
+    case 'hook':r=pow(s,.82)*(1-.19*y);break
     case 'nut':r=pow(s,.69)*(1+.12*y);break
     case 'wing':r=pow(s,.89)*(.38+.48*Math.exp(-((y+.63)**2)*9));break
     case 'cone':r=pow(s,.88)*(1+.26*y);break
@@ -66,7 +72,7 @@ export function contour(f:Frame,a:number,y:number,detail=false):[number,number,n
   if(v.kind==='rimu')b=.15+.7*b
   const ripple=.012*sin(3*a+phase+2*y)+.009*cos(5*a+phase)-f.wilt*.028*cos(15*a+4*y)
   r*=.5+s*ripple
-  x+=.04*skew*y
+  x+=podAxis(f,y)
   if(detail){
     const d=undulation(r*cos(a),b,r*sin(a),skinPhase)
     r+=s*d*(p.surface==='pebbles'?.013:p.surface==='wax'?.003:.006)

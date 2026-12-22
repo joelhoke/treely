@@ -46,6 +46,12 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
   // same socket on every seek, including a seek directly into mid-flight.
   let overlay:T.Group|undefined
   const tracked=new T.Group(),seat=new V(),driftFromSeat=new V()
+  const fading:T.Material[]=[]
+  function clearTrack(){
+    for(const m of fading)m.dispose()
+    fading.length=0
+    tracked.clear();tracked.visible=false
+  }
   function releasePose(detail:ReleaseDetail,attached:boolean,v:number,exposure:number,sinceContact:number){
     const {body,frame,route}=detail,{root,head,freed}=body
     const ground=route.when==='ground'
@@ -65,12 +71,13 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
       root.rotateY(Math.atan2(eye.x,eye.z)*smooth(sinceContact/.42))
       root.scale.copy(fruit.scale).divide(dim)
       root.position.copy(fruit.position).sub(delta.copy(head.position).add(head.parent!.position).multiply(root.scale).applyQuaternion(root.quaternion))
-      const slide=smooth((exposure-.52)/.45)
-      root.position.x-=Math.max(carrier.fruitWidth,carrier.fruitLength)*slide*2.15
-      root.position.z-=carrier.fruitWidth*slide*.59
-      root.visible=exposure<1
-      fruitShadow.x=root.position.x;fruitShadow.y=root.position.z
-      fruitShadow.w=.54*(1-slide)*(1-smooth((dropped.y-(landing?.height??end.y))/size))
+      // Keep the remains at the point of impact. The last bites overlap
+      // browning and collapse before the lens closes in on the free seed.
+      const age=Math.max(0,(exposure-.46)/.52)
+      if(freed&&age>0)coating?.weatherRemains(head,root.quaternion,age,freed.active,freed.companions)
+      root.visible=age<1
+      fruitShadow.set(dropped.x,dropped.z,.54*carrier.fruitWidth,
+        .54*(1-smooth(age))*(1-smooth((dropped.y-(landing?.height??end.y))/size)))
     }else{
       plant.organ.group.add(root)
       root.scale.setScalar(.001)
@@ -102,15 +109,35 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
       tracked.position.copy(unit.position).add(driftFromSeat)
       tracked.quaternion.premultiply(unit.quaternion.clone().multiply(from.clone().invert()))
     }
-    const handoff=ground?smooth((exposure-.82)/.16):smooth(sinceContact/.37)
+    const feeding=route.action==='feed'||route.action==='gnaw'
+    const handoff=ground?smooth(feeding?(exposure-.72)/.19:(exposure-.82)/.16):smooth(sinceContact/.37)
     tracked.scale.lerp(new V().setScalar(seed.seedling.length/freed.span),handoff)
     if(handoff)tracked.position.lerp(unit.position,handoff)
     tracked.visible=handoff<1
     unit.visible=!tracked.visible
+    // The two coats can differ in width, orientation and gloss. Bring
+    // the growing seed up inside the released one at the same centre,
+    // while the remains still frame it. Keep both source materials intact.
+    if(feeding&&handoff>0&&handoff<1){
+      unit.visible=true
+      unit.position.copy(tracked.position)
+      unit.scale.multiplyScalar(Math.sqrt(handoff))
+      for(const copy of tracked.children){
+        if(!(copy instanceof T.Mesh))continue
+        const source=copy.material,m=source.clone()
+        m.onBeforeCompile=source.onBeforeCompile
+        m.customProgramCacheKey=source.customProgramCacheKey
+        m.transparent=true;m.depthWrite=false
+        m.opacity=1-smooth((handoff-.24)/.76)
+        copy.material=m
+        copy.castShadow=handoff<.5
+        fading.push(m)
+      }
+    }
   }
   function move(t:number,camera:T.PerspectiveCamera,target:T.Vector3,landingEye:T.Vector3,landingAim:T.Vector3,close=false,skin?:T.Texture,detail?:ReleaseDetail){
     overlay?.removeFromParent();overlay=undefined
-    tracked.clear();tracked.visible=false
+    clearTrack()
     driftFromSeat.set(0,0,0)
     if(detail?.body.freed)for(const o of detail.body.freed.active)o.visible=true
     const {flight:v,elapsed,settle:w,sinceContact,exposure,remaining:q,parentOpacity}=releaseMotion(t,timing)
@@ -224,10 +251,8 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
         look.y-=height*.045*Math.sin(pi*v)
       }
     }
-    if(tracked.visible){
-      center.copy(tracked.position)
-      if(carrier)look.lerp(center,smooth((exposure-.62)/.23))
-    }
+    if(tracked.visible)center.copy(tracked.position)
+    if(carrier&&detail)look.lerp(tracked.visible?tracked.position:unit.position,smooth((exposure-.62)/.23))
     target.lerp(look,dolly)
     const settle=carrier?smooth((exposure-(detail?.route.when==='ground'?.67:.56))/(detail?.route.when==='ground'?.33:.44)):smooth((sinceContact-.29)/(timing.settleSeconds-.29))
     const landingDistance=arrival.subVectors(landingEye,landingAim).length()
@@ -269,7 +294,7 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
     return {shadowHeight,blur:close?.82+.18*u:u,impact,floating,parentOpacity,focus,environment,worldOffset,fruitShadow}
   }
   function dispose(){
-    overlay?.removeFromParent();tracked.clear()
+    overlay?.removeFromParent();clearTrack()
     plant.group.position.set(0,0,0);plant.group.visible=true
     if(fruit){
       fruit.material.map=originalSkin??null

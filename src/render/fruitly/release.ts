@@ -26,7 +26,7 @@ export function freeSeeds(f:Frame,head:T.Group,tissues:Tissue[],studio:boolean,c
   const {h,width:w,height:l}=f,{v}=h,state=f.releaseView!
   const {free,focus,scoop}=state
   const skin=tissues.find(t=>t.mesh.name==='Skin')
-  if(skin&&scoop)bite(f,skin.mesh)
+  if(skin&&scoop)bite(f,skin.mesh,cells)
   const sycamore=v.kind==='sycamore',unit=v.kind==='tulip'?'Samara':sycamore||v.kind==='birch'||v.kind==='paperBirch'?'Fruit unit':undefined
   const parts=new Map<string,Tissue[]>()
   for(const t of tissues){
@@ -82,19 +82,20 @@ export function freeSeeds(f:Frame,head:T.Group,tissues:Tissue[],studio:boolean,c
     if(v.profile?.remnant==='axis'&&o.name.startsWith('Cone scale'))o.visible=false
     if(v.profile?.remnant==='shed'&&['Chamber wall group','Valve','Pod lining'].includes(o.name))o.visible=false
   }
-  const active=new Set<T.Object3D>()
+  const active=new Set<T.Object3D>(),companions=new Set<T.Object3D>()
   const place=(o:T.Object3D,travel:T.Vector3,lead:boolean)=>{
     if(!o.parent)head.add(o)
     o.visible=true
     o.position.add(travel)
     if(lead)active.add(o)
+    else companions.add(o)
   }
   const destination=new V()
   for(let i=0;i<seats.length;i++){
     const seed=seats[i],lead=i===index
     const a=(i-index)*2.399963+h.phase
     // An animal can remove one bean or nut while the rest stay inside.
-    const stays=!lead&&(v.kind==='brazil'||v.kind==='cacao'||v.kind==='whitebark')
+    const stays=!lead&&(!studio&&state.when==='ground'||v.kind==='brazil'||v.kind==='cacao'||v.kind==='whitebark')
     const u=lead?free:stays?0:smooth((free-.23*(.5+.5*Math.sin(i*13)))/.77)
     const spread=lead?0:(.62+.76*Math.abs(Math.sin(i*17)))*u
     const travel=new V(w*(.11*u+spread*Math.cos(a)),l*(-.58*u*u+.38*spread*Math.sin(a)),w*(.79*u-.42*spread))
@@ -132,5 +133,5 @@ export function freeSeeds(f:Frame,head:T.Group,tissues:Tissue[],studio:boolean,c
     tissues.splice(0,tissues.length,...selected)
     center.set(0,0,0)
   }
-  return {span,center,active,chosen,selected,index,count:seats.length,focus}
+  return {span,center,active,companions,chosen,selected,index,count:seats.length,focus}
 }
