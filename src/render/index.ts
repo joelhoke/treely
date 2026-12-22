@@ -4,6 +4,8 @@ import {parentOpacity} from './rootWindow.js'
 import {dispersal,type ReplayFrame} from './dispersal.js'
 import {growthFrame,rootDescent} from './framing.js'
 import {macroLens} from './macro.js'
+import type {ShootFruit} from './organ.js'
+import type {FruitLayer} from './bloom.js'
 import {preloadShoots} from './bakes.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import {woodPoint} from './attachment.js'
@@ -48,6 +50,12 @@ export interface DrawOptions {
   dispersalPacing?:DispersalPacing
   /** Keep the camera on the persistent reproductive site while it develops. */
   reproductiveFocus?:boolean
+  /** Detailed body attached to the live reproductive site. */
+  fruitDetail?:ShootFruit
+  /** Animate the section shadow even with a stationary camera and no wind. */
+  fruitSweep?:boolean
+  /** Shared exterior models for the rest of the fruit on the tree. */
+  fruitLayer?:FruitLayer
   /** Pose the tracked fruit during the transition to the next bloom. */
   renewal?:BloomRenewal
   /** Keep the camera on the characteristic bark of this species. */
@@ -73,6 +81,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
   }
   const gpu=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance',preserveDrawingBuffer:true})
   gpu.shadowMap.enabled=true
+  gpu.localClippingEnabled=true
   gpu.shadowMap.type=T.PCFSoftShadowMap
   gpu.shadowMap.autoUpdate=false
   const camera=new T.PerspectiveCamera(32,1,.01,400),lens=macroLens(compact)
@@ -265,7 +274,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     const old=arrival?.rootParent
     const root=old&&old.model===s.model&&s.maturity===0&&s.origin.route==='sucker'&&!opts.transparent?old:undefined
     const parent=root??(shot===undefined?s:replayParent(s,shot))
-    shape!.update(parent,time,opts.foliage??true,shot===undefined?opts.wind??1:0,opts.order??-1,opts.selected??-1,opts.quality,opts.litter??!opts.transparent,shot===undefined?opts.reproductive:true,opts.renewal,root?s:parent)
+    shape!.update(parent,time,opts.foliage??true,shot===undefined?opts.wind??1:0,opts.order??-1,opts.selected??-1,opts.quality,opts.litter??!opts.transparent,shot===undefined?opts.reproductive:true,opts.renewal,root?s:parent,shot===undefined?opts.fruitDetail:undefined)
     world.budDepth.value=shape!.sprout.section?.visible?s.seedling.length:0
     const room=Math.max(.25,Math.min(1-2*Math.abs(opts.panelLift??0),camera.aspect*(1-2*Math.abs(opts.panelShift??0))))
     if(shot!==undefined){
@@ -294,7 +303,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
         camera.position.copy(offset.applyAxisAngle(up,-yaw*smooth(shot/.3))).add(pivot)
       }
       else setFrame(s,0,0,bearing*(1-smooth(shot/.22)))
-      passing=film.move(shot,camera,pivot,eye,aim,approach?.close)
+      passing=film.move(shot,camera,pivot,eye,aim,approach?.close,opts.fruitLayer?.skin)
     }else if(opts.barkFocus&&s.active)frameBark(s,room,time,opts.wind??1)
     else if(opts.reproductiveFocus&&shape!.organ.group.visible)frameOrgan(room)
     else if(!manual && opts.autoFrame!==false)setFrame(s,opts.panelShift,opts.panelLift,angle)
@@ -363,6 +372,9 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
       }else if(opts.barkFocus&&s.active)sight.set(pivot.x,pivot.y,pivot.z,barkRadius*1.84)
     }
     const transition=film&&passing?{seed:film.seed,...passing}:undefined
+    // Resolve visibility after orbit, panel offset and travel have placed
+    // this frame's camera. Each instance still follows its original stalk.
+    shape!.display?.refine(shape!.group.visible?opts.fruitLayer:undefined,camera,canvas.height,compact,opts.contactQuality??1)
     world.set(key,opts.azimuth??lights[key].angle,s,transition?mix(h,extent(transition.seed),transition.environment):h,time,transition,
       opts.transparent?0:camera.position.distanceTo(orbit?.enabled?orbit.target:pivot),camera.position.y)
     if(changed||swapped){
@@ -378,7 +390,8 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     const wind=shot===undefined&&s.active?(opts.wind??1):0
     const moving=wind!==0&&time!==(options.time??0)
     const growth=last?.maturity!==s.maturity||last.season!==s.season||last.origin!==s.origin
-    const visibility=!sight.equals(shadowSight)||opts.order!==options.order||opts.foliage!==options.foliage||
+    const visibility=opts.fruitDetail!==options.fruitDetail||opts.fruitSweep||options.fruitSweep||
+      !sight.equals(shadowSight)||opts.order!==options.order||opts.foliage!==options.foliage||
       opts.reproductive!==options.reproductive||opts.transparent!==options.transparent||opts.litter!==options.litter||
       ((opts.quality??1)<.9)!==((options.quality??1)<.9)
     if(changed||swapped||growth||moving||visibility||descent||shot!==options.dispersal||
@@ -541,6 +554,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     cardCamera.updateProjectionMatrix()
     world.sky.visible=world.terrain.visible=false
     try{
+      shape.display?.refine(undefined,cardCamera,h,compact,0)
       gpu.setRenderTarget(rt)
       for(const [i,season] of stages.entries()){
         const ws={...s,season,reproduction:reproductiveState(s.model.species.display,s.maturity,season),seasonName:seasonName(s.model.species,season)}
@@ -558,7 +572,8 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
       gpu.setRenderTarget(null)
       rt.dispose()
       world.sky.visible=oldSky;world.terrain.visible=oldLand
-      shape.update(s,previous.time??0,previous.foliage??true,previous.wind??1,previous.order??-1,previous.selected??-1,previous.quality,previous.litter??!previous.transparent,previous.reproductive,previous.renewal)
+      shape.update(s,previous.time??0,previous.foliage??true,previous.wind??1,previous.order??-1,previous.selected??-1,previous.quality,previous.litter??!previous.transparent,previous.reproductive,previous.renewal,s,previous.fruitDetail)
+      shape.display?.refine(previous.fruitLayer,camera,canvas.height,compact,previous.contactQuality??1)
       world.set(previous.lighting!,previous.azimuth??lights[previous.lighting!].angle,s,extent(s),previous.time??0)
       gpu.shadowMap.needsUpdate=true
     }

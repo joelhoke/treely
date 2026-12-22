@@ -6,6 +6,14 @@ import {fruitGeometry,organTextures,type OrganTextures} from './fruit.js'
 
 const V=T.Vector3,up=new V(0,1,0),{sin,cos,PI}=Math
 
+/** Optional camera-dependent flowers and fruit. The display owns the live branch poses. */
+export interface FruitLayer {
+  group:T.Group
+  readonly flowering:boolean
+  readonly skin?:T.Texture
+  update(fruit:T.InstancedMesh,sites:Uint16Array,camera:T.PerspectiveCamera,height:number,compact:boolean,budget:number):void
+}
+
 // Petals fan out from a receptacle in local +Y. Roll the edges, thin
 // the throat and cup the perianth. One shared mesh per flower type.
 export const petalGrid={steps:12,across:8}
@@ -121,12 +129,32 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
   }
   const flowers=batch(cone?new T.SphereGeometry(.01):corolla(d,f),Math.max(1,sites.length*cluster),'Flowers')
   const fruit=batch(fruitGeometry(d.kind,false,f),fruitCount,cone?'Cones':'Fruit')
+  // Instance indices can change as fruit sets. Keep the permanent site ID
+  // for its markings and level of detail across seasonal and wind updates.
+  const fruitIds=new Uint16Array(fruitCount)
+  const flowerIds=new Uint16Array(sites.length*cluster)
+  let layer:FruitLayer|undefined
+  function refine(next:FruitLayer|undefined,camera:T.PerspectiveCamera,height:number,compact:boolean,budget:number){
+    const blooming=next?.flowering
+    const batch=blooming?flowers:fruit
+    if(!group.visible||!batch.count)next=undefined
+    if(layer!==next){
+      layer?.group.removeFromParent()
+      layer=next
+      if(layer)group.add(layer.group)
+    }
+    // Both native batches can overlap during petal fall. The shared model
+    // already contains the flower's ovary and handles that transition.
+    fruit.visible=!layer&&fruit.count>0
+    flowers.visible=!layer&&flowers.count>0
+    layer?.update(batch,blooming?flowerIds:fruitIds,camera,height,compact,budget)
+  }
   const full=flowers.geometry,assets=shared??organTextures(f)
   const fullFruit=fruit.geometry
   let distant:T.BufferGeometry|undefined,smallFruit:T.BufferGeometry|undefined
   function defocus(enabled:boolean){
-    if(!cone)flowers.geometry=enabled&&flowers.count?(distant??=corolla(d!,f,'distant')):full
-    fruit.geometry=enabled&&fruit.count?(smallFruit??=fruitGeometry(d!.kind,false,f,true)):fullFruit
+    if(!cone)flowers.geometry=enabled&&flowers.visible&&flowers.count?(distant??=corolla(d!,f,'distant')):full
+    fruit.geometry=enabled&&fruit.visible&&fruit.count?(smallFruit??=fruitGeometry(d!.kind,false,f,true)):fullFruit
   }
   if(!cone){
     if(['fiddle','weeping','commonFig','rubber'].includes(f)){
@@ -210,6 +238,7 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
       // pairs. Solitary flowers sit directly on the main pedicel.
       const mesh=j===0||(cluster>1&&j%2===1)?stalk:flowers
       const at=start+j*stride,n=mesh.count++,dest=n*16,m=mesh.instanceMatrix.array
+      if(mesh===flowers)flowerIds[n]=i*cluster+Math.floor((j-1)/2)
       for(let q=0;q<12;q++)m[dest+q]=data[at+q]*size
       if(f==='dove'&&mesh===flowers){
         const swing=.22*wind*sin(4.2*time+rand*32)
@@ -286,6 +315,7 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
           tint.g*=.56+.63*rand
           tint.r*=.65+.61*rand
         }
+        fruitIds[fruit.count]=i
         put(fruit,tip,dir.negate(),w,l,tint)
       }
     }
@@ -308,5 +338,5 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
     if(!shared)assets.dispose()
     for(const obj of batches){obj.dispose();obj.material.dispose();obj.geometry.dispose()}
   }
-  return {group,batches,update,defocus,dispose}
+  return {group,batches,update,defocus,refine,dispose}
 }

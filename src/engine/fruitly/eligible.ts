@@ -10,12 +10,16 @@ export const supportsStudy=(form:Form)=>form!=='ginkgo'&&form!=='araucaria'&&for
 export function studyStage(phase:string,season:number,drupe=false){
   const fraction=(start:number,end:number)=>Math.max(0,Math.min(.999,(season-start)/(end-start)))
   switch(phase){
-    case 'Rest':case 'New bud':return 0
-    case 'Bloom':case 'Enclosed flowers':return 1
-    case 'Petal fall':case 'Pollination':return 2
+    case 'Rest':return 0
+    // The spring stop is fully open. Continue through petal fall without
+    // jumping from a mature flower straight to a bare ovary.
+    case 'New bud':case 'Bloom':case 'Enclosed flowers':
+      return season<.155?fraction(.04,.155):1+fraction(.155,.18)
+    case 'Petal fall':case 'Pollination':return 2+fraction(.18,.255)
     case 'Fruit set':
       if(drupe&&season>=.422)return 4+fraction(.346,.451)
-      return 3+fraction(.255,drupe?.346:.451)
+      // Without a separate pit-hardening interval, traverse expansion too.
+      return drupe?3+fraction(.255,.346):3+2*fraction(.255,.451)
     case 'Pit hardening':return 4+fraction(.346,.451)
     case 'Ripening':return 5+fraction(.451,.624)
     default:return 6

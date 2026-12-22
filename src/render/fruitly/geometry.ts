@@ -106,10 +106,10 @@ export function pip(){
     return [r*cos(a)+.08*y*y,.5*y,r*sin(a)]
   },true)
 }
-export function petal(f:Frame,i:number,length:number,spread:number){
+export function petal(f:Frame,i:number,length:number,spread:number,compact=false){
   const cherry=f.h.v.kind==='cherry',orange=f.h.v.kind==='orange'
   const r=Math.sin(i*51+f.h.phase),a=(.035+.49*spread)*PI
-  return grid(16,21,(u,t)=>{
+  return grid(compact?4:16,compact?3:21,(u,t)=>{
     const x=u*2-1
     const w=(.45+.55*spread)*(orange?.295:.475)*(1+.12*r)*Math.pow(clamp(sin(PI*t)),orange?.72:.43)*(.6+.65*t)
     const notch=cherry?.085*Math.exp(-x*x*19)*t**5:0

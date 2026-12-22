@@ -167,7 +167,8 @@ test('Recipe inputs carry the same tree specimen into the studio, including a se
  const a={version,variety:h.v.key,position:4.125,align:'stage',cut,individual:h.p,season:h.c.s,
    tree:{species:'malus-domestica',seed:42,member:4,branch:2,mode:'branch'}}
  const b={...a,season:{...a.season,year:2028,weatherSeed:226}}
- const params=replayQuery([a,b]),tree=replayQuery([a,b],a.tree)
+ const params=replayQuery([a,b]),tree=replayQuery([a,b],'treely')
+ assert.equal(tree.get('mode'),'specimen')
  for(const key of params.keys())assert.equal(params.get(key),tree.get(key))
  assert.equal(tree.get('member'),'4')
  assert.equal(params.get('otherWeather'),'226')

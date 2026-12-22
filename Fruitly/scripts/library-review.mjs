@@ -1,4 +1,4 @@
-// Run with node --import tsx scripts/library-review.mjs <output> [smoke|study|embedded|bench|journey|navigation|sheet|plates|all].
+// Run with node --import tsx scripts/library-review.mjs <output> [smoke|study|embedded|bench|journey|navigation|inspection|camera|sheet|plates|all].
 // Images come from the app's live WebGL buffer, including the same seasonal skin.
 import {createRequire} from 'node:module'
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
@@ -25,10 +25,13 @@ const shot=name=>page.screenshot({path:resolve(out,name+'.png')})
 const click=id=>get(id).click()
 const value=(id,n)=>get(id).evaluate((e,n)=>{e.value=n;e.dispatchEvent(new Event('input',{bubbles:true}))},n)
 const sample=new Set(['redhaven','fantasia','pear','hass','cacao','cassia','pine','commonFig','zelkova','forari','pomegranate','palm','durian','maple','oak','willow','mangrove','coco','starfruit'])
+// The focused flower on tree 42 doesn't always survive to maturity.
+// Use stable review fixtures without switching attachments in the studio.
+const matureSeeds={navel:43,moro:43,sequoia:43,larch:44,gum:43,lenga:43,pohutukawa:43,canaryPine:43}
 const visit=async(v,embedded)=>{
   const q=new URLSearchParams({variety:v.key})
   if(embedded){
-    q.set('fruitly','1');q.set('species',speciesId[v.kind]);q.set('seed','42')
+    q.set('fruitly','1');q.set('species',speciesId[v.kind]);q.set('seed',String(matureSeeds[v.key]??42))
   }
   await page.goto((embedded?treely:studio)+'?'+q)
   await canvas.waitFor()
@@ -93,9 +96,12 @@ const review=async(v,embedded)=>{
   }
   await click('section');await click('long')
   const section=await render()
-  if(sample.has(key))await shot(key+(embedded?'-branch':'-inside'))
+  if(sample.has(key))await shot(key+(embedded?'-embedded':'-inside'))
   if(embedded){
-    for(const m of ['specimen','tree','branch'])await root.locator('[data-mode="'+m+'"]').click()
+    await fullStudy()
+    await click('compare');await click('byStage')
+    await get('pane1').locator('canvas').waitFor()
+    await click('single')
     assert.equal(await get('seed').inputValue(),id)
     assert.equal(await get('section').getAttribute('aria-pressed'),'true')
     if(!await get('slice').isVisible())await click('section')
@@ -117,7 +123,7 @@ const review=async(v,embedded)=>{
     await click('byDate')
   }
   assert.equal(errors.length,0,errors.join('\n'))
-  console.log(embedded?'Branch':'Study',key,labels[v.kind])
+  console.log(embedded?'Embedded':'Specimen',key,labels[v.kind])
 }
 async function record(){
   await click('export')
@@ -126,12 +132,128 @@ async function record(){
   const saved=JSON.parse(readFileSync(await (await done).path(),'utf8'))
   return saved
 }
+async function fullStudy(){
+  await canvas.waitFor()
+  assert.equal(await root.locator('#trees,#member,[data-mode],#prev,#next').count(),0)
+  assert.equal(await root.locator('[data-variety]').count(),varieties.length)
+  assert.ok(await get('seed').isEditable())
+}
+async function nativeStudy(){
+  await page.setViewportSize({width:1470,height:833})
+  await page.goto(treely+'?species=malus-domestica&seed=42')
+  await page.locator('#inspect').click()
+  const open=page.locator('#fruitly-open')
+  const cut=page.locator('#fruit-section')
+  assert.equal(await open.isVisible(),false)
+  await page.locator('[data-focus="bark"]').click()
+  assert.equal(await open.isVisible(),false)
+  assert.equal(await cut.isVisible(),false)
+  await page.locator('[data-focus="bloom"]').click()
+  await page.locator('#fruitPhase').filter({hasText:'Bloom'}).waitFor()
+  await cut.click()
+  await page.locator('#fruit-section[aria-pressed=true]').waitFor()
+  await shot('treely-bloom-section')
+  await open.click()
+  await fullStudy()
+  assert.equal(await get('stage').textContent(),'Bloom')
+  assert.equal(await get('time').inputValue(),'1000')
+  assert.equal(await get('section').getAttribute('aria-pressed'),'true')
+  const seed=await get('seed').inputValue()
+  await click('back')
+  await page.locator('#fruit-section[aria-pressed=true]').waitFor()
+  await cut.click()
+  await page.locator('#fruit-section[aria-pressed=false]').waitFor()
+  await page.locator('[data-focus="fruit"]').click()
+  await cut.waitFor()
+  await cut.click()
+  await page.locator('#fruit-section[aria-pressed=true]').waitFor()
+  await shot('treely-section')
+  await open.click()
+  await fullStudy()
+  assert.equal(await get('name').textContent(),'Royal Gala')
+  assert.equal(await get('section').getAttribute('aria-pressed'),'true')
+  assert.equal(await get('stage').textContent(),'Ripe')
+  assert.equal(await get('seed').inputValue(),seed)
+  await click('notes')
+  assert.equal(await get('onBranch').count(),0)
+  await click('dismiss')
+  await click('back')
+  assert.equal(await cut.getAttribute('aria-pressed'),'true')
+  await cut.click()
+  await page.locator('#fruit-section[aria-pressed=false]').waitFor()
+  // Click the whole apple itself, in the center of the on-tree close-up.
+  await page.mouse.click(484,446)
+  await fullStudy()
+  assert.equal(await get('seed').inputValue(),seed)
+  assert.equal(await get('section').getAttribute('aria-pressed'),'false')
+  await click('back')
+  await page.setViewportSize({width:390,height:844})
+  await page.goto(treely+'?species='+speciesId.pine+'&seed=42&view=fruit')
+  await cut.waitFor()
+  await open.click()
+  await fullStudy()
+  assert.equal(await get('stage').textContent(),'Mature cone')
+  await click('back')
+  await page.setViewportSize({width:1152,height:810})
+}
+async function inspection(){
+  await page.setViewportSize({width:1470,height:833})
+  await page.goto(treely+'?species=malus-domestica&seed=42&view=fruit')
+  const inspect=page.locator('#inspect'),cut=page.locator('#fruit-section')
+  await cut.waitFor()
+  // Sample the apple at this viewport. Golden stripes have more green than
+  // blue, unlike the highlights on the plain red tree model.
+  const stripes=()=>page.locator('#tree').evaluate(async src=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+    const ctx=document.createElement('canvas').getContext('2d'),scale=src.width/src.clientWidth
+    ctx.drawImage(src,340*scale,310*scale,320*scale,270*scale,0,0,160,135)
+    const pixels=ctx.getImageData(0,0,160,135).data
+    let red=0,gold=0
+    for(let i=0;i<pixels.length;i+=4){
+      const r=pixels[i],g=pixels[i+1],b=pixels[i+2]
+      if(r<100||r<1.2*g||r<1.5*b)continue
+      red++
+      if(g>.45*r&&g-b>.12*r)gold++
+    }
+    return red>10000?gold/red:0
+  })
+  const initial=await stripes()
+  assert.ok(initial>.05,'Expected striped Royal Gala in the close-up')
+  await page.mouse.move(484,446);await page.mouse.down()
+  await page.mouse.move(498,450,{steps:4});await page.mouse.up()
+  await inspect.click()
+  assert.equal(await inspect.getAttribute('aria-expanded'),'false')
+  assert.ok(await stripes()>initial*.5,'Lost stripes after closing pinned Inspect')
+  await inspect.click()
+  assert.ok(await stripes()>initial*.5,'Lost stripes after reopening pinned Inspect')
+  assert.ok(await page.locator('#panel').evaluate(panel=>{
+    const rect=selector=>panel.querySelector(selector).getBoundingClientRect()
+    const shoot=rect('#shoot'),fact=rect('.fact')
+    return !panel.scrollTop&&shoot.height&&shoot.bottom<=fact.top&&fact.top<panel.getBoundingClientRect().bottom&&fact.bottom<=rect('#closeups').top
+  }),'Inspect should open on the shoot and fact above Close-ups')
+  assert.equal(await page.locator('#reproductive').count(),0)
+  assert.equal(await page.locator('#fruitly-open').isVisible(),false)
+  await page.locator('[data-focus="fruit"]').click()
+  await cut.waitFor()
+  assert.equal((await page.locator('#fruitly-open').innerText()).trim(),'Inspect in Fruitly Studio')
+  assert.ok(await stripes()>initial*.5,'Lost stripes after returning to Fruit')
+  for(const reducedMotion of ['no-preference','reduce']){
+    await page.emulateMedia({reducedMotion})
+    for(const pressed of ['true','false']){
+      await cut.click()
+      if(reducedMotion==='no-preference')await page.locator('#fruit-section[aria-busy=true]').waitFor()
+      else assert.equal(await cut.getAttribute('aria-busy'),'false','Reduced motion should skip the sweep')
+      await page.locator(`#fruit-section[aria-busy=false][aria-pressed=${pressed}]`).waitFor()
+    }
+  }
+  console.log('Inspect layout, pinned Royal Gala stripes, Section sweeps and reduced motion passed')
+}
 async function handoff(form){
   await page.goto(treely+'?species='+speciesId[form]+'&seed=42&view=fruit')
   await page.locator('#fruitTime').evaluate(e=>{e.value='425';e.dispatchEvent(new Event('input',{bubbles:true}))})
   await page.locator('#fruitPhase').filter({hasText:'Pit hardening'}).waitFor()
   await page.locator('#fruitly-open').click()
-  await canvas.waitFor()
+  await fullStudy()
   assert.equal(await get('stage').textContent(),'Pit hardening')
   const before=Number(await get('time').inputValue())
   assert.ok(before>=4000&&before<5000)
@@ -144,7 +266,6 @@ async function handoff(form){
   await shot(form+'-handoff')
   await click('section');await click('long')
   await value('tilt',22)
-  if(form==='cherry')await root.locator('[data-mode="specimen"]').click()
   await click('compare');await click('byStage')
   const a=await record()
   await click('back')
@@ -162,25 +283,24 @@ async function handoff(form){
   assert.equal(c[0].cut.tilt,22)
 }
 async function journey(){
+  await nativeStudy()
   await handoff('peach')
   await handoff('cherry')
   const pine=varieties.find(x=>x.key==='pine')
   for(const embedded of [true,false]){
     await visit(pine,embedded)
     await click('section');await click('long')
-    for(const id of embedded?['glb','compact']:['glb']){
-      await click('export')
-      const done=page.waitForEvent('download',{timeout:45000})
-      await click(id)
-      const bytes=readFileSync(await (await done).path())
-      assert.equal(bytes.toString('ascii',0,4),'glTF')
-      const gltf=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
-      assert.ok(gltf.nodes.every(x=>!x.name?.includes(' · section')))
-      const batched=gltf.nodes.some(x=>!!x.extensions?.EXT_mesh_gpu_instancing)
-      assert.equal(batched,id==='compact','portable and instanced exports')
-      if(!batched)assert.ok(gltf.nodes.filter(x=>x.name?.includes('Cone scale')).length>40)
-      assert.equal(await get('section').getAttribute('aria-pressed'),'true')
-    }
+    await click('export')
+    assert.equal(await get('compact').count(),0)
+    const done=page.waitForEvent('download',{timeout:45000})
+    await click('glb')
+    const bytes=readFileSync(await (await done).path())
+    assert.equal(bytes.toString('ascii',0,4),'glTF')
+    const gltf=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+    assert.ok(gltf.nodes.every(x=>!x.name?.includes(' · section')&&x.name!=='Timber'))
+    assert.ok(!gltf.nodes.some(x=>x.extensions?.EXT_mesh_gpu_instancing))
+    assert.ok(gltf.nodes.filter(x=>x.name?.includes('Cone scale')).length>40)
+    assert.equal(await get('section').getAttribute('aria-pressed'),'true')
   }
   await page.setViewportSize({width:1440,height:900})
   await click('atlas')
@@ -273,13 +393,55 @@ async function navigation(){
   await click('single')
   await fullHeight()
   await visit(varieties[i],true)
-  const member=await get('member').innerText()
+  await fullStudy()
   await page.keyboard.press('ArrowRight')
-  assert.notEqual(await get('member').innerText(),member)
+  await expectFruit(varieties[i+1])
   await page.keyboard.press('ArrowLeft')
-  assert.equal(await get('member').innerText(),member)
+  await expectFruit(varieties[i])
   await page.setViewportSize({width:1152,height:810})
-  console.log('Full-height studio, variety arrows, wraparound, search, slider and tree navigation passed')
+  console.log('Full-height studio, standalone and embedded variety arrows, wraparound, search and slider passed')
+}
+async function camera(){
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.goto(studio+'?variety=gala&year=2020&pose=-1,.4,-.1,.35&other=2023&align=stage')
+  await get('pane1').locator('canvas').waitFor()
+  const fit=get('fit')
+  // Each scale can change units while zooming. Sample pixels per mm.
+  const path=await fit.evaluate(async button=>{
+    const scales=button.getRootNode().querySelectorAll('.scale')
+    const read=()=>Array.from(scales,e=>parseFloat(e.style.width)/parseFloat(e.textContent))
+    const frames=[read()]
+    button.click()
+    frames.push(read())
+    while(button.hasAttribute('aria-busy')&&frames.length<500){
+      await new Promise(requestAnimationFrame)
+      frames.push(read())
+    }
+    return frames
+  })
+  assert.deepEqual(path[0],path[1],'recenter starts at the live pose')
+  assert.equal(path[0].length,2)
+  for(const i of [0,1]){
+    const samples=path.map(pair=>pair[i])
+    assert.ok(new Set(samples).size>6,'camera passes through intermediate zoom levels')
+    assert.ok(samples.every((x,k)=>!k||x<=samples[k-1]+.0001))
+    assert.ok(Math.abs(samples.at(-1)/samples[0]-.35)<.001)
+  }
+  const [home]=await record()
+  assert.equal(home.camera.zoom,1)
+  assert.ok(Math.abs(home.camera.direction[0]/home.camera.direction[2]-.14)<1e-6)
+  await click('in')
+  await page.keyboard.press('r')
+  await root.locator('#fit[aria-busy=true]').waitFor()
+  await click('in')
+  assert.equal(await fit.getAttribute('aria-busy'),null)
+  const [manual]=await record()
+  assert.ok(manual.camera.zoom<.82)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await click('fit')
+  assert.equal(await fit.getAttribute('aria-busy'),null)
+  assert.deepEqual((await record())[0].camera,home.camera)
+  console.log('Recenter travelled through both views, yielded to zoom and respected reduced motion')
 }
 async function benchmark(){
   const rows=[]
@@ -359,6 +521,8 @@ try{
   if(mode==='bench')await benchmark()
   if(mode==='navigation'||mode==='all')await navigation()
   if(mode==='journey'||mode==='all')await journey()
+  if(mode==='inspection'||mode==='all')await inspection()
+  if(mode==='camera'||mode==='all')await camera()
   if(mode==='sheet'){await sheet();await sheet(true)}
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

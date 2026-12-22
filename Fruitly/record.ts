@@ -29,7 +29,7 @@ export function savedTree(q:URLSearchParams,v:Variety):StudyRecord['tree']{
   if(q.get('species')!==species||!q.has('member'))return
   const member=Number(q.get('member')),seed=Number(q.get('seed')??42),mode=q.get('mode')??'branch'
   if(!uint(member)||!uint(seed)||!modes.includes(mode))return
-  const tree:NonNullable<StudyRecord['tree']>={species,seed,member,mode}
+  const tree:NonNullable<StudyRecord['tree']>={species,seed,member,mode:'specimen'}
   for(const key of siteKeys){
     if(!q.has(key))continue
     const value=Number(q.get(key))
@@ -58,7 +58,7 @@ export function restoreMember(sites:Member[],member:number,later:number,tree?:St
 
 // Parse only typed model inputs. Saved measurements, UI strings and event
 // descriptions are evidence for comparison and are never used to set outcomes.
-export function replayQuery(records:StudyRecord[],target?:{species:string,seed:number,member:number}){
+export function replayQuery(records:StudyRecord[],target?:'treely'){
   if(!Array.isArray(records)||!records.length||records.length>2)throw Error('Invalid study file')
   const [a,b]=records
   const v=varieties.find(v=>v.key===a.variety),p=a.individual,s=a.season
@@ -78,7 +78,7 @@ export function replayQuery(records:StudyRecord[],target?:{species:string,seed:n
     q.set(i?'other':'year',String(e.year))
     if(e.weatherSeed!==null)q.set(i?'otherWeather':'weather',String(e.weatherSeed))
   }
-  if(b)q.set('align',a.align==='stage'?'stage':'date')
+  if(b||a.align==='stage')q.set('align',a.align==='stage'?'stage':'date')
   const maxSectionDepth=sectionLimit(v)
   const previous=a.previousCuts??[]
   if(!Array.isArray(previous)||previous.length&&!a.cut)throw Error('Invalid sections')
@@ -92,21 +92,23 @@ export function replayQuery(records:StudyRecord[],target?:{species:string,seed:n
     q.set('pose',[...d,zoom].join(','))
   }
   if(cohort)q.set('later',String(cohort))
-  const tree=a.tree??target
+  const tree=a.tree
   if(tree){
     if(!uint(tree.member)||!uint(tree.seed)||tree.species!==speciesId[v.kind])throw Error('Check the tree species')
     q.set('fruitly','1');q.set('species',tree.species);q.set('seed',String(tree.seed));q.set('member',String(tree.member))
-    q.set('mode',a.tree?.mode??'specimen')
-    if(a.tree){
-      if(!modes.includes(a.tree.mode))throw Error('Invalid tree view')
-      for(const key of siteKeys){
-        const value=a.tree[key]
-        if(value===undefined)continue
-        if(!uint(value))throw Error('Invalid tree attachment')
-        q.set(key,String(value))
-      }
+    q.set('mode','specimen')
+    if(!modes.includes(tree.mode))throw Error('Invalid tree view')
+    for(const key of siteKeys){
+      const value=tree[key]
+      if(value===undefined)continue
+      if(!uint(value))throw Error('Invalid tree attachment')
+      q.set(key,String(value))
     }
     if(cohort)q.set('crop',String(p.cycle-cohort))
+  }else if(target==='treely'){
+    // Browsing or editing a seed breaks the link to the original spur.
+    // Reopen Fruitly on its host without inventing an attachment.
+    q.set('fruitly','1');q.set('species',speciesId[v.kind]);q.set('mode','specimen')
   }
   return q
 }

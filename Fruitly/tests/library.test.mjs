@@ -8,6 +8,7 @@ import {availableYears,climate,cohorts,dayForStage,develop,example,individual,la
   prepareWeather,sample,speciesId,stageAt,taxonomy,varieties,version,weatherAt,weatherVersion} from '../../src/engine/fruitly/index.ts'
 import {synthetic,windows,yearsNeeded} from '../../src/engine/fruitly/regional.ts'
 import {cropHistory,focusedMember,memberHistory,orchardSites,sampleCrop} from '../../src/engine/fruitly/crop.ts'
+import {legacySpecimen} from '../attachment.ts'
 import {randomSource} from '../../src/engine/tree.ts'
 import {comparison,defaultSeason,latestHarvest,timeline} from '../season.ts'
 import {replayQuery,restoreMember,savedTree} from '../record.ts'
@@ -62,13 +63,16 @@ test('Sparse archive comparisons never confuse a gap with a failed season',()=>{
   assert.ok(average(gen('cacao'),'rain')>average(gen('baobab'),'rain'))
 })
 test('Treely close-up stages move forward through stone formation and keep a saved loss',async()=>{
-  for(const form of ['peach','cherry','pear','commonFig']){
+  for(const form of ['apple','peach','cherry','pear','commonFig']){
     const p=catalog.find(p=>p.form===form)
     let last=0
-    for(let i=155;i<=656;i++){
+    for(let i=40;i<=656;i++){
       const {phase,drupe}=fruitDevelopment(p,i/1000)
       const step=studyStage(phase,i/1000,drupe)
       assert.ok(step>=last,form+' '+phase+' '+i)
+      if(i===40||i===155||i===180||i===255)assert.equal(step,[40,155,180,255].indexOf(i))
+      if(i===100||i===170||i===220)assert.ok(step>last,'continuous through bud, flower and petal fall')
+      if(i===400)assert.equal(Math.floor(step),4,form+' reaches expansion or pit hardening')
       if(phase==='Pit hardening')assert.equal(Math.floor(step),4)
       last=step
     }
@@ -128,7 +132,8 @@ for(const v of extra)test(v.key+' · weather, stages, site, crop, replay and sec
     individual:last.p,season:h.c.s,cohort,secondCycle:cohort>0,
     tree:{species:tree.species.id,seed:tree.seed,member:selected,mode:'branch',branch:at.branch,node:at.site,slot:target.index,cluster:target.cluster}}
   const q=replayQuery([recipe,{...recipe,season:next}])
-  assert.deepEqual(savedTree(q,v),recipe.tree)
+  assert.deepEqual(savedTree(q,v),{...recipe.tree,mode:'specimen'})
+  assert.deepEqual(legacySpecimen(tree,v,0,cohort,savedTree(q,v)).individual,last.p)
   assert.equal(restoreMember(sites,selected,cohort,savedTree(q,v)),selected)
   assert.deepEqual(q.getAll('cut'),['32,0,0','0,0,0'])
   assert.equal(q.get('otherWeather'),'731')

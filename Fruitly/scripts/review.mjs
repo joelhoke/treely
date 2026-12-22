@@ -32,7 +32,6 @@ const stop=async n=>{
  if(await tick.isVisible())return tick.click()
  await click('stageInfo');await root.locator('[data-jump="'+n+'"]').click()
 }
-const view=m=>root.locator('button[data-mode="'+m+'"]').click()
 const goto=async url=>{
  await page.goto(url)
  await get('pane0').locator('canvas').waitFor()
@@ -48,17 +47,17 @@ async function download(id,name){
  await file.saveAs(path)
  return path
 }
-async function checkGLB(id,name,instanced=false){
- const path=await download(id,name)
+async function checkGLB(name){
+ const path=await download('glb',name)
  const buf=readFileSync(path)
  assert.equal(buf.toString('ascii',0,4),'glTF')
  const doc=JSON.parse(buf.toString('utf8',20,20+buf.readUInt32LE(12)))
- assert.equal(!!doc.extensionsUsed?.includes('EXT_mesh_gpu_instancing'),instanced)
+ assert.ok(!doc.extensionsUsed?.includes('EXT_mesh_gpu_instancing'))
  assert.ok(doc.nodes.find(n=>n.name==='Skin'))
  assert.ok(!doc.nodes.some(n=>n.name?.endsWith(' · section')))
  const seed=Number(await get('seed').inputValue())
  assert.ok(doc.nodes.some(n=>n.extras?.individual?.seed===seed))
- if(name.includes('tree'))assert.ok(doc.nodes.some(n=>n.name==='Timber'))
+ assert.ok(!doc.nodes.some(n=>n.name==='Timber'))
  console.log('GLB',name,buf.length,'bytes',doc.nodes.length,'nodes')
  return path
 }
@@ -82,7 +81,7 @@ async function reloadGLB(path){
    return {fruit,timber,valid}
  })
  assert.ok(stats.valid&&stats.fruit>0)
- if(path.includes('tree'))assert.ok(stats.timber>0)
+ assert.equal(stats.timber,0)
  console.log('Reloaded',stats)
 }
 async function sweepFrames(preset){
@@ -219,6 +218,7 @@ async function slicing(){
  await click('off')
  assert.deepEqual((await study('intact')).camera,aligned.camera)
  await click('fit')
+ await root.locator('#fit:not([aria-busy=true])').waitFor()
  const original=await study('beforePresets')
  for(const preset of ['across','long']){
    await click('section')
@@ -546,7 +546,7 @@ async function verify(){
  await change('depth',4);await change('tilt',62);await click('hideCut')
  const png=readFileSync(await download('png','cut'))
  assert.ok(png.length>10000&&png.toString('ascii',1,4)==='PNG')
- const intact=await checkGLB('glb','specimen')
+ const intact=await checkGLB('specimen')
  await click('compare')
  await get('select1').selectOption('2013');await click('byStage')
  assert.match(await text('caption1'),/Early fruit drop/)
@@ -566,33 +566,11 @@ async function verify(){
  await page.locator('#fruitly-open').click()
  await get('pane0').locator('canvas').waitFor()
  await page.waitForTimeout(1300)
- await shot('branch')
- const seed=await get('seed').inputValue()
- // Treely now carries the focused spur into the study. Check this tree
- // separately from the original neighboring-fruit picking fixture.
+ await shot('treely-study')
  assert.equal(await text('stage'),'Ripe')
  assert.equal(await get('timeline').isVisible(),true)
  await click('back')
- await goto(treely+'?species=malus-domestica&fruitly=1&mode=branch&variety=gala&member=4')
- await page.waitForTimeout(1200)
- const presetSeed=await get('seed').inputValue()
- // The ripe sibling to the left of member 4 in this fixed 1440 px shot.
- await page.mouse.click(506,350)
- assert.notEqual(await get('seed').inputValue(),presetSeed)
- const clicked=await text('member')
- assert.ok(clicked==='Cluster 2 · 1'||clicked==='Cluster 2 · 3')
- await click(clicked.endsWith('1')?'next':'prev')
- assert.equal(await get('seed').inputValue(),presetSeed)
- await click('next');assert.notEqual(await get('seed').inputValue(),presetSeed)
- await click('prev');assert.equal(await get('seed').inputValue(),presetSeed)
- await view('tree');await shot('canopy')
- await view('branch')
- await click('lighting');await click('wind');await page.waitForTimeout(180);await click('lighting');await click('wind')
- await stop(6)
- const tree=await checkGLB('glb','tree')
- const compact=await checkGLB('compact','tree-instanced',true)
- for(const path of [intact,tree,compact])await reloadGLB(path)
- await view('specimen')
+ await legacyStudy(intact)
  await click('export')
  await Promise.all([page.waitForNavigation(),get('recordFile').setInputFiles(file)])
  await get('caption1').waitFor()
@@ -612,6 +590,60 @@ async function verify(){
  await stop(6);assert.match(await text('today'),/2022/)
  await stop(1);assert.match(await text('today'),/2021/)
  await shot('valencia-flower-phone')
+}
+async function legacyStudy(intact){
+ await page.setViewportSize({width:1440,height:900})
+ // This old link selects the second flower in the second cluster. It must
+ // resolve to the same attachment in the full, editable specimen studio.
+ for(const mode of ['tree','branch']){
+   await goto(treely+'?species=malus-domestica&fruitly=1&variety=gala&seed=42&year=2024&member=4&mode='+mode)
+   assert.equal(await root.locator('#trees,#member,[data-mode],#prev,#next').count(),0)
+   assert.ok(await get('seed').isEditable())
+   assert.equal(await text('name'),'Royal Gala')
+   assert.equal(await text('stage'),'Ripe')
+   const [saved]=JSON.parse(readFileSync(await download('json','legacy-'+mode)))
+   assert.equal(saved.individual.seed,2299295401)
+   assert.deepEqual(saved.tree,{species:'malus-domestica',seed:42,member:4,branch:2292,node:3,slot:1,cluster:1,mode:'specimen'})
+ }
+ const presetSeed=await get('seed').inputValue()
+ const canvas=get('pane0').locator('canvas')
+ const pixels=async()=>canvas.evaluate(c=>{
+   const gl=c.getContext('webgl2'),data=new Uint8Array(c.width*c.height*4)
+   gl.readPixels(0,0,c.width,c.height,gl.RGBA,gl.UNSIGNED_BYTE,data)
+   let red=0,flesh=0
+   for(let i=0;i<data.length;i+=4){
+     if(data[i+3]<250)continue
+     const r=data[i],g=data[i+1],b=data[i+2]
+     if(r>85&&r>g*1.6&&r>b*1.6)red++
+     if(r>170&&g>150&&b>94)flesh++
+   }
+   return {red,flesh}
+ })
+ await shot('embedded')
+ for(const [dx,dy] of [[-112,-175],[112,345],[0,-170],[546,0]]){
+   await page.mouse.move(725,452);await page.mouse.down()
+   await page.mouse.move(725+dx,452+dy,{steps:6});await page.mouse.up()
+   assert.ok((await pixels()).red>20000,'Apple remains visible through orbit')
+ }
+ await shot('embedded-orbit')
+ await click('fit')
+ await page.mouse.move(720,450);await page.mouse.wheel(0,1150)
+ await page.waitForTimeout(160)
+ const out=await pixels()
+ await page.mouse.wheel(0,-1970);await page.waitForTimeout(160)
+ assert.ok(out.red>4000&&(await pixels()).red>out.red*2,'Apple stays visible during wheel zoom')
+ await click('fit')
+ await click('section');await click('long');await click('align');await shot('embedded-section')
+ assert.ok((await pixels()).flesh>2000,'Aligned section exposes the selected apple')
+ await click('off');await click('fit')
+ // Clicking where a sibling used to sit must leave this specimen intact.
+ await page.mouse.click(506,350)
+ assert.equal(await get('seed').inputValue(),presetSeed)
+ await click('lighting');await click('wind');await page.waitForTimeout(180);await click('lighting');await click('wind')
+ await stop(6)
+ const embedded=await checkGLB('embedded')
+ for(const path of [intact,embedded].filter(Boolean))await reloadGLB(path)
+ console.log('Legacy links, specimen orbit, wheel zoom, section and intact GLB exports passed')
 }
 // Pause a live frame, release a scrub, and finish playback at the same
 // stage as a direct jump. Sampling synchronously catches even a single
@@ -837,13 +869,15 @@ async function gallery(){
    rows.push(row)
    const species=variety==='gala'||variety==='granny'||variety==='pearl'||variety==='russet'?'malus-domestica':
      ['regina','rainier','lapins'].includes(variety)?'prunus-avium':'citrus-sinensis'
-   await goto(treely+'?fruitly=1&species='+species+'&variety='+variety+'&member='+treeRipe+'&mode=specimen&year=2020&growth=6')
+   await goto(treely+'?fruitly=1&species='+species+'&variety='+variety+'&member='+treeRipe+'&year=2020&growth=6')
    assert.equal(await text('name'),row.name)
    assert.equal(await text('stage'),'Ripe')
    await click('section');await click('across');await click('hideCut')
    await click('season');await get('year').selectOption('generate');await click('dismiss')
    await stop(1);assert.equal(await text('stage'),'Bloom')
-   await click('section');await click('off');await view('tree')
+   await click('section');await click('off')
+   await click('compare');await click('byStage')
+   await get('pane1').locator('canvas').waitFor()
    await page.waitForTimeout(900)
    await get('pane0').locator('canvas').evaluate(c=>{if(c.getContext('webgl2').isContextLost())throw Error('WebGL context lost')})
    console.log(row.name,'passed')
@@ -860,7 +894,7 @@ async function benchmark(){
    const height=width===390?844:900
    await page.setViewportSize({width,height})
    for(const embedded of [false,true]){
-     await goto((embedded?treely+'?fruitly=1&species=malus-domestica&member=4&mode=branch&':studio+'?')+'variety=gala&growth=4&other=2019&align=stage&cut=27,12,0.04')
+     await goto((embedded?treely+'?fruitly=1&species=malus-domestica&seed=42&':studio+'?')+'variety=gala&growth=4&other=2019&align=stage&cut=27,12,0.04')
      await page.waitForTimeout(1700)
      await revealTimeline()
      const stats=await root.evaluate(async el=>{
@@ -908,6 +942,7 @@ try{
  if(mode==='all'||mode==='lifecycle')await lifecycle()
  if(mode==='all'||mode==='outcomes')await outcomes()
  if(mode==='all'||mode==='verify')await verify()
+ if(mode==='embedded')await legacyStudy()
  if(mode==='all'||mode==='edges'||mode==='slice')await swipeEdges()
  if(mode==='all'||mode==='slice')await slicing()
  if(mode==='all'||mode==='repeat')await repeatSlices()

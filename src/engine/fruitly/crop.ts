@@ -53,13 +53,17 @@ export function focusedMember(model:Model,sites:Member[]){
   const same=sites.filter(m=>m.site.branch===branch&&m.site.site===site)
   return (same.find(m=>m.cluster===index)??same[0])?.number??0
 }
+// A link from an earlier release may refer to a later flowering cycle.
+// Recover that one individual without simulating its siblings.
+export function siteIndividual({individual:p,light,index}:Member,cohort:number){
+  return cohort?atSite(p.seed,p.cycle+cohort,light,index):p
+}
 export function cropHistory(sites:Member[],v:Variety,c:Climate){
   const runs=sites.map(({individual:p})=>develop(v,c,p))
   const next:History[]=[]
   for(let i=1;i<cohorts(v);i++){
     const offset=cohortOffset(c,i)
-    for(const {individual:p,light,index} of sites)
-      next.push(develop(v,c,atSite(p.seed,p.cycle+i,light,index),offset))
+    for(const site of sites)next.push(develop(v,c,siteIndividual(site,i),offset))
   }
   return {runs,next,sites}
 }

@@ -152,8 +152,10 @@ function blade(h:History,petal:boolean){
   const t=map(ctx);t.wrapS=T.ClampToEdgeWrapping;return t
 }
 export function surfaces(h:History){
-  const body=skin(h),leaf=blade(h,false),petal=blade(h,true)
-  let cells:T.Data3DTexture|undefined
+  const body=skin(h)
+  // Treely supplies its own foliage and flower. Skip painting two unused
+  // canvases for every tree and defer microscopic relief until it is visible.
+  let cells:T.Data3DTexture|undefined,leaf:T.CanvasTexture|undefined,petal:T.CanvasTexture|undefined
   // A pane keeps these normalized meshes for one individual and season.
   // Growth transforms, the cut plane and per-frame materials are separate.
   const shapes=new Map<string,T.BufferGeometry>()
@@ -162,11 +164,12 @@ export function surfaces(h:History){
     if(!g){g=build();shapes.set(name,g)}
     return g
   }
-  return {body,leaf,petal,shape,get cells(){return cells??=microstructure()},
+  return {body,shape,get leaf(){return leaf??=blade(h,false)},get petal(){return petal??=blade(h,true)},
+    get cells(){return cells??=microstructure()},
     dispose(){
       for(const g of shapes.values())g.dispose()
       shapes.clear()
-      cells?.dispose();body.dispose();leaf.dispose();petal.dispose()
+      cells?.dispose();body.dispose();leaf?.dispose();petal?.dispose()
     }}
 }
 export type Surfaces=ReturnType<typeof surfaces>

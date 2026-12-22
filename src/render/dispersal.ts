@@ -16,6 +16,7 @@ function travel(from:number,to:number,t:number){
 export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:DispersalPacing='physical'){
   const p=s.model.species,o=p.origin,prop=p.form==='mangrove'||o.kind==='float'
   const {unit,fruit,seed,from,rest,end,start,subject,coating,releaseSpan,releaseOffset}=plant.organ
+  const originalSkin=fruit?.material.map,originalColor=fruit?.material.color.clone()
   const timing=replayTiming(s,pacing)
   const {size,carrier,wing,contactHeight,fall,airborneSeconds}=timing
   const group=new T.Group(),fruitShadow=new T.Vector4(0,0,1,0)
@@ -37,7 +38,7 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
   function showParent(show:boolean){
     plant.group.visible=show
   }
-  function move(t:number,camera:T.PerspectiveCamera,target:T.Vector3,landingEye:T.Vector3,landingAim:T.Vector3,close=false){
+  function move(t:number,camera:T.PerspectiveCamera,target:T.Vector3,landingEye:T.Vector3,landingAim:T.Vector3,close=false,skin?:T.Texture){
     const {flight:v,elapsed,settle:w,sinceContact,exposure,remaining:q,parentOpacity}=releaseMotion(t,timing)
     const u=smooth(t/(releaseAt*(1-.14/timing.approachSeconds)))
     const away=smooth((u-.15)/.72)
@@ -91,6 +92,12 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
         if(v===1)unit.position.y=mix(dropped.y,end.y,smooth((sinceContact-.48)/.47))
       }
     }else fruitShadow.w=0
+    // The deforming wall owns the impact and seed release. Carry the same
+    // cultivar markings onto it without changing its physical support mesh.
+    if(fruit){
+      fruit.material.map=skin??originalSkin??null
+      if(skin)fruit.material.color.set(0xffffff)
+    }
 
     // Hold the whole vessel in frame through the handoff to the free seed.
     const ratio=Math.max(1,1/camera.aspect)
@@ -167,6 +174,10 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
   }
   function dispose(){
     plant.group.position.set(0,0,0);plant.group.visible=true
+    if(fruit){
+      fruit.material.map=originalSkin??null
+      fruit.material.color.copy(originalColor!)
+    }
     plant.organ.restore()
     plant.organ.update(s,true,0,0,-1)
     group.removeFromParent()

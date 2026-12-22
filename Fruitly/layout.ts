@@ -22,13 +22,13 @@ export const pane=(n:number)=>`<section class="pane" id="pane${n}">
     <div class="scale mono"></div>
   </div>
 </section>`
-export function layout(tree:boolean){
- return `<div id="fruitly" class="${tree?'embedded':''}">
+export function layout(embedded:boolean){
+ return `<div id="fruitly" class="${embedded?'embedded':''}">
  <div id="app" data-setting="terrarium" data-theme="dark">
   <div id="views">${pane(0)}</div>
   <div id="shade"></div>
   <header>
-    ${tree?btn('back','back','Return to Treely','','glass circle'):''}
+    ${embedded?btn('back','back','Return to Treely','','glass circle'):''}
     <div class="brand"><img src="${brand}" alt="">Fruitly</div>
     <div class="separator"></div>
     <button id="atlas" class="light-btn" aria-expanded="false">${icon('grid')}Varieties${icon('down',14)}</button>
@@ -50,10 +50,6 @@ export function layout(tree:boolean){
     ${btn('export','export','Export study','Export','glass')}
     ${btn('fullscreen','full','Fullscreen (F)','','glass circle')}
   </header>
-  <div id="trees" class="floating glass" hidden>
-    <div id="treeMode"><button data-mode="specimen">Study</button><button data-mode="branch">Branch</button><button data-mode="tree">Tree</button></div>
-    <div class="stepper">${btn('prev','left','Previous blossom')}<span id="member" class="mono"></span>${btn('next','right','Next blossom')}</div>
-  </div>
   <div id="sync" class="floating glass" hidden><button id="byDate">Same date</button><button id="byStage">Same stage</button></div>
   <div id="zoom" class="glass">
     ${btn('in','plus','Zoom in')}${btn('out','minus','Zoom out')}<div></div>${btn('fit','reset','Reset camera (R)')}
@@ -118,11 +114,11 @@ export function layout(tree:boolean){
     <div class="panel-head"><h2 id="panelName"></h2>${btn('dismiss','close','Close panel')}</div>
     <div id="collection" hidden>
       <div class="libraryBar"><input id="librarySearch" type="search" placeholder="Search by fruit, cone, species or variety" aria-label="Search by common, scientific or variety name">
-      <div id="libraryKinds" role="group" aria-label="Specimen type" ${tree?'hidden':''}>
+      <div id="libraryKinds" role="group" aria-label="Specimen type">
         <button data-library="all" aria-pressed="true">All</button><button data-library="fruit" aria-pressed="false">Fruit</button><button data-library="cone" aria-pressed="false">Cones</button>
       </div><span id="found" role="status"></span></div><div id="cards"></div></div>
     <div id="seedOptions" hidden>
-      <p id="seedHint"></p>
+      <p>Use the same seed to follow this individual through different seasons.</p>
       <form id="seedForm"><div class="entry"><input type="number" id="seed" min="0" max="4294967295" step="1" aria-label="Specimen seed" required></div><button id="applySeed" type="submit" class="primary pill">Apply</button></form>
       ${btn('shuffle','shuffle','Generate another individual','Random individual','pill')}
     </div>

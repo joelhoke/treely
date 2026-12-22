@@ -64,6 +64,9 @@ export function presetDepth(skin:Contact,radius:number,target:Cut,previous:reado
   return low<0&&high>0?0:(low+high)/2
 }
 
+// Both the studio and the on-tree section use the same timing in milliseconds.
+export const sweepDuration={whole:850,edit:630,retreat:420}
+
 // Keep the last part of a long sweep for the fruit itself, even when a leaf
 // extends several radii above it. Rotation takes the short route across ±180°.
 export function sweepCut(from:Cut,to:Cut,time:number):Cut{

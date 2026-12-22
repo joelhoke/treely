@@ -4,7 +4,7 @@ A living atlas of 160 tree species. The [local atlas](http://127.0.0.1:5173/) op
 
 Treely is a visualization and exploratory morphology tool. The species, numeric seed and stage reproduce a branching graph within a model version. The season controls the foliage separately. Stages have no assigned age. See [data, sources and limitations](DATA.md) before using the outputs in research.
 
-[Fruitly](Fruitly/README.md) lets you follow a fruit or cone from bud to maturity, cut it open and compare growing seasons. Open **Inspect → Fruitly · Study this crop** to continue from a close-up, or browse [167 studies across 157 species](Fruitly/LIBRARY.md) in the standalone studio.
+[Fruitly](Fruitly/README.md) lets you follow a flower, fruit or cone from bud to maturity, cut it open and compare growing seasons. In **Inspect**, choose **Bloom**, **Fruit** or **Cone**. Use **Section** to see inside a modeled specimen on the tree. Click the specimen or choose **Inspect in Fruitly Studio** to continue at the same growth stage and browse [167 studies across 157 species](Fruitly/LIBRARY.md).
 
 ## Licensing
 

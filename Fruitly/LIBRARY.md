@@ -4,17 +4,21 @@
 
 ![Whole specimens and corresponding lengthwise sections](validation/library.jpg)
 
-| Where Treely shows the structure | Fruit species | Cone species |
+| Treely close-ups | Fruit species | Cone species |
 | --- | ---: | ---: |
-| Reproductive close-up | 120 | 19 |
-| Growth or seed dispersal only | 14 | 4 |
+| Existing reproductive close-ups | 120 | 19 |
+| Added from growth or seed dispersal | 14 | 4 |
 | Total | 134 | 23 |
 
 Treely includes three other trees. Ginkgo and monkey puzzle display a seed alone, and King’s lomatia displays flowers only. The count tracks the structure Treely shows. A cone-shaped fruit such as magnolia remains a fruit.
 
 ## Working with a specimen
 
-Open **Varieties** and search by common name, scientific name or variety. Select **Cones** to compare the conifers. A direct visit seeks the latest mature example for the individual. Entering through a Treely close-up keeps the tree and its selected attachment. Treely’s illustrative season maps to the corresponding stage in a simulated growing period. A cone without a precise stage opens at maturity.
+In Treely, open **Inspect** and choose **Bloom**, **Fruit** or **Cone**. **Section** reveals the inside of the developing specimen on the tree. Click the specimen or choose **Inspect in Fruitly Studio** to continue at the corresponding stage of the simulated growing period. A cone without a precise stage opens at maturity. Older tree and branch links open the selected individual.
+
+Treely keeps the same specimen and markings when Inspect closes. Neighboring flowers and fruit use shared Fruitly geometry and textures. The largest specimens in view gain finer petals, individual anthers, skin relief or cone scales as you zoom. The focused specimen has its own detail and cut plane. Up to four neighbors on desktop or two in compact views can show full detail at once. Treely reduces that number when frames slow down. Species without modeled petals keep their existing Treely flowering structures. The landing animation keeps its deformable fruit wall and uses the shared skin where available.
+
+Open **Varieties** and search by common name, scientific name or variety. Select **Cones** to compare the conifers. A direct visit seeks the latest mature example for the individual.
 
 Use **Play** or Space to continue from a developing close-up. **Replay** returns to the bud. The timeline spaces events evenly. Dates above the timeline show elapsed time. A failed history stops at its loss in the single view. In a comparison, the other history can continue. If the attachment never reaches the requested stage, the studio keeps that outcome and offers a separate mature example.
 
@@ -26,13 +30,13 @@ Use **Play** or Space to continue from a developing close-up. **Replay** returns
 | [Stone pine](http://127.0.0.1:5177/?variety=pine&growth=6.7&cut=0,0,0) | Follow the cone through its third growing year, then move past maturity to watch the scales open and seeds release. |
 | [Common fig](http://127.0.0.1:5177/?variety=commonFig&cut=0,0,0), [Sicilian zelkova](http://127.0.0.1:5177/?variety=zelkova) and [Forari breadfruit](http://127.0.0.1:5177/?variety=forari&cut=0,0,0) | Compare inward-facing flowers and a cavity, an unfilled sterile chamber and a seeded multiple fruit. |
 
-Study and the selected specimen in Branch share the detailed skin, interior materials and offcut. Neighbors and Tree use lighter geometry. Selecting another specimen changes which one gets the detailed treatment. Tree temporarily hides the cut. JSON and study links retain the plane stack, camera, individual, comparison, local conditions and tree attachment. Model 2.0.0 also accepts version 1.0.0 records for the original orchard varieties.
+Specimen and Compare use the detailed surface and interior materials. JSON and study links retain the plane stack, camera, individual, comparison, local conditions and tree attachment. Model 2.0.0 also accepts version 1.0.0 records for the original orchard varieties.
 
 ## From maturity to release
 
 ![Rimu, sandbox, English oak and sheoak at maturity, followed by four opening structures](validation/release.jpg)
 
-The top row shows the exposed rimu seed, individual sandbox chambers, an acorn in its cup and the paired bracts of sheoak. Cut the sandbox fruit across its middle to see the full ring of chambers. At fruit drop, switch between Branch and Study to see the cup left on the oak and the detached acorn.
+The top row shows the exposed rimu seed, individual sandbox chambers, an acorn in its cup and the paired bracts of sheoak. Cut the sandbox fruit across its middle to see the full ring of chambers.
 
 The lower row shows [banksia](http://127.0.0.1:5177/?variety=banksia&growth=6.8), [traveler’s tree](http://127.0.0.1:5177/?variety=traveler&growth=6.8), [silk floss](http://127.0.0.1:5177/?variety=silkFloss&growth=6.8) and [kapok](http://127.0.0.1:5177/?variety=kapok&growth=6.8) during opening. Scrub through the last interval to separate the woody lips or capsule walls and release the seeds.
 
@@ -65,22 +69,26 @@ npm run review
 node --import tsx scripts/coverage.mjs
 node --import tsx scripts/library-review.mjs .cache/library all
 node --import tsx scripts/library-review.mjs .cache/library navigation
+node --import tsx scripts/library-review.mjs .cache/library inspection
+node --import tsx scripts/library-review.mjs .cache/library camera
 node --import tsx scripts/library-review.mjs .cache/library sheet
 node --import tsx scripts/library-review.mjs .cache/library bench
 ```
 
-The full library pass exercises each entry in Study and embedded Branch. It checks lighting, longitudinal and transverse sections, angled depth changes, rewind, comparison and switching among tree views. It also tests peach and cherry handoffs, saved comparisons across apps, keyboard playback, search and intact cone export. The `navigation` pass checks the [zoomed pepper fruit](validation/pepper-zoom.jpg) at the screen edges and verifies that the arrow keys browse specimens while sliders and search keep their normal controls. The other individual modes are `study`, `embedded`, `journey` and `smoke`. The `plates` mode writes the new WebP thumbnails into the chosen output directory’s `plates` folder for review. The `sheet` mode renders both comparison images above. Keep performance runs separate from other browser work.
+The full library pass exercises each entry in the standalone and embedded studios. It checks lighting, longitudinal and transverse sections, angled depth changes, rewind and comparison. It also tests peach and cherry handoffs, saved comparisons across apps, keyboard playback, search and intact cone export. The `navigation` pass checks the [zoomed pepper fruit](validation/pepper-zoom.jpg) at the screen edges and verifies that the arrow keys browse specimens while sliders and search keep their normal controls. The other individual modes are `study`, `embedded`, `journey` and `smoke`. The `plates` mode writes the new WebP thumbnails into the chosen output directory’s `plates` folder for review. The `sheet` mode renders both comparison images above. Keep performance runs separate from other browser work.
 
-The combined suite passed 302 tests. Recomputing the [original fixtures](validation/fixtures.json) reproduced the stored file exactly. The Chrome reviews exercised all 167 entries in both apps. A second pass covered 42 entries after the rendering refinements. Both production builds also passed the handoff and export checks. Automated checks verify the geometry, rendering and replay behavior. They do not establish the botanical accuracy of every species.
+The `inspection` pass checks the shoot and fact above the controls, persistent Royal Gala stripes when closing and reopening Inspect, both directions of the cut and reduced motion. The `journey` pass checks the studio button in Bloom, Fruit and Bark, including handoff of the cut and the individual. The `camera` pass checks recentering in Compare, manual interruption and reduced motion.
 
-The [performance samples](validation/library-performance.json) use the production builds in desktop Chrome at 1440 × 900 and 390 × 844. Each case scrubs two cut specimens through 100 frames, omits eight warmup frames and records JavaScript heap usage after three comparison switches. The smaller viewport checks the phone layout on desktop hardware. Physical phone performance remains unverified.
+The original library review exercised all 167 entries in both apps and repeated 42 entries after rendering refinements. Recomputing the [original fixtures](validation/fixtures.json) reproduced the stored file exactly. Automated checks verify geometry, rendering and replay behavior. They do not establish the botanical accuracy of every species.
 
-| Study | Frame interval, 95th percentile | Time through both draws in Study, 95th percentile | Time through both draws in Branch, 95th percentile |
-| --- | ---: | ---: | ---: |
-| Royal Gala | 16.7–16.8 ms | 12.6–13.3 ms | 28.8–32.6 ms |
-| Stone pine | 16.7–16.8 ms | 13.1–14.2 ms | 28.1 ms |
-| Cacao | 16.7–16.8 ms | 24.3–25.7 ms | 19.9–21.1 ms |
+The original [performance samples](validation/library-performance.json) predate the removal of the branch view. They used production builds in desktop Chrome at 1440 × 900 and 390 × 844. Each case scrubs two cut specimens through 100 frames, omits eight warmup frames and records JavaScript heap usage after three comparison switches. The smaller viewport checks the phone layout on desktop hardware. Physical phone performance remains unverified.
 
-The interval measures the gap between animation frame timestamps. The draw measurement runs from the frame timestamp through the input handler and both WebGL draws. It includes scheduling time. Across the twelve cases, peak JavaScript heap usage reached 179 MiB. After three switches and garbage collection, usage changed by −2 to +1 MiB from the first settled comparison. These measurements exclude GPU memory.
+| Study | Frame interval, 95th percentile | Time through both draws in Studio, 95th percentile |
+| --- | ---: | ---: |
+| Royal Gala | 16.7–16.8 ms | 12.6–13.3 ms |
+| Stone pine | 16.7–16.8 ms | 13.1–14.2 ms |
+| Cacao | 16.7–16.8 ms | 24.3–25.7 ms |
+
+The interval measures the gap between animation frame timestamps. The draw measurement runs from the frame timestamp through the input handler and both WebGL draws. It includes scheduling time. Across the twelve original cases, peak JavaScript heap usage reached 179 MiB. After three switches and garbage collection, usage changed by −2 to +1 MiB from the first settled comparison. These measurements exclude GPU memory.
 
 To rebuild the regional data, run `node --import tsx scripts/regions.mjs /path/to/response-cache` from Fruitly. The importer stores the original public data responses in the supplied directory and regenerates the checked regional modules. Run the coverage script again after a refresh.

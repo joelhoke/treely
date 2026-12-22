@@ -16,7 +16,9 @@ type Part=T.Mesh<T.BufferGeometry,Surface>
 // so the free blade can still find air between scales and re-cut a fragment.
 const repeated=new Set(['Spine','Floret','Cone scale','Bract','Samara','Fruit unit','Cup scale','Scale seed','Inner flower','Follicle lip','Bract pair','Floss','Chamber wall','Blue aril'])
 const ball=(n=24)=>new T.SphereGeometry(.5,n,Math.ceil(n*.72))
-export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,studio:boolean,quality=1,detailed=studio,batch=true){
+export const flowerRadius=(v:Frame['h']['v'])=>v.profile?.flowerSize??(v.kind==='cherry'?11:v.kind==='orange'?13:17)
+export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placement:boolean|'shoot',quality=1,detailed=placement!==false,batch=true){
+  const studio=placement===true
   const cuts=cut===null?[]:'depth' in cut?[cut]:cut
   const {h,width:w,height:l,open,progress:t}=f,v=h.v
   const profile=v.profile,pome=profile?.anatomy==='pome'
@@ -74,7 +76,8 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,studio
     const [x,y]=contour(f,0,1)
     head.position.set(-x*w,-y*l,0)
   }
-  const anchor:XYZ=[hinge.position.x,hinge.position.y-(profile?Math.min(l*.028,.49):.49),hinge.position.z]
+  const insertion=profile?Math.min(l*.028,.49):.49
+  const anchor:XYZ=[hinge.position.x,hinge.position.y-insertion,hinge.position.z]
   const start:XYZ=[0,0,0],curveX=(rng()-.5)*stem*.56
   const pedicel=curve([start,[curveX+.17*stem*wilt,-stem*.41,-stem*.48*(1-hang)+stem*.07],anchor],
     (profile?clamp(Math.min(v.width*.016,w*.096),.022,6):orange?1.7:apple?1.05:.52)*(.75+.25*hang),.76,true)
@@ -127,7 +130,8 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,studio
   }
   const close=detailed&&visible
   const cells=close?tex.cells:undefined
-  const resolution=close?256:quality===1?116:48
+  const distantFlower=placement==='shoot'&&quality<.5
+  const resolution=distantFlower?8:close?256:quality===1?116:48
   const shellMesh=()=>fruitBody(f,resolution,close)
   // Scales and opening valves have no solid envelope. Skip the otherwise
   // unused full-resolution body, especially while a new cone is growing.
@@ -249,7 +253,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,studio
   filament.color.lerp(new T.Color('#a17448'),wilt)
   pollen.color.lerp(new T.Color('#62371c'),wilt)
   style.color.lerp(new T.Color('#6d462b'),wilt)
-  const d=profile?profile.flowerSize:cherry?11:orange?13:17
+  const d=flowerRadius(v)
   const flowerSize=d*(1-.33*wilt)*(.52+open*.48)*(.94+.09*Math.sin(h.phase))
   const petals=profile?Math.min(profile.petals,14):5
   const flowerScale=profile?d/15:1
@@ -286,7 +290,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,studio
       const a=tau*i/petals+h.phase+.06*sin(i+3)
       const lost=dryFlower&&i>=3?0:ramp(shed,.05+i*.775/petals,.36+i*.775/petals)
       if(lost>=1)continue
-      const o=part('Petal '+(i+1),petal(f,i,flowerSize*(.94+.10*cos(i*413+h.phase)),clamp(open+.045*sin(a)-wilt*(.42+.16*sin(a)))),silk,head,0,end,0)
+      const o=part('Petal '+(i+1),petal(f,i,flowerSize*(.94+.10*cos(i*413+h.phase)),clamp(open+.045*sin(a)-wilt*(.42+.16*sin(a))),distantFlower),silk,head,0,end,0)
       o.rotation.order='YXZ';o.rotation.y=a;o.rotation.z=(.125+.036*cos(i))*open+lost*1.72
       o.position.addScaledVector(new T.Vector3(sin(a),-.18,cos(a)),(1.35*flowerScale*open+lost*flowerSize*.89))
       o.position.z+=flowerSize*.4*lost
@@ -294,23 +298,35 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,studio
       o.rotation.x=.48*wilt*sin(a)
       o.scale.setScalar(1-lost**3)
     }
-    const n=profile?Math.max(5,Math.min(25,4*petals)):orange?26:21,budGeo=sphere(9)
-    for(let i=0;i<n;i++){
-      const a=i*tau/n+.1*sin(i+2),len=flowerSize*(.33+.14*sin(i*16+h.phase))
-      const x=sin(a),z=cos(a),s=1-ramp(shed,.42,1)
-      const rad=flowerSize*(.12+.15*open+.05*sin(i))
-      const tip:XYZ=[x*rad,-len,z*rad]
-      const rod=part('Filament',curve([[x*flowerScale,-.25*flowerScale,z*flowerScale],[x*rad*.62,-len*.59,z*rad*.62],tip],.104*flowerScale,.8),filament,head,0,end,0)
-      rod.scale.setScalar(s)
-      const sac=part('Anther',budGeo,pollen,head,x*rad*s,end-len*s,z*rad*s)
-      sac.scale.set(.62*s,1.25*s,.58*s).multiplyScalar(flowerScale);sac.rotation.z=.4*cos(i)
+    // A single pollen disk represents the anthers below screen resolution.
+    if(distantFlower){
+      const r=flowerSize*open*(1-shed)
+      part('Pollen disk',sphere(6),pollen,head,0,end-r*.095,0).scale.set(r*.48,r*.26,r*.48)
+    }else{
+      const n=profile?Math.max(5,Math.min(25,4*petals)):orange?26:21,budGeo=sphere(9)
+      for(let i=0;i<n;i++){
+        const a=i*tau/n+.1*sin(i+2),len=flowerSize*(.33+.14*sin(i*16+h.phase))
+        const x=sin(a),z=cos(a),s=1-ramp(shed,.42,1)
+        const rad=flowerSize*(.12+.15*open+.05*sin(i))
+        const tip:XYZ=[x*rad,-len,z*rad]
+        const rod=part('Filament',curve([[x*flowerScale,-.25*flowerScale,z*flowerScale],[x*rad*.62,-len*.59,z*rad*.62],tip],.104*flowerScale,.8),filament,head,0,end,0)
+        rod.scale.setScalar(s)
+        const sac=part('Anther',budGeo,pollen,head,x*rad*s,end-len*s,z*rad*s)
+        sac.scale.set(.62*s,1.25*s,.58*s).multiplyScalar(flowerScale);sac.rotation.z=.4*cos(i)
+      }
+      for(let i=0;i<(apple?5:1);i++){
+        const x=sin(i*tau/5)*flowerScale,z=cos(i*tau/5)*flowerScale,len=flowerSize*.45*(1-shed)
+        const tip:XYZ=[x,-len,z]
+        part('Style',curve([[0,0,0],[x*.6,-len*.5,z*.6],tip],.16*flowerScale,.72),style,head,0,end,0)
+        part('Stigma',budGeo,green,head,x,end-len,z).scale.setScalar(.68*flowerScale*(1-shed))
+      }
     }
-    for(let i=0;i<(apple?5:1);i++){
-      const x=sin(i*tau/5)*flowerScale,z=cos(i*tau/5)*flowerScale,len=flowerSize*.45*(1-shed)
-      const tip:XYZ=[x,-len,z]
-      part('Style',curve([[0,0,0],[x*.6,-len*.5,z*.6],tip],.16*flowerScale,.72),style,head,0,end,0)
-      part('Stigma',budGeo,green,head,x,end-len,z).scale.setScalar(.68*flowerScale*(1-shed))
-    }
+  }
+  // Treely already owns the moving pedicel and the two leaves on its spur.
+  // Seat the fruit's upper pole at the end of that stalk before tracing a cut.
+  if(placement==='shoot'){
+    stalk.removeFromParent();twig.removeFromParent()
+    hinge.position.set(0,insertion,0);hinge.quaternion.identity()
   }
   // The pedicel and leaves begin in the branch frame. Preserve their world
   // transforms while putting every surface in the same mm space for tracing.
@@ -337,6 +353,6 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,studio
     root.removeFromParent()
   }
   const contact=tissues.filter(t=>t.layer===0||t.mesh.name==='Scale seed').map(t=>t.mesh)
-  return {root,head,contact,visible,span,center,stem:stem*.001,leafLength,stemTilt,updateCut,moveCut:clipping?.move,dispose,tissues}
+  return {root,head,contact,visible,span,center,socketDiameter:w*.001,stem:stem*.001,leafLength,stemTilt,updateCut,moveCut:clipping?.move,dispose,tissues}
 }
 export type Study=ReturnType<typeof specimen>

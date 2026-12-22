@@ -1,0 +1,107 @@
+import {Mesh,Raycaster,Vector2,type Camera,type Plane} from 'three'
+import type {Model} from '../src/engine/tree.js'
+import {dayForStage,develop,example,sample,stageNames,type Frame,type History} from '../src/engine/fruitly/index.js'
+import type {Cut} from '../src/render/fruitly/cut.js'
+import {specimen,type Study} from '../src/render/fruitly/specimen.js'
+import {surfaces,type Surfaces} from '../src/render/fruitly/surfaces.js'
+import {treeStudy} from './attachment.js'
+import {surfaceDepth,sweepCut,sweepDuration} from './slice.js'
+
+const sameCut=(a?:Cut,b?:Cut)=>a===b||!!a&&!!b&&a.tilt===b.tilt&&a.rotation===b.rotation&&a.depth===b.depth
+
+// The flower and fruit share one history. Treely continues to own the
+// shoot, camera, breeze and dispersal while inspecting a cut surface.
+export async function closeup(model:Model){
+  const {h}=await treeStudy(model)
+  // Treely illustrates growth beyond a lost blossom. That example has
+  // its own skin and cannot be sectioned or substituted into the study.
+  const alternate=h.reason?example(h.v,h.c,h.p.seed+1):null
+  const illustration=alternate?develop(h.v,h.c,alternate):undefined
+  const textures=new Map<History,Surfaces>()
+  let frame:Frame|undefined,body:Study|undefined,retired:Study|undefined
+  let detailed=false,illustrative=false,plane:Cut|undefined,target:Cut|undefined
+  let sweep:{from:Cut,to:Cut,duration:number,time:number}|undefined
+  function update(position:number,cut?:Cut,elapsedMs=0,fullDetail=true){
+    const trackedDay=dayForStage(h,position)
+    illustrative=!!h.reason&&trackedDay>=h.end
+    if(illustrative){cut=undefined;elapsedMs=0}
+    const source=illustrative?illustration:h
+    const day=illustrative&&source?dayForStage(source,position):trackedDay
+    const previous=frame
+    if(frame?.h!==source||frame?.day!==day)frame=source&&sample(source,day)
+    if(!frame?.attached){
+      frame=undefined;sweep=undefined;plane=target=undefined
+      return
+    }
+    const changed=!sameCut(cut,target)
+    let next=previous===frame?body:undefined
+    if(next&&!changed&&!sweep&&detailed===(fullDetail||!!cut))return next
+    let maps=textures.get(frame.h)
+    if(!maps){maps=surfaces(frame.h);textures.set(frame.h,maps)}
+    if(changed||elapsedMs<=0){
+      // Reverse from the plane already on screen. A zero delta settles the
+      // requested state immediately for reduced motion or leaving Inspect.
+      const duration=cut&&plane?sweepDuration.edit:!cut&&sweep?sweepDuration.retreat:sweepDuration.whole
+      target=cut;sweep=undefined
+      if(elapsedMs>0&&elapsedMs<duration){
+        const to=cut??plane!
+        let from=plane
+        if(!cut||!from){
+          next??=specimen(frame,maps,to,'shoot')
+          from={...to,depth:Math.max(to.depth,surfaceDepth(next.root,next.head,frame.width/2,to))}
+        }
+        sweep={from,to,duration,time:0}
+      }
+    }
+    if(sweep){
+      sweep.time+=elapsedMs
+      const t=sweep.time/sweep.duration
+      if(t>=1)sweep=undefined
+      else plane=sweepCut(sweep.from,sweep.to,target?t:1-t)
+    }
+    if(!sweep)plane=target
+    // The shell and its materials survive every moving frame. moveCut
+    // retraces only the tissues intersected by the blade, including new faces.
+    const detail=fullDetail||!!plane
+    if(!next||!!next.moveCut!==!!plane||next===body&&detailed!==detail){
+      next=specimen(frame,maps,plane??null,'shoot',detail?1:.52,detail)
+    }else if(plane)next.moveCut!(plane)
+    next.root.traverseVisible(o=>{
+      if(o instanceof Mesh){
+        o.castShadow=o.receiveShadow=true
+        o.material.clipShadows=!!plane
+        // Treely's camera includes the whole canopy. Give the coplanar
+        // tissues enough depth bias to clear the cut face on small screens.
+        if(o.material.polygonOffset&&!o.material.depthWrite)o.material.polygonOffsetUnits=-256
+      }
+    })
+    if(next!==body){
+      retired?.dispose()
+      retired=body
+      body=next;detailed=detail
+    }
+    return body
+  }
+  function hit(camera:Camera,x:number,y:number){
+    if(!frame||!body?.root.parent?.visible)return false
+    const ray=new Raycaster()
+    ray.setFromCamera(new Vector2(x,y),camera)
+    // Hidden tracing solids and the discarded half of a section aren't targets.
+    const meshes:Mesh[]=[]
+    body.root.traverseVisible(o=>{if(o instanceof Mesh)meshes.push(o)})
+    return ray.intersectObjects(meshes,false).some(({object,point})=>
+      object instanceof Mesh&&!object.material.clippingPlanes?.some((p:Plane)=>p.distanceToPoint(point)<0))
+  }
+  // Keep the previous program alive until the next frame has drawn with it.
+  function afterDraw(){retired?.dispose();retired=undefined}
+  function dispose(){
+    sweep=undefined;afterDraw();body?.dispose()
+    frame=undefined;body=undefined
+    for(const maps of textures.values())maps.dispose()
+    textures.clear()
+  }
+  return {update,hit,afterDraw,dispose,note:h.v.note,labels:stageNames(h.v),failed:!!h.reason,
+    hasPetals:h.v.profile?.petals!==0,
+    get animating(){return !!sweep},get illustrative(){return illustrative},
+    get frame(){return frame},get textures(){return frame&&textures.get(frame.h)}}
+}

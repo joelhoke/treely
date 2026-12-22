@@ -1,4 +1,5 @@
 const paths:Record<string,string>={
+  section:'<path d="M3 21 21 3M4 15A9 9 0 0 1 15 4M8 19A9 9 0 0 0 20 8M12 15l3 3m0-6 3 3"/>',
   case:'<path d="M3.5 5.4 15 3l5.5 2.1v13.8L15 21 3.5 19V5.4Zm0 0L15 7.3l5.5-2.2M15 7.3V21M4 16l5-1 6 2.4 5-1.7M9 15v-4m0 1.5-2-2m2 3 2.5-2.5"/>',
   habitat:'<path d="m2 19 7-12 4.3 7 3-4 6 9H2Zm4-7 2.2.8 2.4-2.8"/><circle cx="16" cy="5" r="2.1"/>',
   globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4.3" ry="9"/><path d="M3 12h18"/>',

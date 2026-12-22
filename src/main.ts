@@ -2,7 +2,7 @@ import {supportsStudy,studyStage} from './engine/fruitly/eligible.js'
 import './style.css'
 import {coordinates,normalize,searchText,statusLabel} from './geography.js'
 import type {botanicalGlobe} from './globe.js'
-import { hasFlight, isConifer, enclosedFlowers, catalog, generateTree, releaseStage, fruitDevelopment, bloomTransition, replayTiming, type Lifecycle, type ReplayTiming, reproductiveState, fullLeaf, shedsLeaves, seasonTransition, seasonStops, seasonIndex, seasonName, measure, specimenAttribution, toJSON, toCSV, type Model, type Specimen, type Species } from './engine/index.js'
+import { hasFlight, isConifer, enclosedFlowers, catalog, generateTree, releaseStage, fruitDevelopment, bloomTransition, replayParent, replayTiming, type Lifecycle, type ReplayTiming, reproductiveState, fullLeaf, shedsLeaves, seasonTransition, seasonStops, seasonIndex, seasonName, measure, specimenAttribution, toJSON, toCSV, type Model, type Specimen, type Species } from './engine/index.js'
 import { createTreeRenderer, lights, type DrawOptions, type Lighting, type Setting, type TreeRenderer } from './render/index.js'
 import { surfaces } from './render/bark.js'
 import { shootStudy } from './render/shoot.js'
@@ -52,7 +52,7 @@ let terrariumMode:NonNullable<DrawOptions['terrariumMode']>=args.get('theme')===
 const presets:Record<Setting,Lighting>={terrarium:'studio',habitat:'golden-hour'}
 let explicitLight=Object.hasOwn(lights,args.get('light')||'')
 let lighting:Lighting=explicitLight?args.get('light') as Lighting:presets[setting]
-let azimuth=lights[lighting].angle,selected=-1,reproductive=true,open=''
+let azimuth=lights[lighting].angle,selected=-1,open=''
 let r:TreeRenderer,model:Model,s:Specimen
 let breeze=!reduce.matches,contacts=1
 let disposeDetail:ReturnType<typeof shootStudy>|undefined,detailPhase:boolean|undefined
@@ -105,6 +105,7 @@ function choose(i:number,{phase,keepStage=false,direction=0}:{phase?:number;keep
   index=(i+catalog.length)%catalog.length
   const p=catalog[index]
   const initial=!model
+  releaseFruit()
   if(initial&&p.rootOrigin&&(args.get('view')==='root'||args.get('lifecycle')==='root')&&!args.has('flight')){
     lifecycle='root'
     if(!args.has('t'))maturity=0
@@ -112,7 +113,7 @@ function choose(i:number,{phase,keepStage=false,direction=0}:{phase?:number;keep
   model=generateTree({species:p.id,seed})
   showTimeline(keepStage&&(initial?maturity<1:!timeline.hidden))
   s=model.sample({maturity,season,lifecycle})
-  selected=-1;reproductive=true
+  selected=-1
   windTime=0;lastStats=-1;last=0
   const title=document.querySelector('h1')!
   title.textContent=p.name
@@ -153,7 +154,7 @@ function beginFlight(fromView=false){
   followBloom=true
   if(first||origin.route==='sucker')pinned=undefined
   focusTravel=undefined
-  reproductive=true;selected=-1
+  selected=-1
   if(reduce.matches||!hasFlight(origin)){
     stopTransition(true)
     maturity=0
@@ -365,7 +366,7 @@ function close(keepLayers=false){
   if(open==='atlas'){
     globe?.dispose();globe=undefined;last=0;dirty=true
   }
-  if(!keepLayers&&(open==='inspect'||open==='export')){reproductive=true;dirty=true}
+  if(!keepLayers&&open==='export')dirty=true
   if(open==='inspect'){
     if(tracking&&keepLayers)pinView()
     clearInspection(!keepLayers)
@@ -614,8 +615,79 @@ function sources(){
     <a href="/LICENSE" download="Treely-license.txt">Software and artwork ${icon('export',16)}</a>
     <a href="/THIRD_PARTY_NOTICES.md" download>Third-party notices ${icon('export',16)}</a>`)
 }
+const hasCrop=()=>supportsStudy(model.species.form)
+const coneStudy=(p:Species)=>p.display?p.display.bloom==='cone':isConifer(p.family)
+// The flower faces out along the stalk. Incline the section toward the
+// viewer until the growing fruit hangs vertically.
+const shootSection=(position:number)=>({tilt:-50*Math.min(1,Math.max(0,(4-position)/2)),rotation:0,depth:0})
+type TreeFruit=Awaited<ReturnType<typeof import('../Fruitly/canopy.js').treeFruit>>
+let fruitModels:TreeFruit|undefined,pendingFruit:symbol|undefined,sectioned=false
+const outgoingFruit:TreeFruit[]=[]
+function clearFruit(){
+  sectioned=false
+  if($('fruit-section'))$('fruit-section').hidden=true
+}
+// Closing the panel changes the controls, never the fruit. Release the
+// surface cache only when its tree leaves the scene, after any dissolve.
+function releaseFruit(){
+  pendingFruit=undefined
+  if(fruitModels)outgoingFruit.push(fruitModels)
+  fruitModels=undefined
+  clearFruit()
+}
+async function prepareFruit(){
+  if(!hasCrop()||fruitModels||pendingFruit)return
+  const tree=model,request=pendingFruit=Symbol()
+  try{
+    const {treeFruit}=await import('../Fruitly/canopy.js')
+    if(pendingFruit!==request)return
+    const models=await treeFruit(tree)
+    if(pendingFruit!==request){models.dispose();return}
+    pendingFruit=undefined
+    fruitModels=models
+    if(study)updateStudy()
+    dirty=true
+  }catch(error){
+    if(pendingFruit!==request)return
+    // Keep the original tree available if the archive cannot be loaded.
+    // Avoid retrying on every frame. A new tree starts a fresh request.
+    console.error(error);notice('The detailed specimen could not load. Showing the tree model.')
+  }
+}
+function fruitPosition(at:number,renewal?:DrawOptions['renewal']){
+  if(!model.species.display||coneStudy(model.species))return 6
+  if(renewal&&renewal.progress<=.5)at=renewal.from
+  const phase=fruitDevelopment(model.species,at)
+  return studyStage(phase.phase,at,phase.drupe)
+}
+function drawFruit(dt:number,renewal?:DrawOptions['renewal']){
+  if(s.maturity<=.55||!hasCrop())return
+  if(!fruitModels){
+    if(!pendingFruit)void prepareFruit()
+    return
+  }
+  const {preview}=fruitModels
+  const inspecting=study==='fruit'||study==='bloom'
+  const parent=flight===undefined?s:replayParent(s,flight)
+  const position=fruitPosition(parent.season,renewal)
+  const visible=position>0&&(position>=3||preview.hasPetals)&&(!renewal||renewal.progress>.5||renewal.drop<1)
+  const cut=inspecting&&sectioned&&!renewal?shootSection(position):undefined
+  const elapsed=inspecting&&!reduce.matches?Math.max(1,Math.min(dt,100)):0
+  const detail=visible?fruitModels.update(position,cut,elapsed,r.camera,canvas.height,inspecting&&tracking):undefined
+  const button=$('fruit-section')
+  if(button){
+    const available=!!detail&&inspecting&&!renewal&&!preview.illustrative
+    if(button.hidden===available)button.hidden=!available
+    const pressed=String(available&&sectioned),busy=String(available&&preview.animating)
+    if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed)
+    if(button.getAttribute('aria-busy')!==busy)button.setAttribute('aria-busy',busy)
+  }
+  if(detail&&preview.animating)dirty=true
+  return detail
+}
 function leaveStudy(restore=false){
   if(!study)return
+  clearFruit()
   stopTransition()
   if(tracking&&restore)travel(1600,beforeStudy)
   else if(tracking)focusTravel=undefined
@@ -634,24 +706,29 @@ function updateStudy(){
   const fraction=renewal?(renewal.from-.155)/.501*(1-renewal.progress):Math.max(0,Math.min(1,(s.season-.155)/.501))
   input.value=String(Math.round(fraction*1000))
   input.style.setProperty('--value',fraction*100+'%')
-  const label=renewal?.phase??phase.phase
+  const position=fruitPosition(s.season,renewal)
+  const fruitPreview=fruitModels?.preview
+  const label=coneStudy(model.species)?'Mature cone':!model.species.display?'Mature fruit':
+    renewal?.phase??(position>=4&&phase.phase==='Fruit set'?fruitPreview?.labels[4]??'Expansion':phase.phase)
   input.setAttribute('aria-valuetext',label)
   show('fruitPhase',label)
   $('figKey')?.toggleAttribute('hidden',!!renewal||s.season>=.255)
-  show('fruitNote',renewal?'The fruit falls away. In the next flowering season, a new bud opens on this shoot.':phase.note)
+  show('fruitNote',renewal?'The fruit falls away. In the next flowering season, a new bud opens on this shoot.':
+    fruitPreview?.failed&&position===6?'This is a mature example. Open Fruitly to see why the selected specimen did not reach maturity.':
+    !model.species.display?fruitPreview?.note??'':phase.note)
 }
 let cropOpen=false
-const hasCrop=()=>supportsStudy(model.species.form)
 async function openCrop(replay=false){
   if(cropOpen||!hasCrop())return
   cropOpen=true
-  const focused=!replay&&tracking&&(study==='fruit'||study==='bloom')
+  // A manual orbit stops camera tracking, but keeps the chosen specimen.
+  const focused=!replay&&(study==='fruit'||study==='bloom')
   // A scrub can be followed by a click before the next animation frame.
   // Read the scrubbed season and freeze any in-flight close-up transition.
   const at=season??s.season
-  const phase=fruitDevelopment(model.species,at)
   if(focused)heldRenewal=transition?.renewal?.(transitionTime)??heldRenewal
-  const position=focused?studyStage(heldRenewal?.phase??phase.phase,at,phase.drupe):undefined
+  const position=focused?fruitPosition(at,heldRenewal):undefined
+  const cut=position!==undefined&&sectioned&&!$('fruit-section').hidden?shootSection(position):undefined
   cycling=false
   stopTransition()
   setPlay(false,stageTravel)
@@ -672,7 +749,7 @@ async function openCrop(replay=false){
     // A lazy regional archive may still be loading when Escape is pressed.
     dialog.oncancel=e=>{e.preventDefault();leave()}
     document.body.append(dialog);dialog.showModal()
-    const dispose=await mount(host,model,leave,position,replay)
+    const dispose=await mount(host,model,leave,position,replay,cut)
     if(!dialog.open){dispose();return}
     dialog.oncancel=e=>{e.preventDefault();dispose()}
     host.shadowRoot?.getElementById(position!==undefined&&position<6?'play':'back')?.focus({preventScroll:true})
@@ -683,6 +760,8 @@ function inspector(initial?:Study){
   cycling=false
   setPlay(false)
   const p=model.species
+  const crop=hasCrop(),cone=coneStudy(p),scrub=p.display&&!cone&&p.display.kind!=='none'
+  const subject=cone?'Cone':'Fruit'
   const heading=`<div><h2>${p.name}</h2><em>${p.scientific}</em></div>`
   menu('inspect','Inspect '+p.name,`
     <div class="shoot-study">
@@ -690,7 +769,6 @@ function inspector(initial?:Study){
       <span>${icon('orbit',16)}3D shoot</span>
     </div>
     <button id="breeze" class="pill" aria-pressed="${breeze}"></button>
-    ${hasCrop()?'<button id="fruitly-open" class="pill primary" style="display:flex;width:100%;justify-content:center;margin-top:12px">Fruitly · Study this crop</button>':''}
     ${factCallout(p)}
     <section><h3>How it starts</h3><p>${s.origin.description}</p></section>
     ${s.origin.route==='sucker'?`<div class="choices" role="group" aria-label="Root sucker development">
@@ -699,16 +777,16 @@ function inspector(initial?:Study){
       <button data-at="0">${p.origin.kind==='float'?'Drift':p.origin.deposited==='fork'?'Host fork':'Cache'}</button>
       <button data-at=".069">${p.origin.deposited==='fork'?'Aerial root':'Root'}</button><button data-at=".124">Shoot</button><button data-at="1">Tree</button></div>`:''}
     <section id="leafDetail"><h3>${p.leaf}</h3><p id="leafNotes"></p></section>
-    <div class="line">
+    <section id="closeups" class="line">
       <h3>Close-ups</h3>
       <div class="choices" role="group" aria-label="Close-ups">
-        ${p.display?`${p.display.bloom==='cone'?'':'<button data-focus="bloom" aria-label="Bloom close-up">Bloom</button>'}
-        ${p.display.kind==='none'?'':`<button data-focus="fruit" aria-label="${p.display.bloom==='cone'?'Cone':'Fruit'} close-up">${p.display.bloom==='cone'?'Cone':'Fruit'}</button>`}`:''}
+        ${p.display&&!cone?'<button data-focus="bloom" aria-label="Bloom close-up">Bloom</button>':''}
+        ${crop?`<button data-focus="fruit" aria-label="${subject} close-up">${subject}</button>`:''}
         <button data-focus="bark" id="barkDetail" aria-label="Bark close-up">Bark</button>
       </div>
-      ${p.display?`<div id="fruitStudy" hidden>
-        <div class="stage-head"><strong id="fruitPhase"></strong><span>Time-lapse</span></div>
-        <input type="range" min="0" max="1000" id="fruitTime" aria-label="Reproductive stage" ${p.display.bloom==='cone'||p.display.kind==='none'?'hidden':''}>
+      ${p.display||crop?`<div id="fruitStudy" hidden>
+        <div class="stage-head"><strong id="fruitPhase"></strong>${scrub?'<span>Time-lapse</span>':''}</div>
+        <input type="range" min="0" max="1000" id="fruitTime" aria-label="Reproductive stage" ${scrub?'':'hidden'}>
         ${enclosedFlowers(p.form)?`<svg id="figKey" role="img" viewBox="0 0 276 90" aria-label="Fig cutaway. A small ostiole leads to the cavity in the receptacle. Tiny flowers line its inner surface.">
           <circle cx="48" cy="45" r="38" fill="#748a41" stroke="#e8bd88" stroke-width="4"/>
           <circle cx="48" cy="45" r="28" fill="#493e25" stroke="#ed9484" stroke-width="10" stroke-dasharray="4 3"/>
@@ -717,9 +795,12 @@ function inspector(initial?:Study){
           <text x="125" y="17">Receptacle wall</text><text x="125" y="49">Enclosed flowers</text><text x="125" y="82">Ostiole</text>
         </svg>`:''}
         <p id="fruitNote" class="note"></p>
-      </div>
-      <label class="setting">Show ${p.display.bloom==='cone'?'cones':p.display.kind==='none'?'flowers':'flowers & fruit'}<input type="checkbox" id="reproductive" checked></label>`:''}
-    </div>
+        ${crop?`<div class="fruit-actions">
+          <button id="fruit-section" class="pill" aria-pressed="false" aria-busy="false" hidden>${icon('section',17)}Section</button>
+          <button id="fruitly-open" class="pill primary" aria-haspopup="dialog">Inspect in Fruitly Studio ${icon('right',15)}</button>
+        </div>`:''}
+      </div>`:''}
+    </section>
     ${p.form==='mangrove'?`<div class="choices" id="tidalSteps" role="group" aria-label="Mangrove establishment">
       <button data-at="0">Drift</button><button data-at=".102">Anchor</button><button data-at=".149">Leaves</button><button data-at="1">Stilts</button></div>
       <p class="note" id="waterNote"></p>`:''}
@@ -728,7 +809,14 @@ function inspector(initial?:Study){
     <p class="note">Crown spread is the mean horizontal span. DBH is stem diameter at 1.3 m.</p>
     <div id="branch" class="line"></div>
     <div class="line wide"><button class="pill" id="home">${icon('reset')}Recenter</button><button class="pill" id="read">${icon('sources')}Sources</button></div>`,heading)
-  if(hasCrop())bind('fruitly-open',()=>void openCrop())
+  if(crop){
+    bind('fruitly-open',()=>void openCrop())
+    bind('fruit-section',()=>{
+      sectioned=!sectioned
+      if(sectioned&&!tracking){travel(420);tracking=true}
+      dirty=true
+    })
+  }
   function refreshBreeze(){
     $('breeze').innerHTML=icon(breeze?'pause':'play',16)+(breeze?'Pause breeze':'Resume breeze')
     $('breeze').setAttribute('aria-pressed',String(breeze))
@@ -776,12 +864,12 @@ function inspector(initial?:Study){
     study=next
     tracking=true
     if(study==='bark'){
+      clearFruit()
       updateStudy();updateInspector()
       return
     }
+    void prepareFruit()
     followBloom=false
-    reproductive=true
-    $<HTMLInputElement>('reproductive').checked=true
     const to=study==='bloom'?seasonStops[0]:seasonStops[2]
     const from=s.season
     transitionTime=0
@@ -799,12 +887,12 @@ function inspector(initial?:Study){
     maturity=1
     s=model.sample({maturity,season,lifecycle})
     updateTimeline(true)
-    $('fruitStudy').scrollIntoView({block:'nearest'})
+    $('closeups').scrollIntoView({block:'nearest'})
   }
   panel.querySelectorAll<HTMLButtonElement>('[data-focus]').forEach(b=>{
     b.onclick=()=>focusOn(b.dataset.focus as Study)
   })
-  if(p.display)$<HTMLInputElement>('fruitTime').oninput=()=>{
+  if(scrub)$<HTMLInputElement>('fruitTime').oninput=()=>{
     followBloom=false;heldRenewal=undefined
     stopTransition()
     if(!tracking){
@@ -816,11 +904,6 @@ function inspector(initial?:Study){
     study=n===0?'bloom':'fruit';tracking=true;dirty=true
   }
   $('metric').hidden=false
-  if(p.display)$('reproductive').onchange=()=>{
-    reproductive=$<HTMLInputElement>('reproductive').checked
-    if(!reproductive&&study&&study!=='bark')leaveStudy(true)
-    dirty=true
-  }
   bind('home',reset);bind('read',()=>$('sources').click())
   updateTimeline(true)
   if(initial&&panel.querySelector(`[data-focus="${initial}"]:enabled`))focusOn(initial,true)
@@ -968,12 +1051,20 @@ function attach(){
     if(open==='season'&&timeline.contains(target))return
     if(open&&open!=='inspect'&&!panel.contains(target)&&!$(open).contains(target))close()
   })
-  let down:[number,number]=[0,0]
-  canvas.onpointerdown=e=>{down=[e.clientX,e.clientY]}
+  let down:[number,number]=[0,0],wasTracking=false
+  // OrbitControls pins the camera on pointerdown, even for a simple tap.
+  canvas.addEventListener('pointerdown',e=>{
+    down=[e.clientX,e.clientY];wasTracking=tracking
+  },true)
   canvas.onclick=e=>{
     if(app.classList.contains('cinema')){app.classList.remove('cinema');return}
     if(open!=='inspect'||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return
-    selected=r.pick(2*e.clientX/canvas.clientWidth-1,1-2*e.clientY/canvas.clientHeight)??-1
+    const x=2*e.clientX/canvas.clientWidth-1,y=1-2*e.clientY/canvas.clientHeight
+    if((study==='fruit'||study==='bloom')&&fruitModels?.preview.hit(r.camera,x,y)){
+      tracking=wasTracking
+      void openCrop();return
+    }
+    selected=r.pick(x,y)??-1
     dirty=true;updateInspector()
     if(selected!==-1)$('branch').scrollIntoView({block:'nearest'})
   }
@@ -1116,13 +1207,17 @@ function frame(ms:number){
   if(dirty&&app.dataset.theme==='light'&&!labelTimer)
     labelTimer=window.setTimeout(updateLabels,Math.max(0,lastSample+140-performance.now()))
   dirty=false
+  const renewal=transition?.renewal?.(transitionTime)??heldRenewal
+  const fruitDetail=drawFruit(dt,renewal)
   r.draw(s,{setting,terrariumMode,lighting,azimuth,panelShift,panelLift,dispersal:flight,autoFrame:!pinned||tracking,
     reproductiveFocus:tracking&&study!=='bark',barkFocus:tracking&&study==='bark',focusTravel,
-    renewal:transition?.renewal?.(transitionTime)??heldRenewal,speciesTurn:turn,
-    time:windTime,wind,contactQuality:contacts,reproductive,selected,
+    renewal,fruitDetail,fruitLayer:fruitDetail?fruitModels?.layer:undefined,fruitSweep:!!fruitDetail&&fruitModels?.preview.animating,speciesTurn:turn,
+    time:windTime,wind,contactQuality:contacts,selected,
     litter:open!=='inspect',quality:active?quality:ms-lastAction<880?Math.max(1.2,quality):Math.min(compact?1.67:1.96,Math.max(1.46,window.devicePixelRatio))})
   if(focusTravel?.progress===1)focusTravel=undefined
+  fruitModels?.afterDraw()
   if(turn?.progress===1)turn=undefined
+  if(!turn)while(outgoingFruit.length)outgoingFruit.pop()!.dispose()
   if(open==='inspect'){
     const d=r.camera.position.distanceTo(r.orbit!.target)
     const pixelSize=d*2*Math.tan(r.camera.fov*Math.PI/360)/canvas.clientHeight
@@ -1137,7 +1232,10 @@ function frame(ms:number){
 try {
   r=createTreeRenderer(canvas,{interactive:true,compact:mobile(),dispersalPacing,preloadSpecies:catalog[index].id})
   attach();choose(index,{keepStage:true});refreshLight()
-  r.ready.then(()=>{
+  r.ready.then(async()=>{
+    // A direct close-up skips the camera approach. Load its exterior before
+    // the first draw so the user never sees the fallback in that close-up.
+    if(args.get('view')==='fruit'&&args.get('fruitly')!=='1')await prepareFruit()
     anim=requestAnimationFrame(frame)
     if(args.get('fruitly')==='1'&&hasCrop()){void openCrop(true);return}
     const view=args.get('view')

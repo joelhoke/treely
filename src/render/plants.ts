@@ -1,7 +1,7 @@
 import {windShader,prevailing,neighborhood} from './wind.js'
 import {bladeLimit,juvenileScale,leafletOpening,sway,windField,visibleRadius,fitBlade,firstFlush,juvenileGuard,juvenileShader} from './attachment.js'
 import {organTextures} from './fruit.js'
-import {makeOrgan} from './organ.js'
+import {makeOrgan,type ShootFruit} from './organ.js'
 import {makeDisplay} from './bloom.js'
 import * as T from 'three'
 import {germination} from './germination.js'
@@ -615,7 +615,7 @@ export function plant(m:Model,compact=false){
   group.add(organ.group)
   if(display)group.add(display.group)
   let previous:Specimen|undefined
-  function update(s:Specimen,time:number,leaves:boolean,wind:number,order:number,selected:number,lod=1,litter=true,reproductive=leaves,renewal?:BloomRenewal,opening=s){
+  function update(s:Specimen,time:number,leaves:boolean,wind:number,order:number,selected:number,lod=1,litter=true,reproductive=leaves,renewal?:BloomRenewal,opening=s,detail?:ShootFruit){
     const next=opening.origin===m.species.rootOrigin?
       alternate??=germination({...m.species,origin:opening.origin},m.seed,surface):primary
     if(next!==sprout){
@@ -630,7 +630,7 @@ export function plant(m:Model,compact=false){
     substrate.w=grainStrength(s.phase)
     pieces[0].material.normalScale.setScalar(surface.strength*substrate.w)
     display?.update(s,reproductive,time,wind,order)
-    organ.update(s,reproductive,time,wind,order,leaves,renewal)
+    organ.update(s,reproductive,time,wind,order,leaves,renewal,detail)
     // Changing crop loads can replace the centerlines without advancing age.
     if(previous?.centers!==s.centers||previous.phase!==s.phase||previous.origin!==s.origin||u.litter.value!==Number(litter)){
       data.set(s.centers)

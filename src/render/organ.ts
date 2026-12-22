@@ -11,6 +11,16 @@ import {travelerSeat} from './traveler.js'
 import type {germination} from './germination.js'
 const V=T.Vector3,pi=Math.PI
 
+/** A detailed specimen in millimetres, with its origin at the live socket. */
+export interface ShootFruit {
+  root:T.Group
+  head:T.Group
+  span:number
+  socketDiameter:number
+  center:()=>T.Vector3
+  updateCut:()=>void
+}
+
 /** The tree owns this node throughout growth, inspection and replay. */
 export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurface|null,s:Specimen,bark:T.Texture|null=null,shared?:OrganTextures){
   const p=s.model.species,o=p.origin,L=o.mm/1000,form:string=p.form
@@ -104,16 +114,20 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   const control=fork.clone().lerp(attachment,.54)
   control.x+=stemLength*.068
   const petiole=new T.QuadraticBezierCurve3(fork,control,attachment)
-  const thickness=form==='zelkova'?.00031:pine?.0045:form==='cherry'?.00049:Math.max(.00068,Math.min(.0044,.019*size))
+  // The flare should stay narrower than the socket even on tiny drupes.
+  const thickness=form==='zelkova'?.00031:pine?.0045:form==='cherry'?.00049:
+    Math.min(.0044,(d?.fruitWidth||size)*.042,Math.max(.00068,.019*size))
   const stem=part(borne,new T.TubeGeometry(petiole,24,thickness,9,false),'#77813c')
   stem.name='Fruit stalk'
   // A flared insertion and a dark collar at each end of the pedicel.
   const stemPos=stem.geometry.getAttribute('position'),stalkTint:number[]=[]
+  const axisPoints=new Float32Array(stemPos.count*3)
   for(let j=0;j<=24;j++){
     const t=j/24,at=petiole.getPointAt(t)
     const flare=.62*Math.exp(-t*19)+.88*Math.exp(-(1-t)*23)
     for(let i=0;i<=9;i++){
       const k=j*10+i,v=new V().fromBufferAttribute(stemPos,k)
+      at.toArray(axisPoints,k*3)
       const ridge=Math.sin(6*pi*i/9)
       v.sub(at).multiplyScalar(1+flare+.043*ridge).add(at)
       stemPos.setXYZ(k,v.x,v.y,v.z)
@@ -123,6 +137,18 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   }
   stem.geometry.setAttribute('color',new T.Float32BufferAttribute(stalkTint,3))
   stem.geometry.computeVertexNormals();stem.material.vertexColors=true
+  // Narrow the stalk for a bud without moving either end. Always start
+  // from the original rings so rewinding never accumulates deformation.
+  const matureStem=stemPos.array.slice()
+  let lastRadius=1
+  function fitStalk(ratio:number){
+    if(ratio===lastRadius)return
+    lastRadius=ratio
+    for(let i=0;i<axisPoints.length;i++)
+      stemPos.array[i]=axisPoints[i]+(matureStem[i]-axisPoints[i])*ratio
+    stemPos.needsUpdate=true
+    stem.geometry.computeVertexNormals()
+  }
   const supportLeaves:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>[]=[]
   // Follow the supporting wood back to the parent internode. Two blades
   // on the extension keep the attachment legible against distant foliage.
@@ -188,9 +214,13 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
       }
     }
   }
+  // These additional carriers belong to the dispersal model. The close-up
+  // supplies the entire fruit or cone, including its scales and cup.
+  const carriers=new T.Group()
+  borne.add(carriers)
   if(pine){
     // A ripe pine nut slips out from beneath the scales of an open cone.
-    const cone=new T.Group();borne.add(cone)
+    const cone=new T.Group();carriers.add(cone)
     vessel=cone
     cone.position.copy(joint);cone.rotation.z=.22
     cone.position.y+=.009
@@ -220,11 +250,11 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     for(const mesh of layers){items.push(mesh);cone.add(mesh)}
   }
   if(o.kind==='acorn'&&!d){
-    const cap=part(borne,new T.SphereGeometry(1,24,12,0,2*pi,0,pi*.53),'#806330')
+    const cap=part(carriers,new T.SphereGeometry(1,24,12,0,2*pi,0,pi*.53),'#806330')
     cap.position.copy(joint);cap.position.y-=.12*L;cap.scale.set(.349*L,.226*L,.349*L)
   }
   if(prop){
-    const fruit=part(borne,fruitGeometry('pear'),'#795730')
+    const fruit=part(carriers,fruitGeometry('pear'),'#795730')
     fruit.position.copy(joint);fruit.position.y+=.016
     fruit.scale.set(.022,.041,.022)
   }
@@ -239,7 +269,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     const shape=supporting[form]
     if(shape){
       const [length,width,color]=shape
-      const cone=part(borne,fruitGeometry(['spruce','larch','sequoia'].includes(form)?'cone':'capsule'),color)
+      const cone=part(carriers,fruitGeometry(['spruce','larch','sequoia'].includes(form)?'cone':'capsule'),color)
       vessel=cone
       cone.scale.set(width,length,form==='jacaranda'?width*.44:width)
       cone.position.copy(joint);cone.position.y+=length*.44
@@ -276,7 +306,15 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     if(fruit&&fruit.parent!==group)group.add(fruit)
     coating?.update(0)
   }
-  function update(sample:Specimen,show:boolean,time:number,wind:number,order:number,leaves=true,renewal?:BloomRenewal){
+  let study:ShootFruit|undefined
+  function update(sample:Specimen,show:boolean,time:number,wind:number,order:number,leaves=true,renewal?:BloomRenewal,detail?:ShootFruit){
+    if(study!==detail){
+      study?.root.removeFromParent()
+      study=detail
+      if(study)group.add(study.root)
+      else fitStalk(1)
+      carriers.visible=!study
+    }
     const c=sample.centers
     const phase=d?fruitDevelopment(p,sample.season):undefined
     const scale=smooth((sample.maturity-.55)/.29)
@@ -344,6 +382,42 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     }
     aim.copy(blossom?.aim??start).multiplyScalar(scale).add(group.position)
     span=(blossom?.span??size)*scale
+    if(study){
+      const body=fruit??holder
+      if(body)body.visible=false
+      if(blossom)blossom.group.visible=false
+      unit.visible=false
+      // Use the existing pedicel for wind, orientation and attachment. The
+      // detail replaces only the reproductive body, never the parent shoot.
+      const root=study.root
+      root.position.copy(attachment)
+      if(blossom&&body)root.quaternion.copy(body.quaternion)
+      else root.rotation.set(0,0,upright?pi:0)
+      const dropping=renewal&&renewal.progress<=.5
+      // Give the open petals clearance from the stalk. Ease back onto
+      // the fruit axis as they fall, including when scrubbing backwards.
+      if(phase&&d?.bloom!=='cone'&&!dropping&&phase.shed<1)
+        root.rotateX((upright?-.22:.46)*(1-phase.shed))
+      // Fruitly already models the small closed bud. Only use Treely's
+      // emergence scale for its first appearance and final disappearance.
+      const emergence=phase&&sample.season<.155&&d?.bloom!=='cone'?smooth((sample.season-.04)/.018):phase?.size??1
+      const growth=dropping?1:emergence
+      root.scale.setScalar(.001*growth)
+      fitStalk(Math.min(1,Math.max(.07,study.socketDiameter*growth*.18/thickness)))
+      aim.copy(study.center())
+      if(dropping){
+        // Keep this same skin during the drop. The camera stays trained
+        // on the stalk, just as it does for the native blossom transition.
+        const travel=span*2.7*renewal.drop**2
+        root.position.y-=travel
+        root.position.x+=travel*.073
+      }
+      study.updateCut()
+      // Spray diameter describes the entire spray, not this one berry.
+      const room=d?Math.min(d.diameter*.36,d.fruitLength*.52):0
+      span=Math.max(study.span,room)*scale
+      aim.y+=span*(upright?-.07:.083)
+    }
   }
   function dispose(){
     blossom?.dispose();coating?.dispose();coat?.material.dispose()

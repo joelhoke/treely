@@ -13,11 +13,9 @@
 .framing{position:absolute;inset:9% 0 11%;pointer-events:none}
 .framing:before{content:'';position:absolute;left:26%;right:26%;bottom:5%;height:10%;background:radial-gradient(ellipse closest-side,#000b,transparent);filter:blur(10px)}
 [data-theme=light] .framing:before{background:radial-gradient(ellipse closest-side,#3b392b46,transparent)}
-.context .framing:before{display:none}
 .pane canvas,.trail{position:absolute;inset:0;width:100%;height:100%;display:block;outline-offset:-4px}
 .pane canvas{cursor:grab;touch-action:none}
 .pane canvas:active{cursor:grabbing}
-.branch canvas{mask-image:linear-gradient(90deg,transparent,#000 19% 81%,transparent),linear-gradient(transparent,#000 11% 79%,transparent);mask-composite:intersect}
 .pane canvas.slicing,.pane canvas.slicing:active{cursor:crosshair}
 .trail{z-index:1;pointer-events:none;opacity:0;transition:opacity .32s}
 .trail.drawing{opacity:1;transition:none}
@@ -56,7 +54,7 @@ footer .species-id button{pointer-events:auto}
 .paneHead,.floating{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;z-index:1}
 .paneHead{top:0;flex-direction:column;gap:5px;white-space:nowrap;text-align:center}
 .paneHead span{font:11px var(--mono);color:var(--muted)}
-.yearBox,.stepper,#treeMode{display:flex;align-items:center}
+.yearBox{display:flex;align-items:center}
 .yearBox{pointer-events:auto}
 .yearBox select{font-size:13px;font-weight:530;border-radius:25px;height:34px;background:var(--glass)}
 .yearBox button{height:32px;width:32px}
@@ -65,10 +63,6 @@ footer .species-id button{pointer-events:auto}
 .floating button[aria-pressed=true]{background:#e4eeac1c;color:var(--accent)}
 [data-theme=light] .floating button[aria-pressed=true]{background:#dce8be}
 #sync{bottom:14%}
-#trees{top:82px}
-.stepper{margin-left:5px;padding-left:5px;border-left:1px solid var(--line);gap:3px}
-.stepper button{width:29px;padding:0}
-.stepper span{font-size:11px;white-space:nowrap}
 #cover{position:absolute;inset:0;z-index:4}
 #app #panel{z-index:5}
 #panel[data-kind=stage]{bottom:96px;left:var(--pad);width:265px}
@@ -126,13 +120,11 @@ footer .species-id button{pointer-events:auto}
 .armed #zoom{visibility:hidden}
 #fruitly:has(#panel:not([hidden])) #slice{visibility:hidden}
 @media(min-width:761px) and (min-height:561px){
-  .embedded .framing{top:13%}
-  .embedded.comparing #trees{top:75px}
   .embedded .toolbar button{padding-inline:12px}
-  .embedded #seedMenu span{display:none}
   #app #lighting{gap:7px}
   #app #lighting svg:last-child{width:14px}
 }
+@media(max-width:1320px){.embedded #seedMenu span{display:none}}
 @media(max-width:1190px){
   .cutting #zoom{display:none}
   #lighting span,.embedded #export span{display:none}
@@ -147,11 +139,9 @@ footer .species-id button{pointer-events:auto}
 /* A tool strip keeps both crops accessible, without moving either canvas. */
 @media(min-width:761px) and (min-height:561px){
   .comparing #sync{bottom:auto;top:max(84px,11%)}
-  .embedded.comparing #sync{top:max(123px,16%)}
   .comparing #zoom{right:var(--pad)}
   .comparing .scale{visibility:hidden}
   .comparing .framing{top:max(84px,11%)}
-  .embedded.comparing .framing{top:max(123px,16%)}
   .strip.cutting .caption{visibility:hidden}
   .strip.cutting #app #slice{
     left:50%;transform:translateX(-50%);right:auto;bottom:92px;max-width:calc(100% - var(--pad)*2);width:890px;
@@ -186,14 +176,9 @@ footer .species-id button{pointer-events:auto}
   .embedded #app .brand img{display:none}
   .embedded #back{margin:0}
   .framing,.comparing .framing{inset:16% 0 26%}
-  .embedded .framing{top:20%}
-  #trees{top:114px;gap:0;padding:3px}
   .floating button{font-size:12px;padding:0 9px;height:31px}
-  .stepper button{width:26px;padding:0}
-  .stepper span{font-size:10px}
   #sync{bottom:calc(24% + 2px);padding:3px}
   #app #zoom{top:27%;right:11px}
-  .embedded #app #zoom{top:30%}
   .yearBox select{font-size:11px;height:31px;max-width:140px;padding:0 4px}
   .paneHead span{font-size:9px;white-space:normal}
   .comparing #zoom{display:none}
@@ -220,7 +205,6 @@ footer .species-id button{pointer-events:auto}
   .ends{margin-top:6px}
   #cutPrompt{font-size:13px;margin:7px 0}
   .cutting #sync{top:calc(16% + 64px);bottom:auto}
-  .embedded.cutting #sync{top:calc(20% + 58px)}
   .cutting .scale{visibility:hidden}
 }
 @media(min-height:561px) and (max-height:795px) and (max-width:760px){
@@ -253,8 +237,10 @@ footer .species-id button{pointer-events:auto}
   #app #atlas{padding-inline:2px}
   #app #stageInfo svg{display:none}
 }
+@media(max-width:340px){.embedded #atlas svg:last-child{display:none}}
+@media(min-width:761px) and (max-width:810px){.embedded #atlas{padding-inline:5px}}
 @media(max-height:560px){
-  .framing,.comparing .framing,.embedded .framing{inset:14% 0 15%}
+  .framing,.comparing .framing{inset:14% 0 15%}
   #app #name,.long-name #app #name,.comparing #app #name{font-size:32px;max-width:30vw}
   #app .brand img,#app #jumps,#app #mobileSize{display:none}
   #app #slice{bottom:62px;right:10px;width:235px;padding:12px;max-height:calc(100% - 125px)}
@@ -266,8 +252,7 @@ footer .species-id button{pointer-events:auto}
   #slice .pill{height:30px;font-size:11px}
   #slice .pill svg{display:none}
   #slice .cutActions,#slice .ends{margin-top:6px}
-  #sync,#trees{top:66px;bottom:auto}
-  #trees{left:var(--pad);transform:none}
+  #sync{top:66px;bottom:auto}
 }
 @media(prefers-reduced-motion:reduce){.trail{transition:none}}
 
