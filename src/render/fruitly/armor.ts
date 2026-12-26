@@ -79,10 +79,11 @@ export function coneScale(thin:boolean,block:boolean,close:boolean){
     const facet=1+.048*cos(6*a)+.026*sin(3*a)
     const edge=ramp(v,.69,.88)*(1-ramp(v,.89,.99))
     const furrow=pow(.5+.5*cos(11*a+2*v),7)
-    const band=(.117+.547*ramp(v,.27,.87)+.81*edge)*(1-.251*furrow)
+    const grain=sin(7*a+v*2.3)*cos(11*v-3*a)
+    const band=(.117+.547*ramp(v,.27,.87)+.81*edge)*(1-.251*furrow+.145*grain)
     colors.push(band,band*(.91+.16*edge),band*(.78+.26*edge))
-    const x=v-.5+.036*cap+.055*edge*facet-.104*r*cap*cos(a)**2+.057*pow(cap,4)-.014*r*furrow
-    const y=r*signed(sin(a),block?.59:.84)*(thin?.23:block?.46:.343)*(.51+.63*ramp(v,.45,.8))-.112*v*v+.184*r*cos(a)**2
+    const x=v-.5+.036*cap+.055*edge*facet-.104*r*cap*cos(a)**2+.057*pow(cap,4)-.014*r*furrow+.018*r*grain
+    const y=r*signed(sin(a),block?.59:.84)*(thin?.23:block?.46:.343)*(.51+.63*ramp(v,.45,.8))-.112*v*v+.184*r*cos(a)**2+.014*r*grain
     return [x,y,.625*r*signed(cos(a),block?.64:.83)*facet]
   },true)
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))

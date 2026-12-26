@@ -29,6 +29,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   const contents=!!cuts.length||!!releasing
   const profile=v.profile,pome=profile?.anatomy==='pome'
   const apple=v.kind==='apple',cherry=v.kind==='cherry',orange=v.kind==='orange'
+  const pomegranate=v.kind==='pomegranate'
   // A failed flower dries with some petals and sepals still curled
   // around the ovary. A set fruit loses its petals on the usual schedule.
   const wilt=f.wilt
@@ -134,7 +135,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     const leafMat=surface('#ffffff',{map:tex.leaf,bumpMap:tex.leaf,bumpScale:.135,side:T.DoubleSide,roughness:.52,emissive:'#142008',emissiveIntensity:.5})
     const len=(profile?Math.min(v.width*.66,110):cherry?26:orange?51:48)*(.8+.28*rng())*(.24+.13*open+.63*ramp(t,0,.77))
     leafLength=len*.001*(1-release)
-    const blade=part('Leaf',leaf(len,len*.236,.19+rng()*.18,true),leafMat,root)
+    const blade=part('Leaf',leaf(len,len*(pomegranate?.175:.236),.19+rng()*.18,true,pomegranate),leafMat,root)
     blade.rotation.set(-.89,-.11,.19)
     if(orange||cherry){
       const second=part('Leaf',leaf(len*.77,len*.171,.19,true),leafMat,root)
@@ -330,7 +331,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   // no continuous skin across the pole.
   const pole=body&&profile?.anatomy!=='multiple'?new T.Vector3().fromBufferAttribute(body.attributes.position,0).multiply(new T.Vector3(w,l,w)):
     new T.Vector3(0,end,0)
-  if(apple||pome||shed<1&&petals){
+  if(apple||pome||shed<1&&petals&&!pomegranate){
     for(let i=0;i<5;i++){
       const blade=part('Sepal',shape('sepal'+i,()=>leaf((apple?6:4)*flowerScale*(1+.07*sin(i)),1.15*flowerScale,.22)),crown,head,0,end,0)
       blade.rotation.order='YXZ';blade.rotation.y=tau*(i+.5)/5
@@ -379,18 +380,19 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
       const r=flowerSize*open*(1-shed)
       part('Pollen disk',sphere(6),pollen,head,0,end-r*.095,0).scale.set(r*.48,r*.26,r*.48)
     }else{
-      const n=profile?Math.max(5,Math.min(25,4*petals)):orange?26:21,budGeo=sphere(9)
+      const n=pomegranate?63:profile?Math.max(5,Math.min(25,4*petals)):orange?26:21,budGeo=sphere(9)
       for(let i=0;i<n;i++){
-        const a=i*tau/n+.1*sin(i+2),len=flowerSize*(.33+.14*sin(i*16+h.phase))
+        const a=(pomegranate?i*2.4:i*tau/n)+.1*sin(i+2),len=flowerSize*(.33+.14*sin(i*16+h.phase))
         const delay=.16*(.5+.5*sin(7*i+h.phase))
         const x=sin(a),z=cos(a),s=1-ramp(shed,.37+delay,.84+delay)
         if(!s)continue
-        const rad=flowerSize*(.12+.15*open+.05*sin(i))
+        const rad=flowerSize*(.12+.15*open+.05*sin(i)+(pomegranate?.112*(i%3-1)*open:0))
         const tip:XYZ=[x*rad,-len,z*rad]
         const rod=part('Filament',curve([[x*flowerScale,-.25*flowerScale,z*flowerScale],[x*rad*.62,-len*.59,z*rad*.62],tip],.104*flowerScale,.8),filament,head,0,end,0)
         rod.scale.setScalar(s)
         const sac=part('Anther',budGeo,pollen,head,x*rad*s,end-len*s,z*rad*s)
         sac.scale.set(.62*s,1.25*s,.58*s).multiplyScalar(flowerScale);sac.rotation.z=.4*cos(i)
+        if(pomegranate)sac.scale.multiplyScalar(.69)
       }
     }
   }
@@ -466,6 +468,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     }
   }
   const clipping=cuts.length?section(head,tissues,cutRadius,h.phase,cuts,cells?{cells,halfHeight:freed?cutRadius:l*.5,swell:f.swell,
+    pomegranate,
     stain:v.kind==='peach'?ramp(t,.52,.93)*(v.key==='redhaven'?1:.4):0}:undefined):null
   const updateCut=clipping?.update??(()=>{})
   const center=()=>{const a=new T.Vector3(0,petals?end*(.84+.57*(1-open))*(1-ramp(shed,.6,1)):0,0);if(freed)a.lerp(freed.center,freed.focus);return head.localToWorld(a)}

@@ -1,4 +1,4 @@
-import {contour} from './morphology.js'
+import {calyxPoint,contour} from './morphology.js'
 import * as T from 'three'
 import {clamp} from '../../engine/tree.js'
 import {undulation} from './microstructure.js'
@@ -37,6 +37,12 @@ export function grid(cols:number,rows:number,point:(u:number,v:number)=>XYZ,wrap
       n.setXYZ(k,a.x,a.y,a.z);n.setXYZ(k+cols,a.x,a.y,a.z)
     }
   }
+  return g
+}
+export function pomegranateCup(phase:number,close:boolean){
+  const colors:number[]=[]
+  const g=grid(close?144:48,close?32:16,(u,v)=>calyxPoint(u,v,phase,colors),true)
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   return g
 }
 // Broad asymmetry shared by the fruit silhouette and inner citrus envelope.
@@ -107,14 +113,18 @@ export function pip(){
   },true)
 }
 export function petal(f:Frame,i:number,length:number,spread:number,compact=false){
-  const cherry=f.h.v.kind==='cherry',orange=f.h.v.kind==='orange'
+  const cherry=f.h.v.kind==='cherry',orange=f.h.v.kind==='orange',ruffled=f.h.v.kind==='pomegranate'
   const r=Math.sin(i*51+f.h.phase),a=(.035+.49*spread)*PI
-  return grid(compact?4:16,compact?3:21,(u,t)=>{
+  return grid(compact?4:ruffled?42:20,compact?3:ruffled?32:21,(u,t)=>{
     const x=u*2-1
     const w=(.45+.55*spread)*(orange?.295:.475)*(1+.12*r)*Math.pow(clamp(sin(PI*t)),orange?.72:.43)*(.6+.65*t)
     const notch=cherry?.085*Math.exp(-x*x*19)*t**5:0
-    const l=t*(1+.025*r)-notch
-    const curve=(x*x*.14+.05*sin(6*t+x*4)*x+.024*r*x)*sin(PI*t)+.029*sin(x*6+i)*t*t
+    // Pleats travel out along the petal from a smooth base. Their
+    // amplitude vanishes at the tip where the two margins meet.
+    const fan=sin(x*12+2*t+i)+.49*sin(24*x+4*t+r)+.23*cos(37*x-7*t+i)
+    const ridge=(ruffled?.066:.012)*pow(clamp(sin(PI*t)),.49)*fan*t
+    const l=t*(1+.025*r)-notch+.48*ridge
+    const curve=(x*x*.14+.05*sin(6*t+x*4)*x+.024*r*x)*sin(PI*t)+.029*sin(x*6+i)*t*t+ridge
     // In bud the margins wrap around the style and the tips meet over it.
     const budRadius=.14*(1-t)+.29*Math.pow(Math.max(0,sin(PI*t)),.78)
     const fold=1-spread,edge=x*(.78+.04*r)
@@ -128,7 +138,7 @@ export function petal(f:Frame,i:number,length:number,spread:number,compact=false
     return [length*X*(1-.34*dry),length*(Y+dry*(pleat-.13*x*x)),length*(Z-.18*dry*t)]
   })
 }
-export function leaf(length:number,width:number,bend:number,thick=false){
+export function leaf(length:number,width:number,bend:number,thick=false,oblong=false){
   // The studio blade is a closed lamina. Walk the underside, the margin and
   // the upper surface in one ring. Both faces retain the same vein coordinates.
   const small=length<8,cols=small?6:16
@@ -136,9 +146,9 @@ export function leaf(length:number,width:number,bend:number,thick=false){
   const across=(i:number)=>i<=cols?i/cols:Math.max(0,(count-1-i)/cols)
   const g=grid(count,small?14:80,(u,t)=>{
     const i=Math.round(u*count),s=2*across(i)-1
-    const edge=small?1:1-.033*(Math.floor(t*80)%2)*Math.abs(s)**5
+    const edge=small||oblong?1:1-.033*(Math.floor(t*80)%2)*Math.abs(s)**5
     const taper=Math.max(0,sin(t*PI))
-    const wide=width*Math.pow(taper,.82)*(1.09-t*.21)*edge
+    const wide=width*Math.pow(taper,oblong?.65:.82)*(oblong?.91+.18*t:1.09-t*.21)*edge
     const offset=thick?(i<=cols||i===count?-1:1)*(.066+.054*(1-s*s)+.062*Math.exp(-95*s*s))*Math.pow(taper,.4):0
     return [length*t,length*(.27*sin(PI*t)-bend*t*t)+wide*(.126*Math.abs(s)+.076*sin(t*15+1.2)*s*s)+offset,wide*s+length*.083*sin(PI*t)]
   },thick)

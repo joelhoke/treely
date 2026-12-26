@@ -40,6 +40,49 @@ export const grainGLSL=`
   }
 `
 
+// Both the intact sac and its cut film scatter light back through the
+// juice. Keep a dark grazing path, a red transmitted lobe opposite the
+// key, and a small reflection of each light on the outer membrane.
+export const jewelGLSL=`
+  vec3 jewelLight(vec3 dye,vec3 local,vec3 N,vec3 V,float exposure){
+    vec4 cloud=grainAt(local*.46);
+    float juice=1.-smoothstep(.04,.46,dye.g);
+    float facing=clamp(dot(N,V),0.,1.);
+    vec3 liquid=dye*(.73+.39*(cloud.a-.5)+.26*(cloud.r-.5));
+    vec3 body=liquid*.14;
+    vec3 shine=vec3(0.);
+    vec3 R=reflect(-V,N);
+    #if NUM_HEMI_LIGHTS > 0
+      for(int i=0;i<NUM_HEMI_LIGHTS;i++)
+        body+=liquid*.104*getHemisphereLightIrradiance(hemisphereLights[i],N);
+    #endif
+    #if NUM_DIR_LIGHTS > 0
+      for(int i=0;i<NUM_DIR_LIGHTS;i++){
+        vec3 L=directionalLights[i].direction;
+        vec3 power=directionalLights[i].color;
+        float nl=dot(N,L);
+        float back=pow(max(0.,dot(N,normalize(V*.96-L*.71))),6.);
+        // Light gathered on the far side of a juice sac forms a warm
+        // crescent inside the darker rim, opposite its small reflection.
+        float glint=back*smoothstep(.12,.6,facing)*(1.-smoothstep(.65,.92,facing));
+        body+=power*(liquid*(.081+.107*nl)+juice*(vec3(.114,.004,.002)*back+
+          vec3(.117,.011,.001)*glint*(.53+.85*cloud.r)));
+        vec3 across=normalize(cross(L,abs(L.y)>.94?vec3(1,0,0):vec3(0,1,0)));
+        vec2 offset=abs(vec2(dot(R,across),dot(R,cross(across,L))));
+        float strip=1.-smoothstep(.073,.178,max(offset.x*.64,offset.y));
+        float dotLight=max(0.,dot(R,L));
+        float soft=pow(dotLight,11.);
+        shine+=power*(vec3(.22,.21,.28)*strip*soft+vec3(.049,.039,.061)*soft+
+          vec3(.26)*pow(dotLight,161.))*smoothstep(.0,.38,nl);
+      }
+    #endif
+    float edge=smoothstep(.02,.87,facing);
+    body*=mix(vec3(.094,.22,.55),vec3(1.),edge)*exposure;
+    body+=vec3(.013,.001,.008)*juice;
+    return shoulder(max(vec3(0.),body)+shine*exposure);
+  }
+`
+
 // All coloration is applied before Three's lighting and output conversion.
 // Keep the baked map underneath for the canopy and GLB.
 const peelGLSL=`
@@ -66,7 +109,23 @@ const reliefGLSL=`
   float diffusion=.32;
   float reach=radiusMM*.16;
   vec3 albedo=diffuseColor.rgb;
-  #ifdef ORANGE
+  #ifdef POMEGRANATE
+    vec4 cloud=grainAt(P*.61);
+    vec4 pore=grainAt(P*10.5);
+    float patchiness=.46*(cloud.a-.5)+.53*wax+.37*ripple+.27*fine+.21*textureGrain;
+    float red=smoothstep(-.044,.27,patchiness);
+    float pit=1.-smoothstep(.059,.208,pore.r+.083*fine);
+    float freckle=smoothstep(.49,.84,pore.b)*pit;
+    float scuff=smoothstep(.13,.38,-patchiness+.26*speck);
+    float stain=smoothstep(.251,.438,patchiness+.18*(pore.b-.5)+.18*speck);
+    albedo=mix(albedo,vec3(.254,.004,.013),ripeness*.77*red);
+    albedo+=vec3(.16,.063,.018)*ripeness*scuff;
+    albedo=mix(albedo,vec3(.049,.003,.008),ripeness*.91*stain);
+    albedo*=max(.17,1.+.36*ripple+.41*fine+.33*textureGrain-.57*freckle-.18*pit+.19*wax);
+    height=.077*wax+.057*ripple-.03*pit+.014*fine+.007*textureGrain-.026*stain;
+    roughnessFactor=.426+.12*patchiness+.094*fine+.135*scuff+.11*stain;
+    sheen=.57;diffusion=.21;reach=radiusMM*.079;
+  #elif defined(ORANGE)
     vec4 gland=grainAt(P*5.3);
     float d=gland.r+.042*speck+.061*fine;
     float pit=1.-smoothstep(.025,.18+.16*gland.b,d);
@@ -127,6 +186,23 @@ const reliefGLSL=`
       sheen=.18;
       diffusion=.21;
     #endif
+  #elif defined(TORN_RIND)
+    // A thin, moist red lip grades into the open cells and short pale
+    // strands of the pith. Both use the rind's unsplit coordinates.
+    vec4 cell=grainAt(P*7.9);
+    vec4 fiber=grainAt(P*vec3(19.,13.,14.)+.19*cell.a);
+    float pit=1.-smoothstep(.055,.285,cell.r+.11*fine);
+    float net=1.-smoothstep(.025,.21,cell.g+.08*textureGrain);
+    float strand=1.-smoothstep(.018,.154,fiber.g+.13*fine);
+    float pith=smoothstep(.047,.51,albedo.b+.064*fine+.076*ripple);
+    float broken=cell.a-.5;
+    albedo*=1.+.24*ripple+.22*broken+.24*fine+.21*textureGrain;
+    albedo*=1.+pith*(.097*net+.075*strand-.56*pit-.19*fiber.b-.058);
+    albedo+=vec3(.068,.038,.014)*strand*pith;
+    height=.016*fine+pith*(.06*broken+.026*net-.135*pit+.024*strand+.03*textureGrain);
+    roughnessFactor=mix(.41,.79,pith)+.11*broken+.064*fine;
+    sheen=mix(.47,.093,pith);
+    diffusion=.17;reach=radiusMM*.046;
   #elif defined(BITE)
     // Broken cells catch small, damp highlights. The field lives on the
     // cut surface, independent of mesh density and camera distance.
@@ -157,6 +233,14 @@ const reliefGLSL=`
     height=.22*ripple-.13*pit+.044*textureGrain-.074*scab;
     albedo*=.91+.38*ripple-.31*pit+.24*fine+.34*textureGrain-.18*scab;
     roughnessFactor=.85+.083*fine;sheen=.08;diffusion=.032;
+  #elif defined(MEMBRANE)
+    // Wrinkled walls have the same warm, porous grain as the cut pith.
+    vec4 pores=grainAt(P*13.77);
+    float fissure=1.-smoothstep(.026,.21,pores.g);
+    float pit=1.-smoothstep(.048,.246,pores.r+.11*fine);
+    albedo*=.93+.31*ripple+.24*fine+.17*textureGrain-.39*pit+.1*fissure;
+    height=.052*ripple-.062*pit+.034*fine+.012*fissure;
+    roughnessFactor=.78+.12*wax;sheen=.071;diffusion=.19;
   #elif defined(SKIN_VELVET)
     // Short translucent hairs produce a warm diffuse rim at grazing angles.
     vec4 fibers=grainAt(P*vec3(29.,7.,29.)+mottle.yzx*.15);
@@ -195,6 +279,16 @@ const reliefGLSL=`
       height+=.072*wood.a-.044*seam-.099*scar*shield;
       albedo*=.84+.4*wood.a-.25*seam+.16*shield-.55*scar*shield;
       albedo+=vec3(.08,.042,.023)*shield*(1.-scar);
+      // The grain runs from the heel towards the exposed shield. Dry
+      // edges catch light, leaving the sheltered base of each scale dark.
+      vec4 annual=grainAt(P*vec3(.38,2.9,2.4)+.043*wood.ara);
+      float cleft=1.-smoothstep(.018,.159,annual.g+.14*fine);
+      float exposed=smoothstep(-.1,.84,fruitPoint.x+.148*ripple);
+      float flake=smoothstep(.68,.96,annual.a+.22*speck+.14*textureGrain);
+      albedo*=mix(vec3(.31,.23,.2),vec3(1.07,1.,.96),exposed);
+      albedo*=1.+.37*(annual.a-.5)-.34*cleft;
+      albedo+=vec3(.116,.081,.047)*flake*exposed;
+      height+=.063*flake-.091*cleft+.176*(annual.a-.5);
     #endif
     #ifdef SKIN_FIBRE
       vec4 ropes=grainAt(P*vec3(14.6,1.08,14.6)+.22*pebble.rga);
@@ -221,6 +315,15 @@ const reliefGLSL=`
     roughnessFactor+=.12*stria;
     sheen=.32;
     diffusion=.14;
+  #endif
+  #ifdef PEEL
+    // Coarse changes in bloom and cuticle thickness modulate pigment,
+    // microslope and gloss together. These stay fixed through growth.
+    vec4 blushField=grainAt(P*.72);
+    float mottling=(blushField.a-.5)*.67+.32*wax+.23*ripple;
+    albedo*=max(.61,1.+.39*mottling+.12*fine+.086*textureGrain);
+    roughnessFactor=clamp(roughnessFactor+.083*mottling+.036*textureGrain,.18,.98);
+    height+=.015*mottling+.003*textureGrain;
   #endif
   #ifdef FALLEN_FRUIT
     // The impact mark stays fixed on the peel as the fruit rolls.
@@ -274,27 +377,57 @@ const scatteringGLSL=`
   float fresnel=pow(1.-saturate(dot(normal,geometryViewDir)),3.);
   float sky=smoothstep(-.03,.52,reflection.y);
   float windowLight=smoothstep(.69,.96,dot(reflection,normalize(vec3(-.62,.59,.37))));
+  #ifdef PEEL
+    // A broad skylight with a narrow reflected edge. Rough or hairy
+    // material scatters the strip, while polished wax resolves it.
+    float polish=1.-smoothstep(.23,.73,roughnessFactor);
+    float bandLight=abs(reflection.y-.53+.053*reflection.x);
+    float panel=1.-smoothstep(.055,.13+.33*(1.-polish),bandLight);
+    float horizon=1.-smoothstep(.01,.053+.16*(1.-polish),abs(bandLight-.14));
+    float shade=smoothstep(-.86,.46,inverseTransformDirection(nonPerturbedNormal,viewMatrix).y);
+    outgoingLight*=mix(vec3(.53,.46,.43),vec3(1.03),shade);
+    outgoingLight+=vec3(.83,.9,1.)*sheen*polish*windowLight*(.061*panel+.029*horizon);
+  #endif
   outgoingLight+=vec3(.78,.89,1.)*sheen*(.013+.15*fresnel)*(sky+.54*windowLight);
-  outgoingLight=shoulder(outgoingLight);
+  #ifdef RUBY
+    outgoingLight=jewelLight(albedo,fruitPoint,normal,geometryViewDir,.88);
+  #else
+    outgoingLight=shoulder(outgoingLight);
+  #endif
+  #if defined(CARPEL) && NUM_CLIPPING_PLANES > 0
+    // Crevices get darker behind the exposed face. Each additional cut
+    // admits light, so use the distance to the nearest exposed side.
+    float recess=radiusMM;
+    for(int i=0;i<NUM_CLIPPING_PLANES;i++){
+      recess=min(recess,(clippingPlanes[i].w-dot(vClipPosition,clippingPlanes[i].xyz))*1000.);
+    }
+    outgoingLight*=mix(vec3(1.),vec3(.54,.41,.36),smoothstep(0.,.38*radiusMM,recess));
+  #endif
 `
 export function dressSurface(material:T.MeshStandardMaterial,f:Frame,cells:T.Data3DTexture,inner=false,part='',bruise?:T.Vector4){
   const v=f.h.v
   const finish=v.profile?.surface
-  const special=part==='Bite'?'BITE':part==='Nut'||part==='Receptacle'||part==='Socket lining'?'CORK':
+  const split=part==='Split edge'||!inner&&!part&&f.releaseView?.action==='split'&&f.releaseView.scoop>0
+  const special=part==='Split edge'&&v.kind==='pomegranate'?'TORN_RIND':
+    part==='Bite'||part==='Split edge'?'BITE':part==='Calyx'&&v.kind==='pomegranate'?'SKIN_WOOD':
+    (part==='Partition'||part==='Pulp chamber')&&v.kind==='pomegranate'?'MEMBRANE':
+    part==='Nut'||part==='Receptacle'||part==='Socket lining'?'CORK':
     ['Nut shell','Pip','Seed coat','Exposed seed','Scale seed'].includes(part)?'NUT_COAT':
     ['Aril','Blue aril','Mace','Liquid'].includes(part)?'ARIL':
     ['Cup lining','Pod lining','Floss','Dry pulp'].includes(part)?'SKIN_VELVET':
     v.profile?.anatomy==='multiple'&&!part?'CELL_RIND':undefined
-  const mode=special??(inner?'CARPEL':!finish?v.kind.toUpperCase():finish==='wax'?'CHERRY':finish==='grain'?'APPLE':'SKIN_'+finish.toUpperCase())
+  const mode=special??(inner?'CARPEL':!finish||v.kind==='pomegranate'?v.kind.toUpperCase():finish==='wax'?'CHERRY':finish==='grain'?'APPLE':'SKIN_'+finish.toUpperCase())
+  const ruby=part==='Aril'&&v.kind==='pomegranate'
   const prefix='#define '+mode+'\n'+(special&&part?'#define CARPEL\n':'')+(!inner&&v.key==='russet'?'#define RUSSET\n':'')+
-    (bruise?'#define FALLEN_FRUIT\n':'')
+    (bruise?'#define FALLEN_FRUIT\n':'')+(ruby?'#define RUBY\n':'')+(split?'#define SPLIT_SHELL\n':'')+(!inner&&!part?'#define PEEL\n':'')
   material.onBeforeCompile=s=>{
     if(bruise)s.uniforms.bruise={value:bruise}
     Object.assign(s.uniforms,{cells:{value:cells},phase:{value:inner?f.h.phase:f.h.skinPhase},radiusMM:{value:f.width*.5},
       swell:{value:f.swell},ripeness:{value:f.ripe},lenticel:{value:v.key==='granny'?1.17:v.key==='russet'?.82:1}})
-    s.vertexShader='varying vec3 fruitPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nfruitPoint=position*2.;')
+    s.vertexShader=(split?'attribute vec3 closed;\n':'')+'varying vec3 fruitPoint;\n'+
+      s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfruitPoint='+(split?'closed':'position')+'*2.;')
     s.fragmentShader=prefix+grainGLSL+peelGLSL+s.fragmentShader
+      .replace('#include <lights_pars_begin>','#include <lights_pars_begin>\n'+(ruby?jewelGLSL:''))
       .replace('#include <normal_fragment_maps>',reliefGLSL)
       .replace('#include <opaque_fragment>',scatteringGLSL+'\n#include <opaque_fragment>')
   }

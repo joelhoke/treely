@@ -24,6 +24,7 @@ Use **Play** or Space to continue from a developing close-up. **Replay** returns
 
 | Try this study | Look for |
 | --- | --- |
+| [Pomegranate](http://127.0.0.1:5177/?variety=pomegranate&individual=42&year=2024&growth=6&cut=90,0,0&pose=.21,1,.32,.83) | Move the section from the crown toward the stalk. Notice where six chambers give way to three. Follow the [split rind](http://127.0.0.1:5177/?variety=pomegranate&growth=7.52) to one [seed inside its aril](http://127.0.0.1:5177/?variety=pomegranate&growth=8&seedCut=0,0,0). |
 | [Redhaven peach](http://127.0.0.1:5177/?variety=redhaven) and [Fantasia nectarine](http://127.0.0.1:5177/?variety=fantasia) | Turn the fruit under Studio and Golden hour. Compare down with smooth skin, then cut through the stone and scrub back through pit hardening. |
 | [European pear](http://127.0.0.1:5177/?variety=pear&cut=90,0,0) and [Hass avocado](http://127.0.0.1:5177/?variety=hass&cut=0,0,0) | A pear has five chambers. The avocado has one large seed with two cotyledons. |
 | [Cacao](http://127.0.0.1:5177/?variety=cacao&cut=90,0,0) and [golden shower tree](http://127.0.0.1:5177/?variety=cassia&cut=90,0,17) | Follow the bean rows, or move a transverse section from the end of a long pod through successive partitions. Depth is measured in specimen radii. |
@@ -85,6 +86,14 @@ Cut a coconut lengthwise to see loose coir, a dark shell and white flesh around 
 
 Fine tips emerge from the exposed fibrous tissue on both sides of a cut. A second cut clips those tips and removes any strand that lost its root. Fine hairs alone cannot trigger a swipe. Their positions come from the individual and section planes, so reopening a study recreates them.
 
+### Pomegranate
+
+![Before and after views of the same pomegranate whole, cut across and splitting](validation/pomegranate.jpg)
+
+The pointed crown at the blossom end is the calyx. Look inside it for the remains of the stamens. The tree, the individual fruit and its exported mesh share the same six lobes and shallow grooves. The [flower description](https://pmc.ncbi.nlm.nih.gov/articles/PMC7122081/) informed the folded petals, stamen arrangement and pointed lobes.
+
+The [fruit anatomy study](https://www.mdpi.com/2223-7747/10/11/2521) describes variation in the number of chambers. This example uses two tiers of three and six. Thin, pale partitions separate the groups of arils, as described by [Kew](https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A554129-1/general-information). A successful example has 264 modeled seeds. This is a representative count for the illustration. Each seed sits off center inside an aril. When the fruit splits, one aril leaves with its seed and the others remain in their chambers.
+
 ## Botanical interpretation
 
 The style at the center of a flower dries separately from the petals. In the apple and pear models, short curled styles remain at the blossom end, as in [Millersville University’s apple diagram](https://herbarium.millersville.edu/class-web/botany2012/13-angiosperms.pdf#page=13). In citrus and stone fruit, the animation shows the style falling away and leaving a small scar. See the [Florida citrus description](https://ask.ifas.ufl.edu/publication/SS716) and [sweet cherry review](https://www.frontiersin.org/journals/sustainable-food-systems/articles/10.3389/fsufs.2025.1534778/full). For other individually modeled blossoms the dry style shrinks back to its base. These movements and their timing are illustrative.
@@ -119,6 +128,7 @@ node --import tsx scripts/library-review.mjs .cache/library navigation
 node --import tsx scripts/library-review.mjs .cache/library inspection
 node --import tsx scripts/library-review.mjs .cache/library camera
 node --import tsx scripts/library-review.mjs .cache/library sheet
+node --import tsx scripts/library-review.mjs .cache/library angles
 node --import tsx scripts/library-review.mjs .cache/library bench
 node --import tsx scripts/library-review.mjs .cache/library opening
 node --import tsx scripts/library-review.mjs .cache/library heads
@@ -128,6 +138,8 @@ node --import tsx scripts/library-review.mjs .cache/after textures
 node --import tsx scripts/library-review.mjs .cache/after texture-bench
 node --import tsx scripts/texture-review.mjs .cache/before .cache/after .cache/texture-review
 ```
+
+The [angle sheet](validation/angles.jpg) compares three views of each ripe specimen with a central section. To choose other specimens, prefix the `angles` command with `ONLY=cacao,hass,lychee` or another comma-separated list of study keys. The [geometry checks](tests/pomegranate.test.mjs) complement these views with measurements of attachment, aril fit, cut alignment and release.
 
 For a comparison, run the same `textures` and `texture-bench` commands against the earlier app first, saving to `.cache/before`. Keep each timing run separate from the other browser checks. The [comparison script](scripts/texture-review.mjs) checks the study order, individual, viewport and view list and produces a searchable offline gallery, ten review sheets and two selected comparisons. See [validation notes](validation/README.md#structure-and-texture-review) for the capture conditions.
 

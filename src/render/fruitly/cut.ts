@@ -55,7 +55,7 @@ function sectionEllipse(mesh:T.Mesh,plane:T.Plane,radius:number){
 }
 // Intersect the actual triangles. Join edges in plane coordinates, so a grazing cut
 // can split the same tissue into multiple islands, e.g. the shoulders of an apple.
-export function trace(mesh:T.Mesh,plane:T.Plane){
+export function trace(mesh:T.Mesh,plane:T.Plane,meniscus=false){
   mesh.updateMatrix()
   const local=plane.clone().applyMatrix4(mesh.matrix.clone().invert())
   const g=mesh.geometry,p=g.getAttribute('position'),index=g.index
@@ -65,7 +65,11 @@ export function trace(mesh:T.Mesh,plane:T.Plane){
   if(g.boundingBox&&!g.boundingBox.intersectsPlane(local))return null
   const boxes=stripBounds(g),count=index?.count??p.count
   const v=vec()
-  const distance=(i:number)=>Math.fround(local.distanceToPoint(v.fromBufferAttribute(p,i)))
+  // A small indexed surface reuses the same vertices for six triangles.
+  // Larger meshes have strip culling and only touch a few rows.
+  const distances=index&&!boxes?new Float32Array(p.count):undefined
+  if(distances)for(let i=0;i<p.count;i++)distances[i]=local.distanceToPoint(v.fromBufferAttribute(p,i))
+  const distance=(i:number)=>distances?distances[i]:Math.fround(local.distanceToPoint(v.fromBufferAttribute(p,i)))
   const basis=vec().crossVectors(plane.normal,Math.abs(plane.normal.y)<.8?vec().set(0,1,0):vec().set(1,0,0)).normalize()
   const up=vec().crossVectors(plane.normal,basis)
   const points:T.Vector3[]=[],links:Set<number>[]=[],keys=new Map<string,number>()
@@ -120,10 +124,26 @@ export function trace(mesh:T.Mesh,plane:T.Plane){
       }
     }
   }
-  const positions:number[]=[],uv:number[]=[],ix:number[]=[]
+  const positions:number[]=[],uv:number[]=[],ix:number[]=[],rim:number[]=[]
   for(const ring of rings){
     if(ring.hole)continue
     const n=positions.length/3
+    if(meniscus){
+      // The swollen aril is convex. A fan gives the shader a continuous
+      // radius from zero to its actual cut outline, including grazing cuts.
+      // Keep every vertex on the blade, including the centre of the film.
+      const center=vec()
+      for(const i of ring.loop)center.add(points[i])
+      center.divideScalar(ring.loop.length)
+      positions.push(...center.toArray());rim.push(0,0,0)
+      const d=vec()
+      ring.loop.forEach((i,k)=>{
+        positions.push(...points[i].toArray())
+        rim.push(...d.subVectors(points[i],center).normalize().toArray())
+        ix.push(n,n+1+k,n+1+(k+1)%ring.loop.length)
+      })
+      continue
+    }
     const tris=T.ShapeUtils.triangulateShape(ring.contour,ring.holes.map(h=>h.contour))
     for(const tri of tris)ix.push(n+tri[0],n+tri[1],n+tri[2])
     for(const {loop,contour} of [ring,...ring.holes]){
@@ -133,7 +153,8 @@ export function trace(mesh:T.Mesh,plane:T.Plane){
   if(!ix.length)return null
   const result=new T.BufferGeometry()
   result.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  result.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  if(meniscus)result.setAttribute('rim',new T.Float32BufferAttribute(rim,3))
+  else result.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   result.setIndex(ix);result.computeVertexNormals()
   return result
 }
@@ -191,6 +212,10 @@ export function intersectSacs(mesh:T.InstancedMesh,plane:T.Plane){
 const vertexShader=`
  #include <clipping_planes_pars_vertex>
  varying vec3 point;
+ #ifdef RUBY
+   attribute vec3 rim;
+   varying vec3 dome;
+ #endif
  #ifdef DETAIL
    uniform vec3 planeNormal;
    varying vec3 viewPoint, faceNormal, radial;
@@ -203,6 +228,9 @@ const vertexShader=`
    vec4 mvPosition=modelViewMatrix*vec4(position,1.);
    #include <clipping_planes_vertex>
    point=position;
+   #ifdef RUBY
+     dome=dot(rim,rim)>.5?normalize(normalMatrix*rim):vec3(0.);
+   #endif
    #ifdef DETAIL
      faceNormal=normalMatrix*(-planeNormal);
      viewPoint=mvPosition.xyz*1000.;
@@ -338,7 +366,7 @@ const tissueKinds:Record<string,number>={
   Skin:8,Endocarp:9,'Seed coat':9,'Seed chamber':9,
   Kernel:10,'Orange seed':10,'Orange kernel':10,'Core column':10,
 }
-type Detail={cells:T.Data3DTexture;halfHeight:number;swell:number;stain?:number}
+type Detail={cells:T.Data3DTexture;halfHeight:number;swell:number;stain?:number;pomegranate?:boolean}
 export function section(head:T.Group,all:Tissue[],radius:number,phase:number,cuts:readonly Cut[],detail?:Detail){
   // The exterior is clipped by every plane. Each section fills one plane
   // and is itself clipped by the others, including faces from earlier cuts.
@@ -408,8 +436,13 @@ function sectionFace(head:T.Group,all:Tissue[],radius:number,phase:number,caviti
       const {mesh,color,layer}=tissue
       if(mesh.name==='Chamber cavity')continue
       const juice=mesh instanceof T.InstancedMesh
-      const slice=juice?intersectSacs(mesh,plane):tissue.ellipsoid?
-        sectionEllipse(mesh,plane,tissue.ellipsoid):trace(mesh,plane)
+      const ruby=detail?.pomegranate&&mesh.name==='Aril'
+      // A seed is usually well clear of the blade. Reject it in the
+      // head's frame before inverting hundreds of individual transforms.
+      const span=tissue.ellipsoid??(ruby?.72:0)
+      const clear=span&&Math.abs(plane.distanceToPoint(mesh.position))>=span*Math.max(mesh.scale.x,mesh.scale.y,mesh.scale.z)
+      const slice=clear?null:juice?intersectSacs(mesh,plane):tissue.ellipsoid?
+        sectionEllipse(mesh,plane,tissue.ellipsoid):trace(mesh,plane,ruby)
       const old=faces.get(tissue)
       if(old){
         old.geometry.dispose()
@@ -417,7 +450,8 @@ function sectionFace(head:T.Group,all:Tissue[],radius:number,phase:number,caviti
         else{old.removeFromParent();old.material.dispose();faces.delete(tissue)}
       }else if(slice){
         const kind=tissueKinds[mesh.name]??(layer===6?6:0)
-        const m=new T.ShaderMaterial({defines:{...(juice?{JUICE:1}:{}),...(detail?{DETAIL:1}:{})},
+        const m=new T.ShaderMaterial({defines:{...(juice?{JUICE:1}:{}),...(detail?{DETAIL:1}:{}),
+          ...(ruby?{RUBY:1}:detail?.pomegranate?{POMEGRANATE:1}:{})},
           lights:!!detail,vertexShader,fragmentShader,clipping:true,clippingPlanes:others,
           uniforms:{...uniforms,hollow:{value:cavities.length===1&&layer<hollowLayer},tissue:{value:color},kind:{value:kind},
             ...(detail?{toTissue:{value:juice?mesh.userData.segmentSpace:mesh.matrix.clone().invert()}}:{})},

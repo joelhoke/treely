@@ -39,6 +39,17 @@ export function skin(h:History){
   const w=768,b=384,ripe=canvas(w,b),green=canvas(w,b),out=canvas(w,b),height=canvas(w,b)
   const pixels=ripe.createImageData(w,b),relief=height.createImageData(w,b)
   const ground=rgb(v.ground),blush=rgb(v.skin)
+  // Many species specify a single ripe colour. Build the lighter, warm
+  // cheek from that pigment rather than blending it with itself. Use an
+  // independent field so a change here never moves a scar or lenticel.
+  const plain=v.ground===v.skin,pomegranate=v.kind==='pomegranate'
+  const patches=field(randomSource(h.skinSeed+497),9,6)
+  const woody=v.profile&&['wood','scales','fibre'].includes(v.profile.surface)
+  if(plain)for(let c=0;c<3;c++){
+    const value=ground[c]
+    ground[c]=mix(value,[254,203,109][c],woody?.154:.217)
+    blush[c]=value*(woody?.74:.816)
+  }
   const coarse=field(r,18,10),medium=field(r,44,26),stripe=field(r,138+Math.floor(r()*60),7),fine=field(r,350,135)
   for(let j=0,k=0;j<b;j++)for(let i=0;i<w;i++,k+=4){
     const u=i/w,y=j/b,t=u+.002*Math.sin(y*14+u*6.28)+.005*coarse(u,y)
@@ -52,8 +63,11 @@ export function skin(h:History){
     if(orange)blushLevel=(v.key==='moro'?.27:.55)+.28*a+sunny*.28+.1*m
     blushLevel+=tint*(v.key==='granny'?.55:1)
     if(v.kind==='peach')blushLevel=.136+sunny*.93+.58*a+.21*m+.17*s-.19*y
+    const cloud=patches(t,y)
+    if(plain)blushLevel=.68-.39*sunny+.69*cloud+.47*a+.19*m+.12*l+.13*(y-.5)+tint
+    if(pomegranate)blushLevel=.674+.388*sunny+.58*cloud+.49*a+.26*m+.22*l+.14*grain+.23*(y-.5)+tint
     const pore=(v.profile?.surface==='fibre'||v.profile?.surface==='wood'?s*37:0)+grain*(orange?24:apple?17:7)+m*8+s*6+a*18+l*13
-    const shade=1-.37*Math.pow(Math.abs(y-.5)*2,7)
+    const shade=(1-.37*Math.pow(Math.abs(y-.5)*2,7))*(1+.085*cloud+.048*a+.035*m)
     for(let c=0;c<3;c++){
       pixels.data[k+c]=(mix(ground[c],blush[c],clamp(blushLevel)) + pore)*shade
       relief.data[k+c]=122+grain*(orange?120:45)+m*13+l*(v.key==='russet'?88:42)
@@ -65,10 +79,11 @@ export function skin(h:History){
   // Painted flecks are only used in the lightweight canopy / export map.
   // In the specimen, color, slope and roughness come from the same 3D pore.
   const flecks=canvas(w,b)
-  for(let i=0;i<(orange?16700:apple?4200:490);i++){
+  for(let i=0;i<(orange?16700:apple?4200:pomegranate?3700:490);i++){
     const x=r()*w,y=r()*b,size=.3+r()**3*(orange?1.3:1.1)
     for(const ctx of [height,flecks]){
-      ctx.fillStyle=ctx===height?'rgba(18,18,18,.43)':orange?'rgba(255,211,89,.3)':'rgba(255,233,166,.57)'
+      ctx.fillStyle=ctx===height?'rgba(18,18,18,.43)':orange?'rgba(255,211,89,.3)':
+        pomegranate&&i%4?'rgba(83,16,13,.52)':'rgba(255,233,166,.57)'
       ctx.beginPath();ctx.ellipse(x,y,size,size*.76,0,0,tau);ctx.fill()
     }
   }

@@ -1,4 +1,4 @@
-// Run with node --import tsx scripts/library-review.mjs <output> [smoke|study|embedded|bench|journey|navigation|inspection|camera|sheet|plates|textures|texture-bench|opening|heads|release|flight|all].
+// Run with node --import tsx scripts/library-review.mjs <output> [smoke|study|embedded|bench|journey|navigation|inspection|camera|sheet|plates|angles|textures|texture-bench|opening|heads|release|flight|all].
 // Images come from the app's live WebGL buffer, including the same seasonal skin.
 import {createRequire} from 'node:module'
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
@@ -29,8 +29,9 @@ const sample=new Set(['redhaven','fantasia','pear','hass','cacao','cassia','pine
 // The focused flower on tree 42 doesn't always survive to maturity.
 // Use stable review fixtures without switching attachments in the studio.
 const matureSeeds={navel:43,moro:43,sequoia:43,larch:44,gum:43,lenga:43,pohutukawa:43,canaryPine:43}
-const visit=async(v,embedded)=>{
+const visit=async(v,embedded,pose)=>{
   const q=new URLSearchParams({variety:v.key})
+  if(pose)q.set('pose',pose)
   if(embedded){
     q.set('fruitly','1');q.set('species',speciesId[v.kind]);q.set('seed',String(matureSeeds[v.key]??42))
   }
@@ -653,6 +654,46 @@ async function heads(){
   }
   writeFileSync(resolve(out,'heads.jpg'),sheet.toBuffer('image/jpeg',94))
 }
+// Compare silhouette and attachment from fixed viewpoints, then check
+// the same mature specimen with the blade across the axis. Use the app's
+// camera records so the views can be replayed outside this browser run.
+async function angles(){
+  const {createCanvas,loadImage}=await import('@napi-rs/canvas')
+  const keys=(process.env.ONLY??'pomegranate,pear,redhaven,pine').split(',')
+  const views=[['Front','0,0,1,1'],['Three-quarter','1,-.32,1,1'],['Profile','1,0,0,1'],['Across']]
+  const sheet=createCanvas(1472,136+keys.length*304),ctx=sheet.getContext('2d')
+  ctx.fillStyle='#101719';ctx.fillRect(0,0,sheet.width,sheet.height)
+  ctx.fillStyle='#fffce8';ctx.font='42px Georgia';ctx.fillText('Fruitly',36,57)
+  ctx.fillStyle='#d7ee9e';ctx.font='19px system-ui'
+  ctx.fillText('Mature specimens under studio light',232,54)
+  ctx.textAlign='center'
+  views.forEach(([name],i)=>ctx.fillText(name,380+306*i,105))
+  ctx.textAlign='left'
+  for(const [row,key] of keys.entries()){
+    const v=varieties.find(v=>v.key===key),y=124+row*304
+    assert.ok(v,'Unknown study '+key)
+    ctx.fillStyle='#40504b';ctx.fillRect(36,y,1400,1)
+    let id
+    for(const [i,[name,pose]] of views.entries()){
+      if(pose)await visit(v,false,pose)
+      else{
+        await click('section');await click('across');await click('align')
+        await get('guide').evaluate(b=>{b.click();b.click()})
+      }
+      const current=await get('seed').inputValue()
+      if(i===0)id=current
+      assert.equal(current,id,key+' changed individual')
+      const image=await render(512)
+      writeFileSync(resolve(plates,key+'-'+name.toLowerCase()+'.webp'),image)
+      ctx.drawImage(await loadImage(image),232+306*i,y+4,296,296)
+    }
+    ctx.fillStyle='#fffce8';ctx.font='24px Georgia';ctx.fillText(v.name,36,y+146,192)
+    ctx.fillStyle='#c2cbbd';ctx.font='16px system-ui';ctx.fillText('Seed '+id,36,y+175)
+    console.log(key,id,views.length,'views')
+  }
+  writeFileSync(resolve(out,'angles.jpg'),sheet.toBuffer('image/jpeg',94))
+}
+
 // Matched studies use the same deterministic individual, Studio light and
 // camera controls across revisions. 6.8 also records formerly closed husks.
 async function textures(bench){
@@ -780,6 +821,7 @@ async function sheet(release=false){
 }
 
 try{
+  if(mode==='angles')await angles()
   if(mode==='flight')await flightReview()
   if(mode==='release')await releaseReview()
   if(mode==='heads')await heads()

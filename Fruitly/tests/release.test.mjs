@@ -21,7 +21,7 @@ const study=(key,seed,year)=>{
   return develop(v,climate(v,{place:locations(v.kind)[0],year,weatherSeed:null}),individual(seed))
 }
 const at=(h,t)=>playbackFrame(h,dayForStage(h,t),t)
-const maps={body:{color:null,bump:null,update(){}},petal:null,leaf:null}
+const maps={body:{color:null,pigment:null,bump:null,update(){}},petal:null,leaf:null}
 const cut={tilt:0,rotation:0,depth:0}
 test('all 167 studies end at real seed seats, intact carriers or an explained absence',async()=>{
   const kinds=new Set()
@@ -138,6 +138,35 @@ test('a splitting rind leaves an open gap between its halves',async()=>{
     }
   }
   body.dispose()
+})
+
+test('split fruit and pod faces never bridge the two moving halves at shoot resolution',async()=>{
+  const surfaces={...maps,cells:new T.Data3DTexture()}
+  const split=varieties.filter(v=>releaseRoute(v).action==='split')
+  assert.equal(split.length,7)
+  for(const v of split){
+    await prepareWeather(v)
+    const place=locations(v.kind)[0],c=climate(v,defaultSeason(availableYears(v,place),place))
+    const h=develop(v,c,example(v,c))
+    const body=specimen(at(h,lastPosition(v)-.33),surfaces,null,'shoot',.42,true)
+    for(const part of ['Skin','Split edge']){
+      const {attributes:{position,closed},index}=body.head.getObjectByName(part).geometry
+      assert.equal(closed.count,position.count,v.key)
+      const travel=i=>position.getX(i)-closed.getX(i)
+      let left=false,right=false
+      // A triangle may meet the stationary hinge but cannot pull both ways.
+      for(let i=0;i<index.count;i+=3){
+        const x=travel(index.getX(i)),y=travel(index.getX(i+1)),z=travel(index.getX(i+2))
+        const l=Math.min(x,y,z)<-1e-6,r=Math.max(x,y,z)>1e-6
+        assert.ok(!(l&&r),v.key+' '+part)
+        left||=l
+        right||=r
+      }
+      assert.ok(left&&right,v.key+' '+part)
+    }
+    body.dispose()
+  }
+  surfaces.cells.dispose()
 })
 
 test('bites use private geometry and rewind to the same specimen and pip',()=>{

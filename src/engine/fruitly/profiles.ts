@@ -53,7 +53,7 @@ group(trait('berry','oval','grain',16,86),'cucumber')
 group(trait('aril','oval','spines',1,112,7,'#fcf5de'),'rambutan')
 group(trait('aril','round','pebbles',1,108,10,'#fffae4'),'lychee')
 group(trait('berry','round','wax',4,178,32,'#ff9c36'),'persimmon')
-group(trait('pomegranate','ribbed','grain',84,164,30,'#fff0bd'),'pomegranate')
+group(trait('pomegranate','ribbed','grain',264,164,30,'#fff3d7'),'pomegranate')
 group(trait('aggregate','cone','grain',24,143,27),'magnolia yulan')
 group(trait('aggregate','cone','silk',34,146,65),'tulip')
 group(trait('fig','round','grain',55,63,11,'#d77554'),'fiddle weeping strangler banyan')
@@ -187,6 +187,8 @@ function fromTree(p:Tree):Variety[]{
   const base:Variety={kind,key:kind,name:p.name,skin,ground:skin,flesh:t.flesh,flower:d?.color??'#ffebbc',width,
     aspect:length/width,bloom:0,heat:t.days,fertility:kind==='zelkova'?'sterile':kind==='peach'||kind==='coffee'?'self':'cross',
     note:features[kind]??cues[t.anatomy],source:p.refs[0][1],profile}
+  if(kind==='pomegranate')return [{...base,ground:'#ffbb78',skin:'#b30e24',
+    note:'Trace the thin folds of pith between two tiers of chambers. Each juicy aril surrounds one seed.'}]
   if(kind==='peach')return [
     {...base,key:'redhaven',name:'Redhaven peach',ground:'#ffd04e',skin:'#d43e2e',source:'https://fps.ucdavis.edu/treedetails.cfm?v=1259',
       note:'A fine coat of down covers the red blush. Yellow flesh deepens to red near the stone.'},

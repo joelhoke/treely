@@ -4,6 +4,20 @@ Fruitly is an illustrative model of flower and fruit development. An individual�
 
 The structure and texture review covers the whole library. The historical checks below document the ten original orchard studies. See the [expanded library](../LIBRARY.md) and [per-species coverage](library.json) for the regional weather archive and model details.
 
+## Pomegranate and shared surfaces
+
+The [interactive Pluck example](https://pluck-pomegranate.semichenko-4261.chatgpt.site/) linked from [Semichenko’s post](https://x.com/semichenkko/status/2132274545406984596) provided a visual target for the wet arils and mottled rind. We adapted the [modeling guide](https://x.com/semichenkko/status/2125607927939551327) to the live WebGL renderer. The [angle sheet](angles.jpg) holds the lighting, individual and development stage constant while the camera turns. Each view is cropped to the visible specimen. Compare the silhouette, stalk contact and surface markings before examining the cut.
+
+The [pomegranate comparison](pomegranate.jpg) uses individual 42 in 2024 at 1350 × 940 with Studio light. Each before and after pair shares one scale. The left and center views are at maturity. The right view is at 7.52 on the release timeline. The updated rind measures about 98 mm wide and 92 mm high. The calyx projects another 16 mm and overlaps the body by 4 mm. These are measurements of the model.
+
+The [split rind close-up](rind.jpg) compares the same opening at 7.52 before and after the renderer began cutting through triangles along the tear. A thin red lip curls back from the porous pith. The renderer samples the grain using the closed fruit’s coordinates so the texture moves with the rind. The [split tests](../tests/release.test.mjs) check that no triangle spans the opening in any of the seven fruits and pods that split.
+
+The central planes with zero rotation intersect 47 arils lengthwise and 58 across. The blade follows the actual triangles. A highlight simulates juice curving toward the edge while the cut geometry stays flat. The [tests](../tests/pomegranate.test.mjs) check that the arils fit within the pith, reappear in the same positions on replay and stay aligned with successive cuts. Uncut trees skip the internal meshes.
+
+For 151 studies that supply one ripe skin color, the renderer varies the tint over broad patches and keeps smaller marks in place through ripening. [Material tests](../tests/materials.test.mjs) check the variation at low resolution on pear, cassia and pine, then rewind and compare the same skin. The [review commands](../LIBRARY.md#reproducing-the-checks) use the same studio controls as the app.
+
+The [pomegranate timing sample](pomegranate-performance.json) used the development build in desktop Chrome at 1440 × 900 and 390 × 844. During a depth sweep the 95th percentile input time was 8.7 ms and 8.3 ms respectively, with a 16.7 ms frame interval at both widths. These measurements cover a phone-sized viewport on desktop hardware. To repeat the benchmark, prefix the `texture-bench` command with `ONLY=pomegranate`.
+
 ## Structure and texture review
 
 The before and after captures cover all 167 studies. Each pair uses the same individual, Studio lighting, stage, camera controls and 1152 × 810 viewport. Each image is cropped to fit the visible specimen. Every study has a whole view and two central sections. The 157 studies with a release stage also have a view at 6.8, giving 658 comparisons. The [exterior sheet](structures.jpg) and [interior sheet](interiors.jpg) show selected pairs. The [review commands](../LIBRARY.md#reproducing-the-checks) produce a searchable local gallery of all pairs.

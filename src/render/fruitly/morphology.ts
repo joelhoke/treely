@@ -1,7 +1,36 @@
 import type {Frame} from '../../engine/fruitly/index.js'
+import {smooth} from '../../engine/tree.js'
 import {undulation} from './microstructure.js'
 
 const {sin,cos,abs,pow,PI,sqrt}=Math
+
+// The simple tree mesh and the sectionable specimen use the same
+// shoulder, six grooves, recessed stem and hollow persistent calyx.
+// Return radius in half-widths and height as a fraction of fruit length.
+export function pomegranateProfile(angle:number,y:number,phase:number){
+  const s=sqrt(Math.max(0,1-y*y))
+  const fold=6*angle+.48*y+.29*sin(3*angle+phase)+.14*sin(2*angle-2*y)
+  const r=pow(s,.83)*(.994+.048*y-.05*y*y+(.022-.011*y)*cos(fold)-.006*cos(2*fold))
+  const b=.5*y+.012*s*s*sin(2*angle+y)-.046*pow(Math.max(y,0),26)
+  return [r,b]
+}
+
+export function calyxPoint(u:number,v:number,phase:number,colors:number[]):[number,number,number]{
+  const a=u*2*PI,t=1-abs(2*v-1),b=a+phase
+  const tooth=pow(.5+.5*cos(6*a+.28*sin(3*a)+.34*cos(2*b)),1.85)
+  const length=.093+(.082+.026*sin(5*b)+.017*cos(3*b))*tooth
+  const curl=t*t*(.028+.043*tooth+.014*cos(5*b))
+  const outer=v>=.5
+  const lip=(outer?.009:-.009)*sqrt(1-t**4)
+  const r=(.079+.06*(1-t)**4+curl+lip+.009*sin(6*a+t)+.005*sin(12*b-4*t))*Math.min(1,t*8)
+  const angle=b+.13*t*sin(4*b)
+  const y=.046-t*length-.009*sin(3*b)*t+.007*cos(12*b)*t*t
+  const dry=smooth((t-.31)/.63)
+  const shade=(outer?1:.36+.32*t)*(.91+.16*sin(9*a)+.12*sin(25*b+3*t))
+  colors.push(shade*(1-.54*dry),shade*(.85+.43*dry),shade*(.84-.22*dry))
+  return [r*cos(angle),y,r*sin(angle)]
+}
+
 // The two walls meet along a curved axis on a hook or a flattened pod.
 // Measure both the thickness of a valve and its longitude from this axis.
 export function podAxis(f:Frame,y:number){
@@ -63,7 +92,7 @@ export function contour(f:Frame,a:number,y:number,detail=false):[number,number,n
     case 'cone':r=pow(s,.88)*(1+.26*y);break
     case 'oval':r=pow(s,.87);break
   }
-  if(v.kind==='pomegranate')r=pow(s,.78)*(.977+.026*cos(6*angle)+.027*y)
+  if(v.kind==='pomegranate')[r,b]=pomegranateProfile(angle,y,phase)
   if(v.kind==='money')r=pow(s,1.12)*(.96-.14*y+.049*cos(5*angle-.46*y))
   if(v.kind==='horse')r=pow(s,.89)*(1-.034*pow(.5+.5*cos(3*angle+.21*y),22))
   if(v.kind==='palm')r=pow(s,.95)*(1-.12*y-.035*cos(3*angle))

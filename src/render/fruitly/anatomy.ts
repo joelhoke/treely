@@ -6,6 +6,7 @@ import {sycamore,banksia} from './heads.js'
 import {skinFibers} from './fibers.js'
 import {valves,nuts,gumCup} from './valves.js'
 import {pulp,cashew,mace,fluff} from './interiors.js'
+import {chambers,crown} from './pomegranate.js'
 import {contour} from './morphology.js'
 
 const {PI,cos,sin,sqrt,pow,min,max}=Math,tau=2*PI
@@ -139,14 +140,13 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
     if(!f.released)mace(f,cut,add,shape,ball)
     return
   }
-  if(v.kind==='pomegranate'||v.kind==='persimmon'){
-    const end=v.kind==='pomegranate',n=end?6:4
-    const y=end?-.467:.405,sepals=blade()
-    for(let i=0;i<n;i++){
-      const theta=phase+i*tau/n,r=end?.098:.152
-      radial(add('Calyx lobe',sepals,r*w*cos(theta),l*y,r*z*sin(theta),
-        w*(end?.194:.461),l*(end?.059:.079),w*(end?.106:.211),
-        end?'#943c23':'#687127',0,'outer'),theta,end?-1.1:-.26)
+  if(a==='pomegranate')crown(f,close,add,shape)
+  if(v.kind==='persimmon'){
+    const sepals=blade()
+    for(let i=0;i<4;i++){
+      const theta=phase+i*tau/4,r=.152
+      radial(add('Calyx lobe',sepals,r*w*cos(theta),l*.405,r*z*sin(theta),
+        w*.461,l*.079,w*.211,'#687127',0,'outer'),theta,-.26)
     }
   }
   if(a==='nut'&&(!f.released||cupOnly)){
@@ -233,6 +233,7 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
     }
     return
   }
+  if(a==='pomegranate')return chambers(f,close,add,shape,ball)
   if(filled&&pulp(f,cut,close,add,shape,ball))return
   if(a==='stone'){
     const stoneWidth=min(.75,max(.24,p.seedLength/v.width*(v.kind==='peach'?.88:.62)))

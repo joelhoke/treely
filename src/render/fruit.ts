@@ -1,9 +1,33 @@
 import * as T from 'three'
 import {randomSource} from '../engine/index.js'
 import type {FruitShape} from '../engine/reproduction.js'
+import {grid} from './fruitly/geometry.js'
+import {calyxPoint,pomegranateProfile} from './fruitly/morphology.js'
+
+// Distant crowns share the rind's instance and draw call. Join the two
+// grids at the closed lower pole. The tracked fruit has a separate cup
+// so the flower and the falling fruit can both use the attachment.
+function pomegranate(detailed:boolean,distant:boolean){
+  const body=detailed?52:distant?8:19,lip=detailed?0:distant?4:8
+  const colors:number[]=[]
+  const g=grid(detailed?84:distant?18:36,body+lip,(u,v)=>{
+    const row=Math.round(v*(body+lip))-lip
+    if(row<0){
+      const [x,y,z]=calyxPoint(u,1+row/lip,0,colors)
+      return [x,y-.5,z]
+    }
+    if(lip)colors.push(1,1,1)
+    const a=u*Math.PI*2
+    const [r,y]=pomegranateProfile(a,Math.sin(Math.PI*(row/body-.5)),0)
+    return [.5*r*Math.cos(a),y,.5*r*Math.sin(a)]
+  },true)
+  if(lip)g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  return g
+}
 
 // A fruit hangs by its top. Unit dimensions, with Y up.
 export function fruitGeometry(kind:FruitShape,detailed=false,form='',distant=false){
+  if(form==='pomegranate')return pomegranate(detailed,distant)
   const g=new T.SphereGeometry(.5,detailed?80:distant?12:32,detailed?52:distant?8:21)
   const a=g.getAttribute('position')
   for(let i=0;i<a.count;i++){
@@ -95,7 +119,7 @@ function fruitSkin(form:string){
   const ctx=canvas.getContext('2d')!,nctx=detail.getContext('2d')!
   const im=ctx.createImageData(w,h),nm=nctx.createImageData(w,h),heights=new Float32Array(w*h)
   const cherry=form==='cherry',pear=form==='pear',apple=form==='apple'
-  const ribbed=form==='cacao'||form==='pomegranate'
+  const ruby=form==='pomegranate'
   const grain=form==='orange'||form==='avocado'?.26:pear?.145:cherry?.036:.083
   // Periodic lattice noise wraps the seam. The same seed survives reverse scrubbing.
   const grid=Float32Array.from({length:256*256},()=>rng()-.5)
@@ -112,15 +136,16 @@ function fruitSkin(form:string){
     const grainY=mid*.17+fine*.42+rng()-.5
     const warmth=.5+.5*Math.sin(a+2.7*y+.67*patch)
     const stem=Math.exp(-240*y*y),base=Math.exp(-560*(1-y)**2)
-    const pore=pear?fleck<.017:apple?fleck<.008:fleck<.002
+    const pore=pear?fleck<.017:apple?fleck<.008:ruby?fleck<.014:fleck<.002
     const russet=pear&&patch+.36*grainY+.4*stem>.41
     const stripe=apple?.5+.5*Math.sin(a*45+2.7*mid+patch):0
     let level=.93+.151*patch+.066*grainY-.42*stem-.14*base
     if(cherry)level+=.12*patch-.14*warmth+.035*fine
-    if(ribbed)level+=.062*Math.cos(10*a)
+    if(form==='cacao')level+=.062*Math.cos(10*a)
+    if(ruby)level+=.23*patch+.11*fine+.058*Math.cos(6*a+.86*y)-(pore?.32:0)
     if(pear)level+=.065*grainY-(russet?.14:0)
     if(pore)level-=pear?.31:.13
-    const green=pear?1-.13*warmth-.055*mid-(russet?.17:0):apple?1-.23*stripe:cherry?.78+.27*patch:1
+    const green=pear?1-.13*warmth-.055*mid-(russet?.17:0):apple?1-.23*stripe:cherry?.78+.27*patch:ruby?.71+.6*patch+.3*warmth:1
     const blue=pear?.88-.31*warmth:cherry?.8+.36*warmth+.36*patch:apple?.86+.13*y:1
     im.data[4*k]=255*level;im.data[4*k+1]=255*level*green
     im.data[4*k+2]=255*level*blue;im.data[4*k+3]=255
@@ -167,8 +192,8 @@ function petalTexture(){
 const skins=new Map<string,ReturnType<typeof fruitSkin>>()
 let veins:T.CanvasTexture|undefined
 function sharedSkin(form:string){
-  const family=['cherry','pear','apple'].includes(form)?form:
-    form==='orange'||form==='avocado'?'orange':form==='cacao'||form==='pomegranate'?'cacao':'plain'
+  const family=['cherry','pear','apple','cacao','pomegranate'].includes(form)?form:
+    form==='orange'||form==='avocado'?'orange':'plain'
   let original=skins.get(family)
   if(!original){original=fruitSkin(family);skins.set(family,original)}
   return {map:original.map.clone(),normal:original.normal.clone()}

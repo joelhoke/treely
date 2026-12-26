@@ -55,17 +55,13 @@ export function mace(f:Frame,cut:boolean,add:Add,shape:Shape,ball:Ball){
 }
 
 // Dense pulp in baobab dries into separate, irregular chalky pieces.
-// Pomegranate has closely packed, faceted arils between pale partitions.
 export function pulp(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,ball:Ball){
   const {h,width:w,height:l}=f,{v,phase,seeds:n}=h
-  const dry=v.kind==='baobab'||v.kind==='grandidier',ruby=v.kind==='pomegranate'
+  const dry=v.kind==='baobab'||v.kind==='grandidier'
   const multiple=v.profile!.anatomy==='multiple'
-  if(!cut||!(dry||ruby||multiple||v.kind==='sausage'))return false
+  if(!cut||!(dry||multiple||v.kind==='sausage'))return false
   const s=.11+.89*ramp(f.progress,.04,.69)
-  if(dry||ruby){
-    const size=ruby?.874:.839
-    add('Chamber cavity',ball(42),0,0,0,w*size,l*size,w*size,ruby?'#ffebbb':'#92633d',2,'hole')
-  }
+  if(dry)add('Chamber cavity',ball(42),0,0,0,w*.839,l*.839,w*.839,'#92633d',2,'hole')
   if(v.kind==='sausage'){
     for(let i=0;i<n;i++){
       const a=i*2.39996+phase,y=(i+.5)/n-.5,r=.079+.207*cos(i*57)**2
@@ -75,18 +71,7 @@ export function pulp(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,ball:
     }
     return true
   }
-  if(ruby){
-    add('Pulp chamber',ball(24),0,0,0,.169*w,.812*l,.169*w,'#ffefc6',2,'inside')
-    for(let j=0;j<6;j++){
-      const a=phase+j*tau/6
-      const g=shape('septum',()=>grid(18,24,(u,q)=>{
-        const y=sin((q-.5)*PI),r=sqrt(max(0,1-y*y)),v=u*tau
-        const x=.16*r*cos(v)
-        return [x,.36*y,.009*r*sin(v)+.056*sin(3.7*y-4*x)*(.6+2*x)]
-      },true))
-      add('Partition',g,.208*w*cos(a),0,.208*w*sin(a),w,l,w,'#fff2c5',2,'inside').rotation.y=-a
-    }
-  }else if(multiple)add('Core column',ball(28),0,0,0,.243*w,.88*l,.243*w,'#f8e2a2',3)
+  if(multiple)add('Core column',ball(28),0,0,0,.243*w,.88*l,.243*w,'#f8e2a2',3)
   const g=shape('pulp unit',()=>grid(close?14:10,close?12:8,(u,v)=>{
     const a=tau*u,y=sin((v-.5)*PI),r=.5*pow(max(0,1-y*y),.41)
     const crinkle=dry?1+.118*cos(6*a+4*y)+.082*sin(3*a-7*y):1+.066*cos(5*a+y)
@@ -94,20 +79,18 @@ export function pulp(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,ball:
   },true))
   const centers:T.Vector3[]=[]
   for(let i=0;i<n;i++){
-    const j=Math.floor(i/6),inner=j<5
-    const row=inner?j:Math.floor((j-5)/2)
-    const y=ruby?(row-2)*.131+.023*sin(i*13):((i+.5)/n-.5)*.686
-    const r=(ruby?(inner?.173:.317):dry?.244:.267)*sqrt(max(.04,1-5.2*y*y))
-    const a=ruby?phase+tau*(i%6+(inner?.5:j%2?.259:.727)+.067*sin(i)+.139*sin(9*y))/6:phase+i*2.399963
+    const y=((i+.5)/n-.5)*.686
+    const r=(dry?.244:.267)*sqrt(max(.04,1-5.2*y*y))
+    const a=phase+i*2.399963
     const x=r*cos(a),z=r*sin(a)
     centers.push(vec(x,y,z))
-    const d=(ruby?inner?.159:.175:dry?.261:.222)*(.93+.111*cos(i*7))*s
-    const shade=ruby?['#b1112c','#ea2543','#930725','#d51935'][i%4]:dry?i%2?'#ffedc8':'#fff7df':v.flesh
-    const o=add(ruby?'Aril':dry?'Dry pulp':'Floret pulp',g,x*w,y*l,z*w,
-      w*d*(multiple?1.4:1),w*d*(ruby?.802:1.02),w*d*(multiple?.815:.962),shade,4,ruby||dry?'inside':undefined)
+    const d=(dry?.261:.222)*(.93+.111*cos(i*7))*s
+    const shade=dry?i%2?'#ffedc8':'#fff7df':v.flesh
+    const o=add(dry?'Dry pulp':'Floret pulp',g,x*w,y*l,z*w,
+      w*d*(multiple?1.4:1),w*d*1.02,w*d*(multiple?.815:.962),shade,4,dry?'inside':undefined)
     o.rotation.order='YXZ';o.rotation.y=-a;o.rotation.z=.22*sin(i*6)
-    const k=d*w*(ruby?.361:.586)
-    add('Seed coat',ball(14),x*w,y*l,z*w,k,k*.81,k*.636,ruby?'#fba988':'#9b542c',5).rotation.y=-a
+    const k=d*w*.586
+    add('Seed coat',ball(14),x*w,y*l,z*w,k,k*.81,k*.636,'#9b542c',5).rotation.y=-a
     add('Kernel',ball(12),x*w,y*l,z*w,k*.74,k*.6,k*.43,'#ffdd97',6).rotation.y=-a
   }
   if(dry&&close){

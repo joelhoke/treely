@@ -66,6 +66,19 @@ export function freeSeeds(f:Frame,head:T.Group,tissues:Tissue[],studio:boolean,c
   const forward=(t:Tissue)=>t.mesh.position.z-.15*Math.abs(t.mesh.position.y)
   const index=seats.reduce((best,t,i)=>forward(t)>forward(seats[best])?i:best,0)
   const chosen=seats[index],selected=[chosen]
+  // Follow one whole aril out of a split pomegranate. Leave all other
+  // seeds wrapped in their original places, in a single instanced draw.
+  const aril=v.kind==='pomegranate'?parts.get('Aril')?.[index]:undefined
+  if(aril){
+    selected.push(aril)
+    const batch=head.getObjectByName('Aril group')
+    if(batch instanceof T.InstancedMesh){
+      const last=--batch.count
+      const matrix=new T.Matrix4(),color=new T.Color()
+      batch.getMatrixAt(last,matrix);batch.getColorAt(last,color)
+      batch.setMatrixAt(index,matrix);batch.setColorAt(index,color)
+    }
+  }
   for(const [key,list] of parts){
     if(key===name)continue
     if(carried.has(key)||unit&&key==='Scale seed'||inner.includes(key)){
@@ -93,6 +106,7 @@ export function freeSeeds(f:Frame,head:T.Group,tissues:Tissue[],studio:boolean,c
   const destination=new V()
   for(let i=0;i<seats.length;i++){
     const seed=seats[i],lead=i===index
+    if(aril&&!lead)continue
     const a=(i-index)*2.399963+h.phase
     // An animal can remove one bean or nut while the rest stay inside.
     const stays=!lead&&(!studio&&state.when==='ground'||v.kind==='brazil'||v.kind==='cacao'||v.kind==='whitebark')
@@ -104,6 +118,10 @@ export function freeSeeds(f:Frame,head:T.Group,tissues:Tissue[],studio:boolean,c
     // Layers of the representative pit/seed remain registered throughout.
     finish(seed,f,lead?cells:undefined)
     place(seed.mesh,travel,lead)
+    if(aril){
+      finish(aril,f,cells)
+      place(aril.mesh,travel,true)
+    }
     if(lead)destination.copy(travel)
     for(const list of carried.values()){
       finish(list[i],f,lead?cells:undefined);place(list[i].mesh,travel,lead)

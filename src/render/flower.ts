@@ -4,6 +4,7 @@ import {structures} from './structures.js'
 import {travelerCapsule} from './traveler.js'
 import {corolla,petalGrid} from './bloom.js'
 import {thinSurface,type OrganTextures} from './fruit.js'
+import {pomegranateCup} from './fruitly/geometry.js'
 
 const V=T.Vector3,up=new V(0,1,0),{sin,cos,PI}=Math
 type Body=T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
@@ -32,18 +33,20 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
   head.add(petals)
   const details=structures(f,head,body,petals)
   const capsule=f==='traveler'?travelerCapsule(body,d,p.origin.mm*.001,p.origin.width):undefined
-  const calyx=new T.Group(),sepal=new T.SphereGeometry(1,12,8)
-  const sepals=new T.MeshStandardMaterial({color:'#739237',roughness:.86})
+  const crowned=f==='pomegranate'
+  const calyx=new T.Group(),sepal=crowned?pomegranateCup(0,false):new T.SphereGeometry(1,12,8)
+  const sepals=new T.MeshStandardMaterial({color:'#739237',roughness:.86,vertexColors:crowned})
   const distal=f==='apple'||f==='pear'||f==='pomegranate'
   // In an inferior ovary the blossom end travels with the fruit, even
   // after abscission. Its local coordinates follow the moving skin.
   calyx.name='Calyx'
   if(distal){
     body.add(calyx)
-    calyx.rotation.x=PI
-    calyx.position.y=d.kind==='round'?-.409:-.47
+    if(!crowned)calyx.rotation.x=PI
+    calyx.position.y=crowned?-.5:d.kind==='round'?-.409:-.47
   }else group.add(calyx)
-  for(let j=0;j<5;j++){
+  if(crowned)calyx.add(new T.Mesh(sepal,sepals))
+  else for(let j=0;j<5;j++){
     const leaf=new T.Mesh(sepal,sepals),a=2*PI*j/5
     leaf.scale.set(.045,.125,.017)
     leaf.position.set(.104*sin(a),.017,.104*cos(a))
@@ -105,7 +108,8 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
     // Keep the sepals behind the corolla, then let them recede on drupes.
     const width=diameter*mix(.68,d.kind==='drupe'?.23:.52,shed)*size*(distal?shed:1)
     calyx.visible=!cone&&width>0&&!enclosedFlowers(f)&&!['bottlebrush','cork'].includes(f)
-    if(distal)calyx.scale.set(width/w,width/l,width/w)
+    if(crowned)calyx.scale.setScalar(.66+.34*swell)
+    else if(distal)calyx.scale.set(width/w,width/l,width/w)
     else{
       calyx.position.copy(head.position).addScaledVector(axis,-.097*diameter*(1-shed))
       calyx.quaternion.copy(head.quaternion)
@@ -150,7 +154,7 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
     aim.lerp(anchor,refocus)
     aim.y+=refocus*span*(upright?-.07:.083)
   }
-  const outColor=new T.Color('#75512f')
+  const outColor=new T.Color(crowned?'#af4324':'#75512f')
   function dispose(){details.dispose();capsule?.dispose();geometry.dispose();sepal.dispose();sepals.dispose();petalMat.dispose()}
   return {group,update,dropFruit,detach:details.detach,aim,get span(){return span},dispose}
 }

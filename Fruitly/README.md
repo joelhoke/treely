@@ -6,6 +6,8 @@ Explore **167 studies across 157 Treely species**. Follow a blossom or cone bud 
 
 See the [fruit and cone library](LIBRARY.md) for coverage, source links, regional weather and model limits. The [original ten studies](validation/collection.jpg) remain available.
 
+Try the [pomegranate cross section](http://127.0.0.1:5177/?variety=pomegranate&individual=42&year=2024&growth=6&cut=90,0,0&pose=.21,1,.32,.83) or [inspect it on the tree](http://127.0.0.1:5178/?species=punica-granatum&seed=42&view=fruit). The [comparison](validation/pomegranate.jpg) shows how the rind, chambers and split changed.
+
 ## Start here
 
 Use Node 22.12 or later, npm and a browser with WebGL 2. From the Treely root run `npm ci` once. Start the apps in separate terminals.

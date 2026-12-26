@@ -1,4 +1,4 @@
-import {grainGLSL} from './materials.js'
+import {grainGLSL,jewelGLSL} from './materials.js'
 
 // A cut remains exactly planar. Sample the volume intersected by that plane
 // for relief and wetness instead of deforming individual tissue caps.
@@ -6,6 +6,10 @@ export const tissueGLSL=`
  #include <common>
  #include <lights_pars_begin>
  ${grainGLSL}
+ #ifdef RUBY
+   varying vec3 dome;
+   ${jewelGLSL}
+ #endif
  varying vec3 viewPoint, faceNormal, radial;
  uniform float swell;
  uniform mat4 toTissue;
@@ -121,6 +125,19 @@ export const tissueGLSL=`
  uniform float stain;
  vec3 sectionDetail(vec3 c,vec3 p,float cloud,float mid,float fine,float wall){
    vec3 local=(toTissue*vec4(point,1.)).xyz;
+   #ifdef RUBY
+     // A thin pool rounds up more steeply against the enclosing skin.
+     // The local distortion follows the grain of this particular seed.
+     // A plane skimming the skin only leaves a shallow film. Measure
+     // its offset in the aril's own coordinates so that a tiny cap
+     // doesn't shade like another whole aril on top of the first one.
+     vec3 axis=normalize(cross(dFdx(local),dFdy(local)));
+     float fullness=1.-smoothstep(.305,.545,abs(dot(local,axis)));
+     float d2=min(1.,dot(dome,dome))*fullness;
+     vec3 ripple=grainAt(local*.39).arg-.5;
+     vec3 n=normalize(normalize(faceNormal)*sqrt(1.-.97*d2)+dome*(.19+.6*fullness)+ripple*.26);
+     return jewelLight(tissue,local*2.,n,normalize(-viewPoint),.84+.16*fullness-.43*d2*d2);
+   #endif
    if(kind==3.)return cutPulp(local,cloud,mid);
    if(kind==11.){
      // Fibers radiate out of the spongy central column into the septa.
@@ -147,6 +164,21 @@ export const tissueGLSL=`
    float relief=.009*pulp+.007*fleck,gloss=.095,diffusion=.08;
    local*=2.;
    float edge=length(local);
+   #ifdef POMEGRANATE
+   if(kind==1.||kind==5.||kind==12.){
+     // Spongy mesocarp, flushed along the outer edge, continues into
+     // papery septa. Keep this on the fruit, even as the plane turns.
+     float r=length(p)+.016*mid+.009*pulp;
+     float blister=1.-smoothstep(.08,.36,pore.r+.22*pulp);
+     float mesh=1.-smoothstep(.025,.24,grain.g);
+     c=tissue*(1.06+.21*cloud+.23*mid+.19*pulp+.18*fleck-.34*pit-.18*blister+.068*mesh);
+     if(kind==1.){
+       c*=.66+.34*smoothstep(.856,.913,r);
+       c=mix(c,vec3(.92,.27,.112),.69*smoothstep(.918,1.037,r));
+     }
+     return lightSection(c,slopeOf(.037*pulp-.054*pit+.019*mesh-.045*blister+.017*fleck),.085,.13);
+   }
+   #endif
    if(kind==1.||kind==2.){
      float r=length(p);
      // Fine vascular bundles sweep around the apple core. In cherries

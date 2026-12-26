@@ -74,7 +74,7 @@ task('record',()=>capture(true))
 task('compare',()=>capture(false))
 task('exports',async()=>{
   const loader=new GLTFLoader()
-  const full=[...catalog.slice(0,5),catalog[19],catalog[20],catalog[23],catalog[29],...catalog.filter(p=>['fiddle','coco','rambutan','japanese','traveler','aspen','zelkova','lomatia','strangler','whitebark','blackMangrove','barringtonia','dove','silkFloss','bottle','euphrates','breadfruit'].includes(p.form))]
+  const full=[...catalog.slice(0,5),catalog[19],catalog[20],catalog[23],catalog[29],...catalog.filter(p=>['pomegranate','fiddle','coco','rambutan','japanese','traveler','aspen','zelkova','lomatia','strangler','whitebark','blackMangrove','barringtonia','dove','silkFloss','bottle','euphrates','breadfruit'].includes(p.form))]
   const only=speciesFilter()
   const lifecycle=new URLSearchParams(location.search).get('lifecycle')==='root'?'root':undefined
   const pool=lifecycle?catalog.filter(p=>p.rootOrigin||p.origin.route==='sucker'):

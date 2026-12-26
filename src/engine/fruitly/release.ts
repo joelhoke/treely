@@ -58,6 +58,7 @@ export function releaseState(h:History,progress:number){
     h.v.kind==='sycamore'?'Each tiny fruit carries a seed and a tuft of hairs.':
     h.v.kind==='banksia'?'The woody valves part to release winged seeds.':
     h.v.kind==='palm'?'The fibrous husk travels with the coconut.':
+    h.v.kind==='pomegranate'?'The rind splits. Follow one seed with its juicy covering, then cut through the aril to find the kernel.':
     h.v.kind==='cashew'?'The fleshy stalk is eaten. The nut stays in its shell.':
     unit==='Pit'?'The flesh is eaten. The seed stays protected inside the pit.':
     unit==='Winged fruit'?'The wing stays attached and slows the fall.':

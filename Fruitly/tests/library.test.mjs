@@ -156,7 +156,7 @@ for(const v of extra)test(v.key+' · weather, stages, site, crop, replay and sec
   model.dispose()
 })
 test('Study and selected Branch share their real detailed surfaces and interiors',async()=>{
-  for(const key of ['rainier','redhaven','fantasia','pear','hass','cacao','cassia','pine','commonFig','zelkova','forari']){
+  for(const key of ['rainier','redhaven','fantasia','pear','hass','cacao','pomegranate','cassia','pine','commonFig','zelkova','forari']){
     const v=byKey(key),h=await ripe(v),f=sample(h,h.ripe)
     const a=specimen(f,maps,cut,true),b=specimen(f,maps,cut,false,1,true)
     const tissueNames=o=>o.tissues.filter(t=>t.layer!==9).map(t=>t.mesh.name)
@@ -197,6 +197,8 @@ test('Study and selected Branch share their real detailed surfaces and interiors
     if(key==='zelkova')assert.equal(h.seeds,0)
     if(key==='forari')assert.ok(h.seeds>1&&tissue.includes('Seed coat'))
     if(key==='cacao')assert.ok(tissue.filter(n=>n==='Bean').length>=30)
+    if(key==='pomegranate')assert.deepEqual(a.head.getObjectByName('Aril group').instanceMatrix.array,
+      b.head.getObjectByName('Aril group').instanceMatrix.array)
     assert.ok(Number.isFinite(surfaceDepth(b.root,b.head,f.width/2,cut)))
     a.dispose();b.dispose()
   }

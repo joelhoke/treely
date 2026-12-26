@@ -1,0 +1,36 @@
+[
+  {
+    "key": "pomegranate",
+    "id": "42",
+    "width": 1440,
+    "rotate": {
+      "drawP95": 0.4,
+      "frameP95": 16.7
+    },
+    "play": {
+      "drawP95": 2.2,
+      "frameP95": 16.8
+    },
+    "cut": {
+      "drawP95": 8.7,
+      "frameP95": 16.7
+    }
+  },
+  {
+    "key": "pomegranate",
+    "id": "42",
+    "width": 390,
+    "rotate": {
+      "drawP95": 0.5,
+      "frameP95": 16.7
+    },
+    "play": {
+      "drawP95": 2,
+      "frameP95": 16.8
+    },
+    "cut": {
+      "drawP95": 8.3,
+      "frameP95": 16.7
+    }
+  }
+]

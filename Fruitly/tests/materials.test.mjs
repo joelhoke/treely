@@ -2,11 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createCanvas} from '@napi-rs/canvas'
-import {climate,dayForStage,develop,individual,locations,sample,varieties} from '../../src/engine/fruitly/index.ts'
+import {climate,dayForStage,develop,individual,locations,prepareWeather,sample,varieties} from '../../src/engine/fruitly/index.ts'
 import {fruitBody} from '../../src/render/fruitly/geometry.ts'
 import {skin,surfaces} from '../../src/render/fruitly/surfaces.ts'
 import {specimen} from '../../src/render/fruitly/specimen.ts'
 import {direction} from '../../src/render/fruitly/cut.ts'
+import {latestHarvest} from '../season.ts'
 
 function ripe(key,seed=42){
   const v=varieties.find(v=>v.key===key)
@@ -46,6 +47,33 @@ test('Gala keeps its individual form but regrows a repeatable skin each season',
   for(let i=1;i<first.length;i+=4)if(Math.abs(first[i]-other[i])>20)different++
   assert.ok(different>first.length/40)
   assert.deepEqual(first,pixels(again))
+})
+
+test('Single-colour profiles develop broad, repeatable changes in ripe pigment',async t=>{
+  canvas(t)
+  for(const key of ['pear','cassia','pine']){
+    const v=varieties.find(v=>v.key===key)
+    assert.equal(v.skin,v.ground)
+    await prepareWeather(v)
+    const plant=individual(42),season=latestHarvest(v,locations(v.kind)[0],plant)
+    const h=develop(v,climate(v,season),plant)
+    const body=skin(h),mature=sample(h,h.ripe)
+    body.update(mature,true)
+    // Average down to cheek scale so isolated pores cannot pass the check.
+    function cheeks(){
+      const c=createCanvas(24,12).getContext('2d')
+      c.imageSmoothingQuality='high'
+      c.drawImage(body.pigment.image,0,0,24,12)
+      const pixels=c.getImageData(0,5,24,1).data
+      return Array.from({length:24},(_,i)=>pixels[i*4+1])
+    }
+    const ripeTones=cheeks()
+    assert.ok(Math.max(...ripeTones)-Math.min(...ripeTones)>12,key)
+    body.update(sample(h,h.set),true)
+    body.update(mature,true)
+    assert.deepEqual(cheeks(),ripeTones)
+    body.dispose()
+  }
 })
 
 test('Close-up relief moves real vertices, repeats exactly and closes around the seam',()=>{
