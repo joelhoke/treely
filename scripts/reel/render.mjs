@@ -7,8 +7,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const mode=process.argv[2]??'preview'
-const portrait=process.argv[3]==='--portrait'
-const dir='.cache/reel/'+(portrait?'hype-':'')+mode
+const args=process.argv.slice(3)
+const portrait=args.includes('--portrait'),updates=args.includes('--updates')
+const prefix=updates?(portrait?'updates-vertical-':'updates-'):(portrait?'hype-':'')
+const dir='.cache/reel/'+prefix+mode
 if(!['preview','film','check'].includes(mode)) throw Error('Unknown capture mode')
 mkdirSync(dir,{recursive:true})
 const browser=process.env.CHROME_BIN||[
@@ -17,11 +19,11 @@ const browser=process.env.CHROME_BIN||[
 ].find(existsSync)
 if(!browser)throw Error('Set CHROME_BIN to your local Chrome/Chromium executable')
 const key=randomBytes(20).toString('hex')
-const range=process.argv.slice(portrait?4:3).map(Number)
-const frames=portrait?450:900
+const range=args.filter(a=>a!=='--portrait'&&a!=='--updates').map(Number)
+const frames=portrait||updates?450:900
 if(!range.every(n=>Number.isInteger(n)&&n>=0&&n<frames)) throw Error('Expected frame numbers between 0 and '+(frames-1))
 if(mode==='film'&&(range.length>2||range[0]>range[1]))throw Error('Use film [firstFrame [lastFrame]]')
-const settings={mode,range,portrait}
+const settings={mode,range,portrait,updates}
 let finish
 const done=new Promise(resolve=>{finish=resolve})
 let watchdog

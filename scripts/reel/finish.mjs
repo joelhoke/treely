@@ -4,9 +4,13 @@ import {existsSync,mkdirSync,copyFileSync,renameSync,statSync} from 'node:fs'
 import assert from 'node:assert/strict'
 
 const portrait=process.argv.includes('--portrait')
-const duration=portrait?15:30
-const frames='.cache/reel/'+(portrait?'hype-film/':'film/')
-const base=portrait?'reel/Treely-Hype-15s-Vertical':'reel/Treely-Overview'
+const updates=process.argv.includes('--updates')
+const short=portrait||updates
+const duration=short?15:30
+const prefix=updates?(portrait?'updates-vertical-':'updates-'):(portrait?'hype-':'')
+const frames='.cache/reel/'+prefix+'film/'
+const base=updates?'reel/Treely-Updates-15s-'+(portrait?'Vertical':'Landscape'):
+  portrait?'reel/Treely-Hype-15s-Vertical':'reel/Treely-Overview'
 const master=base+'.mp4',share=base+'-Share.mp4'
 const natureMaster=base+'-Nature.mp4',natureShare=base+'-Nature-Share.mp4'
 const soundtrack='reel/Treely-Nature.wav'
@@ -36,21 +40,23 @@ function verify(path,picture){
   console.log(path,(+info.format.size/1e6).toFixed(1)+' MB',video.nb_frames+' frames',info.format.duration+' seconds')
 }
 function encode(small){
-  const temp='.cache/reel/'+(portrait?'hype-':'')+(small?'share.mp4':'master.mp4')
-  const mix=portrait?'woodland-15':'score'
+  const temp='.cache/reel/'+prefix+(small?'share.mp4':'master.mp4')
+  const mix=updates?'updates':portrait?'woodland-15':'score'
   const inputs=small?['-i',master]:['-f','f32le','-ar','48000','-ac','2','-i','.cache/reel/'+mix+'.f32']
   const limits=small?['-crf','19','-maxrate','5800k','-bufsize','9200k','-preset','medium']:['-crf','16','-preset','slow']
   const soundtrack=small?['-map_metadata','1','-c:a','copy']:[
-    '-c:a','aac','-b:a','256k','-ar','48000','-af',portrait?'volume=6.4dB':'volume=1.5dB',
-    '-metadata','title=Treely · A living atlas of trees'+(portrait?' (15s)':''),
-    '-metadata',portrait?
+    '-c:a','aac','-b:a','256k','-ar','48000','-af',updates?'volume=7.6dB':portrait?'volume=6.4dB':'volume=1.5dB',
+    '-metadata',updates?'title=Treely · 160 tree species':'title=Treely · A living atlas of trees'+(portrait?' (15s)':''),
+    '-metadata',updates?
+      'description=Explore 160 species on the globe, including star fruit, durian and Grandidier’s baobab. Follow a quaking aspen from a root bud into the canopy to see the new wind and shadow animation.':
+      portrait?
       'description=Explore 40 tree species. See how field measurements shape a stone pine, export a sugar maple at any stage and follow an apple from seed to fruit and back to seed.':
       'description=Explore 40 tree species in Terrarium and Habitat. See how field measurements shape a stone pine, inspect ginkgo bark and leaves, export a sugar maple at any stage and follow an apple tree from seed to fruit and back to seed.',
-    '-metadata','comment='+sources+(portrait?' '+credits:''),
-    ...(portrait?['-metadata:s:a:0','handler_name=Woodland · 15s']:[])
+    '-metadata','comment='+sources+(updates?' Globe relief from Natural Earth (public domain).':'')+(short?' '+credits:''),
+    ...(short?['-metadata:s:a:0',updates?'handler_name=Woodland · Aspen':'handler_name=Woodland · 15s']:[])
   ]
   const videoFilter='scale=iw:ih:in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709:flags=lanczos+accurate_rnd,format=yuv420p,setsar=1'
-  const tags=small||portrait?',sidedata=mode=delete:type=ICC_PROFILE,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709':''
+  const tags=small||short?',sidedata=mode=delete:type=ICC_PROFILE,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709':''
   ffmpeg('-framerate','30','-start_number','0','-i',frames+'%04d.jpg',...inputs,
     '-map','0:v:0','-map','1:a:0','-t',String(duration),'-vf',videoFilter+tags,
     '-c:v','libx264',...limits,'-profile:v','high','-level:v','4.1',
@@ -87,13 +93,13 @@ async function nature(){
 if(process.argv.includes('--verify')){
   verify(master)
   verify(share)
-  if(portrait)assert.equal(streamHash(master,'a'),streamHash(share,'a'))
+  if(short)assert.equal(streamHash(master,'a'),streamHash(share,'a'))
   else if(existsSync(natureMaster)||existsSync(natureShare)){
     verify(natureMaster,master)
     verify(natureShare,share)
     assert.equal(streamHash(natureMaster,'a'),streamHash(natureShare,'a'))
   }
-}else if(!portrait&&process.argv[2]==='--nature'){
+}else if(!short&&process.argv[2]==='--nature'){
   await nature()
 }else{
   for(let i=0;i<duration*30;i++){
@@ -101,11 +107,11 @@ if(process.argv.includes('--verify')){
     assert(existsSync(path)&&statSync(path).size>10000,'Missing or empty frame '+path)
   }
   mkdirSync('reel',{recursive:true})
-  if(portrait)await import('./nature.mjs')
+  if(short)await import('./nature.mjs')
   else await import('./score.mjs')
   encode(false)
-  copyFileSync(frames+(portrait?'0000.jpg':'0057.jpg'),base+'.jpg')
+  copyFileSync(frames+(short?'0000.jpg':'0057.jpg'),base+'.jpg')
   encode(true)
-  if(portrait)assert.equal(streamHash(master,'a'),streamHash(share,'a'))
+  if(short)assert.equal(streamHash(master,'a'),streamHash(share,'a'))
   else await nature()
 }

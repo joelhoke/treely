@@ -3,7 +3,8 @@
 import {execFileSync} from 'node:child_process'
 import {mkdirSync,writeFileSync} from 'node:fs'
 
-const short=process.argv.includes('--portrait')?await import('./woodland-15.mjs'):null
+const updates=process.argv.includes('--updates')
+const short=updates?await import('./aspen.mjs'):process.argv.includes('--portrait')?await import('./woodland-15.mjs'):null
 const rate=48000, frames=(short?15:30)*rate, tau=2*Math.PI
 const {sin,cos,exp,sqrt}=Math
 const db=d=>10**(d/20)
@@ -180,4 +181,4 @@ for(let i=0;i<frames;i++){
   }
 }
 mkdirSync('.cache/reel',{recursive:true})
-writeFileSync('.cache/reel/'+(short?'woodland-15':'nature')+'.f32',Buffer.from(mix.buffer))
+writeFileSync('.cache/reel/'+(updates?'updates':short?'woodland-15':'nature')+'.f32',Buffer.from(mix.buffer))

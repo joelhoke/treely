@@ -12,12 +12,12 @@ addEventListener('unhandledrejection',e=>fail(e.reason))
 </script>
 <body>
 <script type="module">
-const {mode,range,portrait}=window.reel
-const {run}=portrait?await import('./portrait.js'):await import('./film.js')
+const {mode,range,portrait,updates}=window.reel
+const {run}=updates?await import('./updates.js'):portrait?await import('./portrait.js'):await import('./film.js')
 async function save(canvas,i) {
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.982))
   await report(String(i).padStart(4,'0')+'.jpg',blob)
 }
-await run(mode,range,save,(m)=>report('log',m))
+await run(mode,range,save,(m)=>report('log',m),portrait)
 await report('end','')
 </script>

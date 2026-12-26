@@ -4,6 +4,36 @@ The explanatory text is © 2026 Joel Hoke, licensed under [CC BY 4.0](https://cr
 
 The links below point to local renders. The repository includes the production scripts and source audio. Follow the rendering instructions to generate the current cuts in `reel/`. Earlier cuts are local archives.
 
+## 160 species · 15-second update
+
+| Format | Master | Sharing copy | Cover |
+| --- | --- | --- | --- |
+| 1920 × 1080 | [Landscape](../../reel/Treely-Updates-15s-Landscape.mp4) | [MP4](../../reel/Treely-Updates-15s-Landscape-Share.mp4) | [JPEG](../../reel/Treely-Updates-15s-Landscape.jpg) |
+| 1080 × 1920 | [Vertical](../../reel/Treely-Updates-15s-Vertical.mp4) | [MP4](../../reel/Treely-Updates-15s-Vertical-Share.mp4) | [JPEG](../../reel/Treely-Updates-15s-Vertical.jpg) |
+
+Both cuts run for 450 frames at 30 fps. The camera and captions are composed for each format. The globe uses Treely’s [Natural Earth relief](../../DATA.md#local-globe-relief), atlas plates and geographic grouping with larger markers for the film. Locations are examples from the catalog. The origin of star fruit is uncertain.
+
+| Seconds | Picture |
+| --- | --- |
+| 0–2.5 | The globe turns toward Peninsular Malaysia as nearby tree markers separate. The latest 80 additions bring the library to 160 species. |
+| 2.5–5.5 | Star fruit, durian and Grandidier’s baobab each take two beats. |
+| 5.5–10 | A quaking aspen grows from a root bud in the soil cutaway. Growth is compressed for the film. All 28 species with a root route are counted, including the two that start only from roots. |
+| 10–13.5 | The camera follows a twig on the same seed-42 aspen into a close-up of two leaves. The wind and shadow passes continue as they turn gold. |
+| 13.5–15 | The globe returns and rotates into the opening view. |
+
+Use the dependencies in [Rebuild](#rebuild). The two cuts share the Aspen arrangement of [Woodland](#woodland) in `aspen.mjs`. Frames and outputs are separate from the earlier films.
+
+```sh
+node scripts/reel/render.mjs film --updates
+node scripts/reel/finish.mjs --updates
+node scripts/reel/render.mjs film --updates --portrait
+node scripts/reel/finish.mjs --updates --portrait
+```
+
+Use `preview` in place of `film` for selected half-size frames. Add `--verify` to either finish command to check the existing movies without overwriting them.
+
+## 30-second overview
+
 The [nature mix](../../reel/Treely-Overview-Nature.mp4) and [smaller sharing copy](../../reel/Treely-Overview-Nature-Share.mp4) are 30-second, 1920 × 1080, 30 fps H.264 MP4s with stereo AAC audio. The [cover image](../../reel/Treely-Overview.jpg) shows the opening terrarium. The [instrumental master](../../reel/Treely-Overview.mp4) and [instrumental sharing copy](../../reel/Treely-Overview-Share.mp4) use the same picture. The [cut before the terrarium update](../../reel/before-terrarium/Treely-Overview-Nature-Share.mp4) and the [first cut](../../reel/previous-cut/Treely-Overview-Nature-Share.mp4) are preserved for comparison.
 
 ## 15-second portrait cut
