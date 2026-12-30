@@ -7,3 +7,4 @@ export {development,leafSeason,shedsLeaves,phenology,fullLeaf,seasonStops,season
 export {reproductiveAttachment,dispersalSite,releaseMotion,replayTiming,type ReplayTiming,type DispersalPacing,replaySeconds,contactAt,releaseAt} from './dispersal.js'
 export {reproductiveState,type Display,type FruitShape} from './reproduction.js'
 export {fruitDevelopment,bloomTransition,type BloomRenewal,replayParent,releaseStage} from './phenophase.js'
+export {cultivarsFor,cultivars,type Cultivar} from './cultivars.js'

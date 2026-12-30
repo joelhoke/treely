@@ -18,7 +18,7 @@ function travel(from:number,to:number,t:number){
 /** Detach the plant's own fruit or seed. Reversing the clock returns
  * that same object to the supporting wood. Coordinates are metres. */
 export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:DispersalPacing='physical'){
-  const p=s.model.species,o=p.origin,prop=p.form==='mangrove'||o.kind==='float'
+  const p=s.model.species,o=p.origin,prop=o.route==='propagule'||o.kind==='float'
   const {unit,fruit,seed,from,rest,end,start,subject,coating,releaseSpan,releaseOffset}=plant.organ
   const originalSkin=fruit?.material.map,originalColor=fruit?.material.color.clone()
   const timing=replayTiming(s,pacing)
@@ -231,6 +231,14 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
       if(skin)fruit.material.color.set(0xffffff)
     }
 
+    if(!fruit&&coating&&!detail){
+      const consumed=smooth((t-.29)/(releaseAt-.29))
+      coating.update(consumed)
+      if(consumed>0){
+        unit.visible=true
+        if(plant.organ.body)plant.organ.body.visible=consumed<1
+      }
+    }
     if(detail)releasePose(detail,attached,v,exposure,sinceContact,ground)
     // Hold the whole vessel in frame through the handoff to the free seed.
     const ratio=Math.max(1,1/camera.aspect)

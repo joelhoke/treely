@@ -1,11 +1,13 @@
-// Run with node --import tsx scripts/library-review.mjs <output> [smoke|study|embedded|bench|journey|navigation|inspection|camera|sheet|plates|angles|textures|texture-bench|opening|heads|release|flight|all].
+// Run with node --import tsx scripts/library-review.mjs <output> [smoke|study|embedded|bench|journey|cultivars|navigation|indexes|inspection|camera|sheet|plates|angles|textures|texture-bench|opening|heads|release|flight|all].
 // Images come from the app's live WebGL buffer, including the same seasonal skin.
 import {createRequire} from 'node:module'
-import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
+import {existsSync,mkdirSync,writeFileSync,readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {releaseRoute} from '../../src/engine/fruitly/release.ts'
+import {fruitFact} from '../facts/index.ts'
 import {replayQuery} from '../record.ts'
+import {ripeTree} from './review-tree.mjs'
 import {varieties,speciesId,labels} from '../../src/engine/fruitly/index.ts'
 const {chromium}=createRequire(new URL('../../.cache/review-tools/package.json',import.meta.url))('playwright')
 const [out='.cache/library',mode='all']=process.argv.slice(2)
@@ -26,14 +28,13 @@ const shot=name=>page.screenshot({path:resolve(out,name+'.png')})
 const click=id=>get(id).click()
 const value=(id,n)=>get(id).evaluate((e,n)=>{e.value=n;e.dispatchEvent(new Event('input',{bubbles:true}))},n)
 const sample=new Set(['redhaven','fantasia','pear','hass','cacao','cassia','pine','commonFig','zelkova','forari','pomegranate','palm','durian','maple','oak','willow','mangrove','coco','starfruit'])
-// The focused flower on tree 42 doesn't always survive to maturity.
-// Use stable review fixtures without switching attachments in the studio.
-const matureSeeds={navel:43,moro:43,sequoia:43,larch:44,gum:43,lenga:43,pohutukawa:43,canaryPine:43}
 const visit=async(v,embedded,pose)=>{
   const q=new URLSearchParams({variety:v.key})
   if(pose)q.set('pose',pose)
   if(embedded){
-    q.set('fruitly','1');q.set('species',speciesId[v.kind]);q.set('seed',String(matureSeeds[v.key]??42))
+    const tree=await ripeTree(v)
+    q.set('fruitly','1');q.set('species',tree.species.id);q.set('seed',String(tree.seed))
+    if(tree.treeVariety)q.set('treeVariety',tree.treeVariety)
   }
   await page.goto((embedded?treely:studio)+'?'+q)
   await canvas.waitFor()
@@ -90,7 +91,7 @@ const review=async(v,embedded)=>{
   const id=await get('seed').inputValue()
   if(!embedded){
     const intact=await render()
-    if(v.profile)writeFileSync(resolve(plates,key+'.webp'),intact)
+    writeFileSync(resolve(plates,key+'.webp'),intact)
     if(sample.has(key))await shot(key)
     await click('lighting');await root.locator('[data-light="golden-hour"]').click()
     assert.ok(!(await render()).equals(intact),key+' lighting')
@@ -297,6 +298,70 @@ async function wholeModel(){
   assert.equal(await get('section').getAttribute('aria-pressed'),'true')
   return gltf
 }
+async function cultivars(){
+  await page.setViewportSize({width:1440,height:900})
+  await page.goto(treely+'?species=malus-domestica&seed=42&view=fruit&treeVariety=granny')
+  const selector=page.locator('#treeVariety')
+  assert.equal(await selector.inputValue(),'granny')
+  await selector.selectOption('gala')
+  assert.equal(new URL(page.url()).searchParams.get('treeVariety'),'gala')
+  await page.locator('#fruit-section').click()
+  await page.locator('#fruitly-open').click()
+  await fullStudy()
+  assert.equal(await get('name').textContent(),'Royal Gala')
+  const [study]=await record()
+  assert.equal(study.tree.treeVariety,'gala')
+  assert.equal(study.tree.seed,42)
+  await click('nextVariety')
+  await get('name').filter({hasText:'Granny Smith'}).waitFor()
+  assert.ok(!(await record())[0].tree)
+  await click('back')
+  assert.equal(await selector.inputValue(),'gala')
+  assert.equal(await page.locator('#fruit-section').getAttribute('aria-pressed'),'true')
+
+  // Both the tree and named selection are additions. Check an actual
+  // regional harvest through Inspect, the Studio export and the return.
+  const walnut=varieties.find(v=>v.key==='juglansRegia-sexton')
+  const parent=await ripeTree(walnut)
+  const q=new URLSearchParams({species:parent.species.id,seed:String(parent.seed),view:'fruit',treeVariety:walnut.key})
+  await page.goto(treely+'?'+q)
+  assert.equal(await selector.inputValue(),walnut.key)
+  await page.locator('#fruit-section').click()
+  await page.locator('#fruit-section[aria-pressed=true]').waitFor()
+  await page.locator('#fruitly-open').click()
+  await fullStudy()
+  assert.equal(await get('name').textContent(),walnut.name)
+  const [nut]=await record()
+  assert.equal(nut.tree.species,parent.species.id)
+  assert.equal(nut.tree.seed,parent.seed)
+  assert.equal(nut.tree.treeVariety,walnut.key)
+  assert.equal(nut.variety,walnut.key)
+  await click('back')
+  assert.equal(await selector.inputValue(),walnut.key)
+  await page.locator('#fruit-section[aria-pressed=true]').waitFor()
+  await shot('sexton-section')
+
+  await page.setViewportSize({width:390,height:844})
+  await page.goto(studio+'?variety=rainier&individual=42&year=2023&growth=4.25&cut=40,0,0')
+  await fullStudy()
+  const [before]=await record()
+  if(await get('slice').isVisible())await click('hideCut')
+  await shot('variety-studio')
+  await click('viewTree')
+  await page.locator('#fruit-section[aria-pressed=true]').waitFor()
+  assert.equal(await selector.inputValue(),'rainier')
+  await shot('variety-tree')
+  await page.locator('#fruitly-open').click()
+  await fullStudy()
+  const [after]=await record()
+  for(const key of ['variety','individual','season','cut'])assert.deepEqual(before[key],after[key],key)
+  assert.ok(Math.abs(before.position-after.position)<1e-6)
+  assert.equal(after.tree,undefined)
+  await click('back')
+  await selector.scrollIntoViewIfNeeded()
+  await shot('variety-select')
+  console.log('Named canopies, attached and detached studies, section, stage, and mobile viewer passed')
+}
 async function journey(){
   await nativeStudy()
   await handoff('peach')
@@ -311,14 +376,14 @@ async function journey(){
   await page.setViewportSize({width:1440,height:900})
   await click('atlas')
   await get('librarySearch').fill('Prunus persica')
-  assert.equal(await root.locator('.card:visible').count(),2)
+  assert.equal(await root.locator('.card:visible').count(),varieties.filter(x=>x.kind==='peach').length)
   await get('librarySearch').fill('Fantasia')
   await page.keyboard.press('Enter')
   await get('name').filter({hasText:'Fantasia'}).waitFor()
   await click('atlas')
   await root.locator('[data-library="cone"]').click()
-  assert.equal(await root.locator('.card:visible').count(),23)
-  await root.locator('.card:visible img').evaluateAll(nodes=>Promise.all(nodes.map(x=>x.decode())))
+  assert.equal(await root.locator('.card:visible').count(),varieties.filter(x=>x.profile?.cone).length)
+  await root.locator('.card:visible img').evaluateAll(nodes=>Promise.all(nodes.map(x=>{x.loading='eager';return x.decode()})))
   await shot('cone-search')
   await click('dismiss')
   await page.setViewportSize({width:390,height:844})
@@ -480,6 +545,7 @@ async function opening(){
     // The slider rounds to a thousandth. Wait for the actual release
     // frame and the stopped playhead before reading the color buffer.
     await get('stage').filter({hasText:/^(Seed|Nut)$/}).waitFor()
+    await root.locator('#play[aria-label="Play development"]').waitFor()
     assert.equal(await get('time').inputValue(),'8000')
     assert.equal(await get('play').getAttribute('aria-label'),'Play development')
     assert.equal(await get('seed').inputValue(),id)
@@ -820,7 +886,106 @@ async function sheet(release=false){
   await preview.close()
 }
 
+// Check the sticky controls and the natural row of the selected card
+// in both the document and the Fruitly shadow root.
+async function indexes(){
+  const sizes=[[1470,833],[1024,768],[390,844],[320,568],[844,390],[667,375],[568,320]]
+  const issues=[]
+  async function check(panel,expected,id){
+    await page.evaluate(()=>document.fonts.ready.then(()=>{}))
+    const current=panel.locator('.card[aria-current=true]')
+    assert.equal(await current.count(),1)
+    assert.ok((await current.innerText()).includes(expected),id)
+    const m=await current.evaluate(card=>{
+      const panel=card.closest('#panel'),p=panel.getBoundingClientRect()
+      const top=panel.querySelector('.panel-head').getBoundingClientRect().bottom,c=card.getBoundingClientRect()
+      return {gap:c.top-top,end:p.bottom-c.bottom,margin:p.left+p.right-innerWidth,
+        overflow:panel.scrollWidth-panel.clientWidth,scroll:panel.scrollTop,max:panel.scrollHeight-panel.clientHeight}
+    })
+    console.log(id,JSON.stringify(m))
+    if(m.gap<-.5||m.end<-.5||Math.abs(m.margin)>1||m.overflow>1||
+        m.scroll>1&&m.scroll<m.max-1&&Math.abs(m.gap-m.end)>3)issues.push({id,...m})
+  }
+  const hazel=studio+'?variety=corylusColurna&individual=2981634210&year=2019'
+  for(const fruit of [true,false]){
+    const app=fruit?root:page.locator('body')
+    const panel=app.locator('#panel')
+    await page.goto(fruit?hazel:treely+'?species=corylus-colurna&seed=42')
+    await app.locator('h1').filter({hasText:'Turkish hazel'}).waitFor()
+    for(const [width,height] of sizes){
+      await page.setViewportSize({width,height})
+      await app.locator('#atlas').click()
+      const id=(fruit?'varieties-':'atlas-')+width
+      await check(panel,'Turkish hazel',id)
+      await shot(id)
+      await app.locator(fruit?'#librarySearch':'#search').fill('apple')
+      assert.equal(await panel.evaluate(e=>e.scrollTop),0)
+      await page.keyboard.press('Escape')
+      await panel.waitFor({state:'hidden'})
+    }
+    await page.setViewportSize({width:1470,height:833})
+  }
+  await page.goto(hazel)
+  const inspect=get('notes')
+  assert.equal(await inspect.getAttribute('aria-label'),'Inspect')
+  async function study(key,label){
+    const fact=fruitFact(varieties.find(v=>v.key===key))
+    assert.equal(await inspect.getAttribute('aria-expanded'),'true')
+    assert.equal(await get('drawer').locator('.fact p').innerText(),fact.text)
+    assert.equal(await get('drawer').locator('.fact a').getAttribute('href'),fact.sourceUrl)
+    if(label){
+      await root.locator('#seedPreview[aria-label]').waitFor()
+      assert.equal(await get('seedLabel').innerText(),label)
+    }else await get('drawer').locator('.seed-study img').waitFor()
+    assert.equal(await get('panel').evaluate(p=>p.scrollWidth-p.clientWidth),0)
+    await shot('inspect-'+key+'-'+page.viewportSize().width)
+  }
+  await inspect.click()
+  await study('corylusColurna','3D nut')
+  await get('drawer').locator('details.references summary').click()
+  assert.ok(await get('drawer').locator('details.references a').count()>=2)
+  await page.keyboard.press('Escape')
+  assert.equal(await inspect.getAttribute('aria-expanded'),'false')
+  await page.setViewportSize({width:390,height:844})
+  await page.keyboard.press('i')
+  await study('corylusColurna','3D nut')
+  await root.locator('[data-event]').first().click()
+  await get('panel').waitFor({state:'hidden'})
+  await page.setViewportSize({width:1152,height:810})
+  for(const [key,label] of [['gala','3D pip'],['navel','Species seed'],['zelkova',null],['apple-fuji','3D pip']]){
+    const v=varieties.find(v=>v.key===key)
+    await click('atlas')
+    await get('librarySearch').fill(v.name)
+    await root.locator('[data-variety="'+key+'"]').click()
+    await get('name').filter({hasText:v.name}).waitFor()
+    await click('atlas')
+    await check(get('panel'),v.name,key)
+    await click('dismiss')
+    await inspect.click()
+    await study(key,label)
+    await click('dismiss')
+  }
+  await click('compare')
+  await inspect.click()
+  assert.equal(await root.locator('.inspect-season').count(),2)
+  await root.locator('[data-event^="1:"]').first().click()
+  await get('panel').waitFor({state:'hidden'})
+  await visit(varieties.find(v=>v.key==='corylusColurna'),true)
+  await click('atlas')
+  await check(get('panel'),'Turkish hazel','embedded')
+  await click('dismiss')
+  await click('notes')
+  await study('corylusColurna','3D nut')
+  await page.keyboard.press('Escape')
+  await get('panel').waitFor({state:'hidden'})
+  await click('back')
+  await root.waitFor({state:'detached'})
+  assert.deepEqual(issues,[])
+  console.log('Both indexes, seed previews, study facts and season shortcuts passed')
+}
+
 try{
+  if(mode==='indexes'||mode==='all')await indexes()
   if(mode==='angles')await angles()
   if(mode==='flight')await flightReview()
   if(mode==='release')await releaseReview()
@@ -834,13 +999,22 @@ try{
     for(const v of varieties)await review(v,true)
   }
   if(mode==='plates'){
-    for(const v of varieties.filter(v=>v.profile)){
+    // A named cultivar can use a legacy station climate as well as a
+    // regional profile. Select by stable study key, independent of climate.
+    const start=process.env.FROM?varieties.findIndex(x=>x.key===process.env.FROM):0
+    assert.ok(start>=0,'Unknown FROM study')
+    for(const v of varieties.slice(start)){
+      if(process.env.ONLY&&!process.env.ONLY.split(',').includes(v.key))continue
+      if(process.env.MISSING==='1'&&existsSync(new URL('../plates/'+v.key+'.webp',import.meta.url)))continue
+      if(process.env.RESUME==='1'&&existsSync(resolve(plates,v.key+'.webp')))continue
       await visit(v,false)
       writeFileSync(resolve(plates,v.key+'.webp'),await render())
+      console.log('Captured',v.key)
     }
   }
   if(mode==='bench')await benchmark()
   if(mode==='navigation'||mode==='all')await navigation()
+  if(mode==='cultivars'||mode==='all')await cultivars()
   if(mode==='journey'||mode==='all')await journey()
   if(mode==='inspection'||mode==='all')await inspection()
   if(mode==='camera'||mode==='all')await camera()

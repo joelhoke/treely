@@ -1,3 +1,4 @@
+import {forms,template} from '../engine/expansion/forms.js'
 import {clamp,mix,smooth,type Branch,type Model} from '../engine/index.js'
 import type {Form} from '../engine/registry.js'
 
@@ -27,7 +28,7 @@ const knobs=type('knobs',.16,1.6,.012,.14)
 
 // Appearance is independent of the source of the photographic grain. Shared
 // habits use the same parameters, never the same seed or material coordinates.
-export const profiles:Record<Form,BarkProfile>={
+const surfaces={
   pine:type('plates',.28,1.49,.084,.12),ginkgo:split,maple:scale,
   sequoia:type('fibrous',.57,7,.118,.102),palm,spruce:scale,araucaria:block,larch:split,
   oak:split,birch:sheet,willow:split,baobab:smoothSkin,thorn:split,dragon:fine,kapok:smoothSkin,
@@ -60,6 +61,9 @@ export const profiles:Record<Form,BarkProfile>={
   pepper:split,khejri:split,frankincense:type('paper',.21,.9,.05,.148),canaryPine:block,
   phantom:ribbon,breadfruit:fine,lychee:scale,durian:scale,starfruit:fine,tamarind:split,
   cinnamon:fine,clove:fine,persimmon:block
+}
+export const profiles:Record<Form,BarkProfile>={...surfaces,
+  ...Object.fromEntries(Object.entries(forms).map(([id,t])=>[id,surfaces[t.bark]])) as Record<keyof typeof forms,BarkProfile>
 }
 
 // Hashing an axis identity avoids coupling bark to any of the engine's RNGs.
@@ -112,7 +116,7 @@ export interface Skin {
 
 // Linear reflectance relative to the material's pale underlying bark.
 export function youngBark(form:Form):[number,number,number]{
-  switch(form){
+  switch(template(form)?.bark??form){
     case 'sycamore':return [.29,.304,.223]
     case 'paperBirch':return [.34,.224,.168]
     case 'rainbow':return [.36,.47,.19]
@@ -127,7 +131,7 @@ const ages=[
 // The field is sampled once, on the full-grown, unwound axis. Pigment and
 // elevation share boundaries. Visibility during growth is evaluated separately.
 export function barkField(m:Model,b:Branch,g:Grain){
-  const form=m.species.form,p=profiles[form],k=g.k
+  const form=template(m.species.form)?.bark??m.species.form,p=profiles[form],k=g.k
   const radius=b.radius[b.order?0:2]
   const n=clamp(Math.round(2*Math.PI*radius/p.width),3,b.order?6:form==='sequoia'?28:23)
   const period=(p.structure==='rings'?p.width:2*Math.PI*radius/n)*p.aspect

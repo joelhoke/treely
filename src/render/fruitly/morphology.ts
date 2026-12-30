@@ -1,4 +1,14 @@
-import type {Frame} from '../../engine/fruitly/index.js'
+import type {Frame,Variety} from '../../engine/fruitly/index.js'
+import type {Profile} from '../../engine/fruitly/profiles.js'
+
+// A canopy needs the same contour without loading a weather archive or
+// constructing a full development history for each neighboring fruit.
+export type ContourInput={
+  wilt:number
+  h:Pick<Frame['h'],'phase'|'skinPhase'|'skew'> & {
+    v:Pick<Variety,'kind'|'key'> & {profile?:Pick<Profile,'shape'|'depth'|'seeds'|'surface'|'structure'>}
+  }
+}
 import {smooth} from '../../engine/tree.js'
 import {undulation} from './microstructure.js'
 
@@ -33,14 +43,14 @@ export function calyxPoint(u:number,v:number,phase:number,colors:number[]):[numb
 
 // The two walls meet along a curved axis on a hook or a flattened pod.
 // Measure both the thickness of a valve and its longitude from this axis.
-export function podAxis(f:Frame,y:number){
+export function podAxis(f:ContourInput,y:number){
   const shape=f.h.v.profile!.shape
   return .04*f.h.skew*y+(shape==='hook'?.172*y*y-.047:
     shape==='beaded'||shape==='flat'?.12*(y*y-.5):f.h.v.kind==='sausage'?.095*y*y-.04:0)
 }
 // Coordinates in units of mature width, length, width. Frame dimensions
 // are applied by the specimen. Never sample time in the surface field.
-export function contour(f:Frame,a:number,y:number,detail=false):[number,number,number]{
+export function contour(f:ContourInput,a:number,y:number,detail=false):[number,number,number]{
   const {phase,v,skinPhase}=f.h,p=v.profile!
   const s=sqrt(Math.max(0,1-y*y)),angle=a-phase
   let r=s,x=0,depth=p.depth,b=y*.5
@@ -92,13 +102,51 @@ export function contour(f:Frame,a:number,y:number,detail=false):[number,number,n
     case 'cone':r=pow(s,.88)*(1+.26*y);break
     case 'oval':r=pow(s,.87);break
   }
+  // Depress the stem and flower poles independently. The pedicel and
+  // style bases sample this same contour and stay seated as it grows.
+  const upper=Math.max(0,y),lower=Math.max(0,-y)
+  switch(v.kind){
+    case 'prunusCerasus':
+    case 'prunusSerotina':
+      r=pow(s,.86)*(1+.084*y-.049*pow(Math.max(0,cos(angle)),94))
+      b+=.024*lower**18-(v.kind==='prunusCerasus'?.127:.064)*upper**18
+      break
+    case 'pyrusPyrifolia':
+      r=pow(s,.82)*(1+.023*cos(5*angle+.16*y)*y*y-.023*y)
+      b+=.087*lower**17-.113*upper**16
+      break
+    case 'cydoniaOblonga':
+      r*=1+.045*cos(5*angle+.27*y)+.022*cos(2*angle+y)
+      b+=.088*lower**11-.034*upper**12
+      break
+    case 'citrusLimon':
+    case 'citrusMedica':
+      r*=.98+.031*y+.018*cos(6*angle+y)
+      b-=(v.kind==='citrusLimon'?.074:.05)*lower**28
+      if(v.kind==='citrusMedica')r*=1+.043*sin(12*angle+3*y+.52*sin(8*y+angle))
+      break
+    case 'citrusMaxima':
+      r*=.99-.108*y-.03*y*y
+      break
+    case 'citrusReticulata':
+      b+=.042*lower**17-.048*upper**15
+      r*=1+.015*cos(10*angle+.38*y)*y*y
+      break
+    case 'phoenixDactylifera':
+      r*=1+.016*cos(18*angle+.65*sin(4*y+angle))+.012*sin(11*angle+5*y)
+      break
+    case 'asiminaTriloba':
+      x+=.097*y*y-.034
+      r*=1-.08*y+.016*cos(3*angle)
+      break
+  }
   if(v.kind==='pomegranate')[r,b]=pomegranateProfile(angle,y,phase)
   if(v.kind==='money')r=pow(s,1.12)*(.96-.14*y+.049*cos(5*angle-.46*y))
   if(v.kind==='horse')r=pow(s,.89)*(1-.034*pow(.5+.5*cos(3*angle+.21*y),22))
   if(v.kind==='palm')r=pow(s,.95)*(1-.12*y-.035*cos(3*angle))
   if(v.kind==='jackfruit')r=pow(s,.59)*(.964-.062*y+.016*sin(6*angle+2*y))
   // Leave the distal end for rimu's exposed seed, as in Treely's organ view.
-  if(v.kind==='rimu')b=.15+.7*b
+  if((p.structure??v.kind)==='rimu')b=.15+.7*b
   const ripple=.012*sin(3*a+phase+2*y)+.009*cos(5*a+phase)-f.wilt*.028*cos(15*a+4*y)
   r*=.5+s*ripple
   x+=podAxis(f,y)

@@ -174,8 +174,8 @@ export function canopy(preview:Preview){
     get flowering(){const f=preview.frame;return !!f&&f.day<f.h.set}}
 }
 
-export async function treeFruit(model:Model){
-  const preview=await closeup(model),layer=canopy(preview)
+export async function treeFruit(model:Model,study?:URLSearchParams){
+  const preview=await closeup(model,study),layer=canopy(preview)
   const view=projection(),center=new Vector3()
   let previous:ReturnType<Preview['update']>,fine=false
   function detail(camera:PerspectiveCamera,height:number,focus:boolean){

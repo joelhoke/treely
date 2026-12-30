@@ -411,19 +411,22 @@ export function dressSurface(material:T.MeshStandardMaterial,f:Frame,cells:T.Dat
   const special=part==='Split edge'&&v.kind==='pomegranate'?'TORN_RIND':
     part==='Bite'||part==='Split edge'?'BITE':part==='Calyx'&&v.kind==='pomegranate'?'SKIN_WOOD':
     (part==='Partition'||part==='Pulp chamber')&&v.kind==='pomegranate'?'MEMBRANE':
+    part==='Seed wing'?'SKIN_SILK':
     part==='Nut'||part==='Receptacle'||part==='Socket lining'?'CORK':
     ['Nut shell','Pip','Seed coat','Exposed seed','Scale seed'].includes(part)?'NUT_COAT':
     ['Aril','Blue aril','Mace','Liquid'].includes(part)?'ARIL':
     ['Cup lining','Pod lining','Floss','Dry pulp'].includes(part)?'SKIN_VELVET':
-    v.profile?.anatomy==='multiple'&&!part?'CELL_RIND':undefined
+    v.profile?.anatomy==='citrus'&&!inner&&!part?'ORANGE':
+    (v.profile?.anatomy==='multiple'||v.profile?.anatomy==='syncarp')&&!part?'CELL_RIND':undefined
   const mode=special??(inner?'CARPEL':!finish||v.kind==='pomegranate'?v.kind.toUpperCase():finish==='wax'?'CHERRY':finish==='grain'?'APPLE':'SKIN_'+finish.toUpperCase())
+  const russet=v.key==='russet'||v.key==='pear-bosc'||v.key==='pyrusPyrifolia-hosui'
   const ruby=part==='Aril'&&v.kind==='pomegranate'
-  const prefix='#define '+mode+'\n'+(special&&part?'#define CARPEL\n':'')+(!inner&&v.key==='russet'?'#define RUSSET\n':'')+
+  const prefix='#define '+mode+'\n'+(special&&part?'#define CARPEL\n':'')+(!inner&&russet?'#define RUSSET\n':'')+
     (bruise?'#define FALLEN_FRUIT\n':'')+(ruby?'#define RUBY\n':'')+(split?'#define SPLIT_SHELL\n':'')+(!inner&&!part?'#define PEEL\n':'')
   material.onBeforeCompile=s=>{
     if(bruise)s.uniforms.bruise={value:bruise}
     Object.assign(s.uniforms,{cells:{value:cells},phase:{value:inner?f.h.phase:f.h.skinPhase},radiusMM:{value:f.width*.5},
-      swell:{value:f.swell},ripeness:{value:f.ripe},lenticel:{value:v.key==='granny'?1.17:v.key==='russet'?.82:1}})
+      swell:{value:f.swell},ripeness:{value:f.ripe},lenticel:{value:v.key==='granny'?1.17:v.kind==='pyrusPyrifolia'?1.34:russet?.82:1}})
     s.vertexShader=(split?'attribute vec3 closed;\n':'')+'varying vec3 fruitPoint;\n'+
       s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfruitPoint='+(split?'closed':'position')+'*2.;')
     s.fragmentShader=prefix+grainGLSL+peelGLSL+s.fragmentShader

@@ -1,3 +1,4 @@
+import {leafForm} from '../engine/expansion/forms.js'
 /// <reference types="@webgpu/types" preserve="true" />
 import * as T from 'three'
 import {parentOpacity} from './rootWindow.js'
@@ -72,7 +73,7 @@ export interface DrawOptions {
 export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, compact=false,dispersalPacing='physical',preloadSpecies}:
   {interactive?:boolean,compact?:boolean,dispersalPacing?:DispersalPacing,preloadSpecies?:string}={}) {
   let disposed=false
-  const ready=preloadShoots(preloadSpecies===undefined?undefined:getSpecies(preloadSpecies).form)
+  const ready=preloadShoots(preloadSpecies===undefined?undefined:leafForm(getSpecies(preloadSpecies).form))
   async function whenReady(){
     await ready
     while(!disposed&&shape){

@@ -1,3 +1,4 @@
+import type {Habit} from './cultivars.js'
 import {alternateRoot} from './rootOrigins.js'
 import {enclosedFlowers} from './traits.js'
 import {displays} from './reproduction.js'
@@ -117,8 +118,8 @@ function profile({id,scientific,name,form,region,family,leaf,description,values,
   return { id,aliases,nativeRegion:region,islands,islandEndemic:endemic,houseplant,location,foliage,scientific,name,form,region,family,leaf,description,funFact:funFacts[form],
     height,width,diameter,base,count,orders,angle,dominance,leafLength,leafWidth,colors,refs,survey,params,origin,rootOrigin,display }
 }
-export type Species = ReturnType<typeof profile>
-export const catalog=registry.map(profile)
+export type Species = ReturnType<typeof profile> & {treeVariety?:string,habit?:Habit}
+export const catalog:Species[]=registry.map(profile)
 export function getSpecies(id:string):Species {
   const p=catalog.find(v=>v.id===id)
   if (!p) throw new RangeError('Unknown species '+id)

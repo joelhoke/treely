@@ -1,4 +1,14 @@
-import { enclosedFlowers,fullLeaf, mix, seasonStops, smooth, type ReplayTiming, type Species } from './engine/index.js'
+import { enclosedFlowers,fullLeaf, fruitDevelopment, mix, seasonStops, smooth, type ReplayTiming, type Species } from './engine/index.js'
+
+// Invert studyStage for the attached, scrub-able part of a Fruitly study.
+// Cones and establishment-only organs have a single mature view in Treely.
+export function seasonForStudy(p:Species,position:number){
+  if(!p.display||p.display.bloom==='cone'||!Number.isFinite(position)||position>=6)return seasonStops[2]
+  const at=Math.max(0,position)
+  const stops=[.04,.155,.18,.255,fruitDevelopment(p,.39).drupe?.346:.353,.451,.624]
+  const i=Math.floor(at)
+  return mix(stops[i],stops[i+1],at-i)
+}
 
 // Give a small kernel time to clear its capsule, paying back the delay
 // before the final descent. The last 35% and all rebounds run on the
@@ -62,7 +72,7 @@ export function stageTransition(from:number,to:number){
 export function floweringStage(tree:Species,maturity:number){
   if(!tree.display||tree.display.bloom==='cone')return
   const ramp=(a:number,b:number)=>smooth((maturity-a)/(b-a))
-  const enclosed=enclosedFlowers(tree.form)
+  const pollination=enclosedFlowers(tree.form)||tree.display.petals===0
   const [bloom,set,ripe]=seasonStops
   if(maturity<=.55)return {season:mix(fullLeaf,1.04,ramp(.38,.55))%1}
   if(maturity<.8)return {
@@ -72,7 +82,7 @@ export function floweringStage(tree:Species,maturity:number){
   if(tree.display.kind==='none')return {season:mix(bloom,set,ramp(.8,.96)),label:maturity<.89?'Flower fall':undefined}
   if(maturity<.91){
     const season=mix(bloom,set,ramp(.8,.91))
-    return {season,label:season<.184?'Bloom':season<.277?(enclosed?'Pollination':'Petal fall'):'Fruit set'}
+    return {season,label:season<.184?'Bloom':season<.277?(pollination?'Pollination':'Petal fall'):'Fruit set'}
   }
   const season=mix(set,ripe,ramp(.91,.99))
   return {season,label:maturity===1?undefined:season<.45?'Fruit set':season<.624?'Ripening':'Ripe fruit'}

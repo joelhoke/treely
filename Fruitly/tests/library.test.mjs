@@ -8,6 +8,8 @@ import {availableYears,climate,cohorts,dayForStage,develop,example,individual,la
   prepareWeather,sample,speciesId,stageAt,taxonomy,varieties,version,weatherAt,weatherVersion} from '../../src/engine/fruitly/index.ts'
 import {synthetic,windows,yearsNeeded} from '../../src/engine/fruitly/regional.ts'
 import {cropHistory,focusedMember,memberHistory,orchardSites,sampleCrop} from '../../src/engine/fruitly/crop.ts'
+import {fruitFacts,fruitFact} from '../facts/index.ts'
+import {withRelease} from '../../src/engine/fruitly/release.ts'
 import {legacySpecimen} from '../attachment.ts'
 import {randomSource} from '../../src/engine/tree.ts'
 import {comparison,defaultSeason,latestHarvest,timeline} from '../season.ts'
@@ -33,14 +35,24 @@ const ripe=async v=>{
 test('Treely coverage is exhaustive, with no duplicate keys or accidental seed-only studies',()=>{
   assert.equal(new Set(varieties.map(v=>v.key)).size,varieties.length)
   assert.equal(legacyVarieties.length,10)
-  assert.equal(varieties.length,167)
+  assert.equal(varieties.length,495)
+  assert.equal(varieties.filter(v=>v.studyKind==='species').length,398)
+  assert.equal(varieties.filter(v=>v.studyKind==='cultivar').length,97)
   assert.deepEqual(catalog.filter(p=>!supportsStudy(p.form)).map(p=>p.form).sort(),['araucaria','ginkgo','lomatia'])
   const eligible=catalog.filter(p=>supportsStudy(p.form))
   assert.deepEqual(new Set(varieties.map(v=>v.kind)),new Set(eligible.map(p=>p.form)))
-  assert.equal(eligible.length,157)
+  assert.equal(eligible.length,405)
+  const additions=catalog.slice(160)
+  assert.equal(additions.length,248)
+  for(const p of additions){
+    const standard=varieties.filter(v=>v.kind===p.form&&v.studyKind==='species')
+    assert.equal(standard.length,1,p.id)
+    assert.equal(standard[0].key,p.form)
+    assert.ok(standard[0].profile)
+  }
   assert.equal(eligible.filter(p=>!p.display).length,18)
   const cones=eligible.filter(p=>p.display?.bloom==='cone'||['pine','spruce','sequoia','larch'].includes(p.form))
-  assert.equal(cones.length,23)
+  assert.equal(cones.length,51)
   assert.deepEqual(new Set(extra.filter(v=>v.profile.cone).map(v=>v.kind)),new Set(cones.map(x=>x.form)))
   for(const v of varieties){
     const p=eligible.find(p=>p.form===v.kind)
@@ -48,6 +60,54 @@ test('Treely coverage is exhaustive, with no duplicate keys or accidental seed-o
     assert.ok(v.source&&v.note&&labels[v.kind]&&taxonomy[v.kind])
     assert.ok(v.width>0&&v.aspect>0)
   }
+})
+test('Every study has a distinct fruit fact, its own source and a separate tree fact',()=>{
+  assert.deepEqual(Object.keys(fruitFacts).sort(),varieties.map(v=>v.key).sort())
+  const facts=new Set()
+  for(const v of varieties){
+    const {text,sourceTitle,sourceUrl}=fruitFact(v)
+    assert.ok(text.trim()&&sourceTitle.includes(v.name),v.key)
+    assert.equal(new URL(sourceUrl).protocol,'https:',v.key)
+    assert.notEqual(text,v.note,v.key)
+    assert.notEqual(text,catalog.find(p=>p.form===v.kind).funFact.text,v.key)
+    assert.ok(!facts.has(text),v.key)
+    facts.add(text)
+  }
+})
+test('Turkish hazel cups hold all three nuts from set through opening and release them only at separation',async()=>{
+  const v=byKey('corylusColurna')
+  await prepareWeather(v)
+  const season={place:locations(v.kind)[0],year:2019,weatherSeed:null}
+  const h=develop(v,climate(v,season),individual(2981634210,0))
+  assert.equal(h.reason,null)
+  assert.equal(h.seeds,3)
+  // Intersect both solids across the seated shoulder in the shared local
+  // frame. A gap between shell and cup is visible even when viewed edge on.
+  const ray=new T.Raycaster(new T.Vector3(1,.15,0),new T.Vector3(-1,0,0))
+  const material=new T.MeshBasicMaterial({side:T.DoubleSide})
+  const surface=mesh=>ray.intersectObject(new T.Mesh(mesh.geometry,material))
+    .map(hit=>hit.point.x).filter(x=>x>0)
+  for(const stage of [3,3.5,4.5,5.5,6,6.8,7]){
+    const study=specimen(sample(h,dayForStage(h,stage)),maps,cut,true)
+    const parts=name=>study.tissues.filter(t=>t.mesh.name===name).map(t=>t.mesh)
+    const cups=parts('Cup'),nuts=parts('Nut shell')
+    assert.equal(cups.length,3)
+    assert.equal(parts('Husk bracts').length,3)
+    assert.equal(nuts.length,stage===7?0:3)
+    assert.equal(parts('Kernel').length,nuts.length)
+    nuts.forEach((nut,i)=>{
+      const cup=cups[i]
+      assert.ok(cup.position.equals(nut.position)&&cup.quaternion.equals(nut.quaternion)&&cup.scale.equals(nut.scale))
+      const wall=surface(cup),[shell]=surface(nut)
+      assert.ok(shell>=Math.min(...wall)&&shell<Math.max(...wall),'Unseated nut '+i+' at '+stage)
+    })
+    study.dispose()
+  }
+  material.dispose()
+  const released=specimen(withRelease(sample(h,h.release),1),maps,cut,true)
+  assert.deepEqual([...released.freed.active].map(o=>o.name),['Nut shell','Seed scar'])
+  assert.equal(released.tissues.filter(t=>t.mesh.name==='Kernel').length,1)
+  released.dispose()
 })
 test('Sparse archive comparisons never confuse a gap with a failed season',()=>{
   assert.deepEqual(windows([2018,2020,2021,2024],2),[2020])
@@ -143,11 +203,24 @@ for(const v of extra)test(v.key+' · weather, stages, site, crop, replay and sec
   const f=sample(h,h.ripe),model=specimen(f,maps,cut,false,1,true)
   assert.ok(model.contact.length>0)
   assert.ok(model.tissues.some(t=>t.layer>0&&t.layer<9))
+  // Every outer wall uses the detailed volume shader. A cone or moving
+  // valve may have no continuous "Skin" so inspect its actual walls.
+  const exteriors=model.tissues.filter(t=>!t.layer&&t.mesh.name!=='Leaf')
+  assert.ok(exteriors.length,v.key)
+  for(const material of new Set(exteriors.map(t=>t.mesh.material))){
+    assert.match(material.customProgramCacheKey(),/^fruitly-relief-#define /,v.key)
+    const shader={vertexShader:'',fragmentShader:'',uniforms:{}}
+    material.onBeforeCompile(shader)
+    assert.ok(shader.uniforms.cells.value===maps.cells,v.key)
+  }
   for(const plane of [cut,{...cut,tilt:90},{tilt:26,rotation:34,depth:.08},cut]){
     model.moveCut(plane);model.updateCut()
     const faces=model.head.children.filter(x=>x.name.endsWith(' · section'))
     assert.ok(faces.length>0,v.key+' '+JSON.stringify(plane))
     for(const face of faces){
+      assert.equal(face.material.defines.DETAIL,1,v.key)
+      assert.ok(face.material.uniforms.cells.value===maps.cells,v.key)
+      assert.equal(face.material.uniforms.phase.value,h.phase,v.key)
       const vertices=face.geometry.getAttribute('position')
       const point=new T.Vector3().fromBufferAttribute(vertices,0)
       assert.ok(Math.abs(direction(plane).dot(point)-plane.depth*f.width/2)<.002)
@@ -573,4 +646,145 @@ test('Detailed fibers and adjoining cells are consistent across close-up placeme
   const h=await ripe(byKey('fantasia')),o=specimen(sample(h,h.ripe),maps,null,true)
   assert.ok(!o.head.getObjectByName('Down'))
   o.dispose()
+})
+
+test('A tree grown as a selection can only carry its matching crop',()=>{
+  const v=byKey('juglansRegia-sexton')
+  const tree=generateTree({species:speciesId[v.kind],treeVariety:v.key,seed:42})
+  assert.ok(orchardSites(tree,v,0).length)
+  for(const other of ['juglansRegia-chandler','juglansRegia','caryaIllinoinensis-pawnee'])
+    assert.throws(()=>orchardSites(tree,byKey(other),0),/Incompatible tree/)
+})
+
+test('Pecan shucks, walnut hulls and almond hulls open around a detailed nut',async()=>{
+  for(const [key,n] of [['juglansRegia-chandler',2],['caryaIllinoinensis-pawnee',4],['caryaOvata',4],['prunusAmygdalus-mission',2]]){
+    const h=await ripe(byKey(key))
+    for(const t of [6,6.8,7]){
+      const o=specimen(sample(h,dayForStage(h,t)),maps,cut,true)
+      const count=name=>o.tissues.filter(x=>x.mesh.name===name).length
+      assert.equal(count('Valve'),n,key)
+      assert.equal(count('Nut shell'),t<7?1:0,key)
+      assert.equal(count('Kernel'),t<7?1:0,key)
+      if(t<7){
+        const shell=o.head.getObjectByName('Nut shell')
+        assert.ok(shell.geometry.attributes.position.count>7000,key)
+        assert.ok(o.head.getObjectByName('Kernel · section'),key)
+        assert.match(shell.material.customProgramCacheKey(),/NUT_COAT/,key)
+      }
+      o.dispose()
+    }
+  }
+})
+
+test('Citrus retains the section shader, pith depth, seed seats and juice sacs of each form',async()=>{
+  const fills={}
+  for(const key of ['citrusLimon','citrusMedica','citrusMaxima-hirado-buntan','citrusReticulata','citrusAustralasica',
+    'citrusAurantiifolia','orange-cara-cara','orange-tarocco']){
+    const h=await ripe(byKey(key)),f=sample(h,h.ripe),o=specimen(f,maps,cut,true)
+    const parts=name=>o.tissues.filter(x=>x.mesh.name===name).map(x=>x.mesh)
+    assert.match(parts('Skin')[0].material.customProgramCacheKey(),/ORANGE/,key)
+    assert.equal(parts('Pith').length,1,key)
+    assert.equal(parts('Segment').length,h.sectors,key)
+    assert.equal(parts('Segment membrane').length,h.sectors,key)
+    assert.equal(parts('Juice sacs').length,h.sectors,key)
+    const seed=h.v.kind==='orange'?'Orange':'Citrus'
+    assert.equal(parts(seed+' seed').length,h.seeds,key)
+    assert.equal(parts(seed+' kernel').length,h.seeds,key)
+    assert.equal(parts('Navel segment').length>0,key==='orange-cara-cara',key)
+    fills[key]=parts('Citrus axis')[0].scale.x/f.width
+    const faces=o.head.children.filter(m=>m.name==='Juice sacs · section')
+    assert.ok(faces.some(m=>m.material.defines.JUICE&&m.material.defines.DETAIL),key)
+    if(key==='citrusAustralasica'){
+      const vesicles=parts('Juice sacs')[0].instanceMatrix.array
+      assert.ok(vesicles.length>0)
+      for(let j=0;j<vesicles.length;j+=16){
+        assert.equal(vesicles[j],vesicles[j+5])
+        assert.equal(vesicles[j],vesicles[j+10])
+      }
+    }
+    o.dispose()
+  }
+  assert.ok(fills.citrusMedica<fills['citrusMaxima-hirado-buntan'])
+  assert.ok(fills['citrusMaxima-hirado-buntan']<fills.citrusReticulata)
+})
+
+test('Loquat, pawpaw, star apple and persimmon use the documented seed arrangements',async()=>{
+  for(const key of ['eriobotryaJaponica','asiminaTriloba','chrysophyllumCainito','diospyrosVirginiana']){
+    const h=await ripe(byKey(key)),f=sample(h,h.ripe),o=specimen(f,maps,cut,true)
+    const parts=name=>o.tissues.filter(x=>x.mesh.name===name).map(x=>x.mesh)
+    const seeds=parts(key==='eriobotryaJaponica'?'Pip':'Seed coat')
+    assert.equal(seeds.length,h.seeds,key)
+    assert.equal(parts('Kernel').length,h.seeds,key)
+    if(key==='eriobotryaJaponica')assert.ok(seeds.every(s=>s.scale.x>f.width*.23))
+    if(key==='chrysophyllumCainito')assert.equal(parts('Seed chamber').length,h.seeds)
+    if(key==='asiminaTriloba'){
+      const sides=seeds.map(s=>Math.sign(s.position.x*Math.cos(h.phase)+s.position.z*Math.sin(h.phase)))
+      assert.ok(sides.slice(1).every((side,i)=>side!==sides[i]))
+    }else assert.ok(seeds.every(s=>s.position.y===0))
+    o.dispose()
+  }
+})
+
+test('New fruit uses the same close-up materials and cut detail as its original counterparts',async()=>{
+  for(const [part,reference,...keys] of [
+    ['Skin','gala','apple-honeycrisp','apple-fuji','pyrusPyrifolia'],
+    ['Skin','regina','cherry-bing','cherry-stella','prunusCerasus'],
+    ['Skin','redhaven','prunusArmeniaca','prunusMume'],
+    ['Skin','navel','orange-cara-cara','orange-tarocco','citrusLimon','citrusMaxima'],
+    ['Skin','fuyu','diospyrosVirginiana'],
+    ['Skin','forari','annonaCherimola'],
+    ['Skin','oak','quercusAlba'],
+    ['Valve','chestnut','castaneaMollissima'],
+    ['Cone scale','spruce','piceaSitchensis']
+  ]){
+    let program,vertices
+    for(const key of [reference,...keys]){
+      const v=byKey(key),h=await ripe(v),f=sample(h,h.ripe)
+      const model=specimen(f,maps,cut,true)
+      const mesh=model.tissues.find(t=>t.mesh.name===part).mesh
+      const signature=mesh.material.customProgramCacheKey()
+      if(key===reference){
+        program=signature
+        vertices=mesh.geometry.attributes.position.count
+      }
+      assert.equal(signature,program,key)
+      assert.equal(mesh.geometry.attributes.position.count,vertices,key)
+      if(part==='Skin'){
+        assert.ok(mesh.material.map===maps.body.pigment,key)
+      }
+      const sections=model.head.children.filter(x=>x.name.endsWith(' · section'))
+      assert.ok(sections.length>0,key)
+      assert.ok(sections.every(x=>x.material.defines.DETAIL&&x.material.uniforms.cells.value===maps.cells),key)
+      model.dispose()
+    }
+  }
+})
+
+test('Berry seeds follow the parent dimensions and fit inside distinct sectors',async()=>{
+  const kinds=['syzygiumJambos','syzygiumCumini','syzygiumSamarangense','manilkaraZapota','lucumaCampechiana',
+    'lucumaBifera','eugeniaUniflora','arengaPinnata','canangaOdorata','pimentaDioica','ilexOpaca',
+    'madhucaLongifolia','lumaApiculata','cordylineAustralis','dracaenaDraco']
+  for(const v of varieties.filter(v=>kinds.includes(v.kind))){
+    const h=await ripe(v),f=sample(h,h.ripe),o=specimen(f,maps,{...cut,tilt:90},true)
+    const seeds=o.tissues.filter(t=>t.mesh.name==='Seed coat').map(t=>t.mesh)
+    assert.equal(seeds.length,h.seeds,v.key)
+    assert.equal(o.head.children.filter(t=>t.name==='Kernel · section').length,h.seeds,v.key)
+    const parent=catalog.find(p=>p.form===v.kind)
+    for(const [i,seed] of seeds.entries()){
+      assert.ok(Math.abs(seed.scale.y/f.height*v.width*v.aspect-parent.origin.mm)<1e-6,v.key)
+      const positions=seed.geometry.getAttribute('position'),point=new T.Vector3()
+      seed.updateMatrix()
+      for(let j=0;j<positions.count;j++){
+        point.fromBufferAttribute(positions,j).applyMatrix4(seed.matrix)
+        const x=point.x/f.width,y=point.y/f.height,z=point.z/f.width,a=Math.atan2(z,x)
+        const edge=contour(f,a,2*y,true)
+        assert.ok(Math.hypot(x,z)<Math.hypot(edge[0],edge[2]),v.key+' inside peel')
+        if(h.seeds>1){
+          const angle=a-h.phase-i*2*Math.PI/h.seeds
+          assert.ok(Math.cos(angle)>Math.cos(Math.PI/h.seeds),v.key+' separate seed seats')
+        }
+      }
+    }
+    o.dispose()
+  }
 })

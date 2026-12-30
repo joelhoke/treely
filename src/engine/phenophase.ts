@@ -1,3 +1,4 @@
+import {fruitTraits,studyNote} from './fruitly/collection.js'
 import {feedsAfterLanding,feedsOnTree} from './fruitly/release.js'
 import {enclosedFlowers,hasFlight} from './traits.js'
 import {mix,smooth,type Specimen} from './tree.js'
@@ -39,14 +40,14 @@ export function fruitDevelopment(p:Species,season:number){
     phase:season<.04||season>=.301?'Rest':season<.184?'Bloom':'Flower fall',
     note:'Crimson flowers with yellow anthers appear irregularly. No fruit or seed has been recorded.',core:false,drupe:false
   }
-  const cone=d?.bloom==='cone',drupe=stone.includes(f),core=pome.includes(f)
+  const cone=d?.bloom==='cone',drupe=stone.includes(f)||fruitTraits[f]?.anatomy==='stone',core=pome.includes(f)||fruitTraits[f]?.anatomy==='pome'
   const buds=ramp(season,.04,.143),shed=ramp(season,.183,.277)
   const size=cone?.7+.3*ramp(season,.21,.55)*(1-ramp(season,.78,.99)):
     buds*(1-ramp(season,.705,.866))
   const swell=drupe?.44*ramp(season,.2,.346)+.56*ramp(season,.422,.607):ramp(season,.197,.558)
   const ripe=ramp(season,.4,.647)
   const enclosed=enclosedFlowers(f)
-  const phase=cone?'Cones':!size?'Rest':season<.18?(enclosed?'Enclosed flowers':'Bloom'):season<.255?(enclosed?'Pollination':'Petal fall'):
+  const phase=cone?'Cones':!size?'Rest':season<.18?(enclosed?'Enclosed flowers':'Bloom'):season<.255?(enclosed||d?.petals===0?'Pollination':'Petal fall'):
     drupe&&season>=.346&&season<.422?'Pit hardening':season<.451?'Fruit set':season<.624?'Ripening':'Mature fruit'
   let note=season<.18?'Follow a single flower through successful pollination and fruit set.':
     season<.255?'After fertilization, the floral parts wither and the ovary begins to swell.':
@@ -96,6 +97,10 @@ export function fruitDevelopment(p:Species,season:number){
   if(f==='sausage')note='Dark flowers open at night. Long, strong stalks suspend woody fruit below the spreading branches.'
   if(f==='jellyfish'&&season>.27)note='The capsule spreads into a parasol of narrow valves around a central column.'
   if(f==='toromiro')note=season<.255?'Reconstruction from cultivated trees. The broad upper petal forms a banner.':'The growing pod holds a row of hard seeds.'
+  const entry=fruitTraits[f]
+  if(phase==='Pollination'&&!enclosed)note='Pollen reaches the receptive part of a female flower. The ovary begins to swell.'
+  if(entry&&!enclosed&&phase!=='Pit hardening'&&(cone||season>=.255&&size>0))
+    note=studyNote(f,entry.anatomy)
   return {size,shed,swell,ripe,phase,note,core,drupe}
 }
 
@@ -115,6 +120,8 @@ export function replayParent(s:Specimen,t:number):Specimen{
 export function releaseStage(s:Specimen,t:number,timing:ReplayTiming){
   const {form:f,origin:o,display:d}=s.model.species
   const {exposure:e,sinceContact}=releaseMotion(t,timing)
+  const anatomy=fruitTraits[f]?.anatomy
+  const pit=stone.includes(f)||anatomy==='stone',pip=pome.includes(f)||anatomy==='pome'
   const phase=(label:string,note:string)=>({label,note})
   if(t<releaseAt){
     if(d&&d.bloom!=='cone'){
@@ -122,23 +129,25 @@ export function releaseStage(s:Specimen,t:number,timing:ReplayTiming){
       if(at.phase!=='Mature fruit')return phase(at.phase,at.phase==='Rest'?'The next flowering cycle begins on this branch.':at.note)
     }
     if(t>.29&&feedsOnTree(f))return phase('Feeding',f==='cacao'?'Animals bite into the pod on the trunk and feed on the pulp. A bean comes free.':
-      stone.includes(f)?'The flesh is eaten on the tree. The pit stays intact.':'Feeding on the tree frees the seed.')
+      pit?'The flesh is eaten on the tree. The pit stays intact.':'Feeding on the tree frees the seed.')
     if(f==='sycamore')return phase('Breaking up','The dry head breaks apart. Each tiny fruit carries its seed and a tuft of hairs.')
     if(f==='silkFloss')return phase('Silk floss','The capsule opens. Fine white fibers surround the dark seeds.')
     if(f==='sandbox')return phase('Burst','As the capsule dries, its segments spring apart.')
     if(f==='banksia')return phase('Follicle','Two woody lips open to free a winged seed.')
     if(f==='apitong')return phase('Winged fruit','Two long wings grow from the calyx.')
     if(o.kind==='float')return phase('Buoyant fruit','The fruit will travel by water.')
-    if(f==='mangrove')return phase('Vivipary','The young plant grows while still attached to its parent.')
+    if(o.route==='propagule')return phase('Vivipary','The young plant grows while still attached to its parent.')
     if(f==='ginkgo')return phase('Seed coat','The soft outer layer belongs to the seed itself.')
     if(f==='palm')return phase('Coconut','The seed and its fibrous husk descend together.')
     if(f==='traveler')return phase('Open capsule','Three woody sections spread apart, revealing rows of blue arils.')
+    if(anatomy==='fleshyCone')return phase('Fleshy cone',studyNote(f,anatomy))
+    if(anatomy==='husk')return phase('Husk',studyNote(f,anatomy))
     if(d?.bloom==='cone'&&d.whole)return phase('Fleshy cone','A whole seed cone leaves the juniper shoot.')
     if(f==='pine'||d?.bloom==='cone')return phase('Cone','A seed is released from between the scales.')
-    if(f==='oak'||f==='cork')return phase('Acorn','A shallow cup holds the base of the acorn.')
+    if(f==='oak'||f==='cork'||anatomy==='nut')return phase('Acorn','A shallow cup holds the base of the acorn.')
     if(f==='dragon')return phase('Dispersal','A single round seed comes free of the orange fruit.')
     if(f==='brazil')return phase('Dispersal','The heavy, woody fruit carries a whole cluster of seeds.')
-    if(f==='maple')return phase('Dispersal','A single wing extends from one side of the fruit.')
+    if(f==='maple'||o.kind==='samara')return phase('Dispersal','A single wing extends from one side of the fruit.')
     if(o.kind==='cotton')return phase('Dispersal','Fine silky fibers surround the seed.')
     if(aggregates.includes(f))return phase('Aggregate',f==='tulip'?'One winged fruit breaks away from the upright cluster.':'A red-coated seed comes free of the cone-shaped cluster.')
     if(f==='cassia')return phase('Dry pod','Seeds are freed when the tough, chambered pod is broken.')
@@ -156,20 +165,20 @@ export function releaseStage(s:Specimen,t:number,timing:ReplayTiming){
   }
   if(t<contactAt){
     if(f==='cacao')return phase('Bean','A bean leaves the bitten pod on the trunk.')
-    if(feedsOnTree(f)&&stone.includes(f))return phase('Pit','The pit falls with the seed protected inside.')
+    if(feedsOnTree(f)&&pit)return phase('Pit','The pit falls with the seed protected inside.')
     if(o.kind==='cotton')return phase('Falling','The fibers catch the air and slow the fall.')
     if(o.kind==='samara')return phase('Falling','The wing spins around the seed, slowing its descent.')
     if(o.kind==='double')return phase('Falling','Thin wings catch the air and slow the fall.')
     if(timing.wing)return phase('Falling','The thin wing catches the air and slows the falling seed.')
-    if(f==='mangrove')return phase('Falling','A living propagule falls toward the water.')
+    if(o.route==='propagule')return phase('Falling','A living propagule falls toward the water.')
     if(f==='palm')return phase('Falling','The thick husk cushions the seed.')
     if(f==='traveler')return phase('Falling','A dark seed slips from the lower section, still wrapped in its blue aril.')
-    if(f==='oak'||f==='cork')return phase('Falling','The acorn falls clear of its cup.')
+    if(f==='oak'||f==='cork'||anatomy==='nut')return phase('Falling','The acorn falls clear of its cup.')
     return phase('Falling','The seed drops away from the branch.')
   }
-  if(f==='mangrove')return phase('Floating','The buoyant propagule can drift before it tips upright and anchors in mud.')
+  if(o.route==='propagule')return phase('Floating','The buoyant propagule can drift before it tips upright and anchors in mud.')
   if(f==='palm')return phase('Intact husk','The embryo draws on endosperm inside the coconut as the first shoot emerges.')
-  if(f==='oak'||f==='cork')return phase('Acorn','The shell protects the embryo. The root emerges first.')
+  if(f==='oak'||f==='cork'||anatomy==='nut')return phase('Acorn','The shell protects the embryo. The root emerges first.')
   if(o.kind==='samara')return phase('Landing','The wing comes to rest beside the seed.')
   if(o.kind==='cotton')return phase('Landing','The seed settles among its silky fibers.')
   if(f==='cacao')return phase('Landing','A moist bean can germinate soon after release.')
@@ -177,8 +186,8 @@ export function releaseStage(s:Specimen,t:number,timing:ReplayTiming){
   if(f==='dragon')return phase('Landing','The seed rests on the soil. Its first shoot will be a narrow green spear.')
   if(!timing.carrier)return phase('Landing',o.description.split('. ')[0].replace(/\.$/,'')+'.')
   if(feedsAfterLanding(f)&&e>=.64&&e<.88)return phase('Decay','The remaining flesh breaks down around the seed.')
-  if(feedsAfterLanding(f))return phase(e<.64?'Feeding':pome.includes(f)?'Pip':stone.includes(f)?'Pit':'Seed',
-    pome.includes(f)?'Bites expose the core. Follow one pip as it comes free.':stone.includes(f)?'The flesh is eaten after the fruit falls. The pit stays intact.':'Feeding on the fallen fruit frees the seeds.')
+  if(feedsAfterLanding(f))return phase(e<.64?'Feeding':pip?'Pip':pit?'Pit':'Seed',
+    pip?'Bites expose the core. Follow one pip as it comes free.':pit?'The flesh is eaten after the fruit falls. The pit stays intact.':'Feeding on the fallen fruit frees the seeds.')
   if(f==='cassia'||f==='kowhai')return phase('Dry pod','The fallen pod breaks apart and releases its seeds.')
   if(f==='durian')return phase('Rind','The spiny rind splits open, exposing the seeds inside.')
   if(f==='macadamia')return phase('Husk','The husk splits, leaving a hard round shell around the kernel.')

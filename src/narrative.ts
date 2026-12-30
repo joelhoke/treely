@@ -444,7 +444,7 @@ export function growthNote(p:Species,stage:string):string{
       return 'Two seed leaves unfold and begin to catch light.'
     case 'Sapling':case 'Juvenile':case 'Growing':case 'Maturing':case 'Mature':
       return crowns[form][stage]
-    case 'Pollination':return 'A tiny wasp can carry pollen through the fig’s narrow opening.'
+    case 'Pollination':return !enclosedFlowers(form)?'Pollen reaches the female flower.':'A tiny wasp can carry pollen through the fig’s narrow opening.'
     case 'Budding':
       if(enclosedFlowers(form))return 'A hollow receptacle takes shape beside a leaf.'
       if(form==='jabuticaba'||form==='jackfruit')return 'Buds form on the trunk and heavy branches.'

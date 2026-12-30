@@ -72,6 +72,14 @@ async function capture(record:boolean){
 ;($('record') as HTMLButtonElement).disabled=!key
 task('record',()=>capture(true))
 task('compare',()=>capture(false))
+// GLTFLoader owns these decoded bitmaps. Disposing the Three.js
+// texture alone does not close them during long export reviews.
+function disposeMaps(material: {map?:{image?:ImageBitmap,dispose():void},normalMap?:{image?:ImageBitmap,dispose():void}}){
+  for(const texture of [material.map,material.normalMap]){
+    texture?.image?.close?.()
+    texture?.dispose()
+  }
+}
 task('exports',async()=>{
   const loader=new GLTFLoader()
   const full=[...catalog.slice(0,5),catalog[19],catalog[20],catalog[23],catalog[29],...catalog.filter(p=>['pomegranate','fiddle','coco','rambutan','japanese','traveler','aspen','zelkova','lomatia','strangler','whitebark','blackMangrove','barringtonia','dove','silkFloss','bottle','euphrates','breadfruit'].includes(p.form))]
@@ -125,7 +133,7 @@ task('exports',async()=>{
           }
         }
         check(obj.material.isMeshStandardMaterial,'Expected PBR')
-        obj.material.map?.dispose();obj.material.normalMap?.dispose();obj.geometry.dispose();obj.material.dispose()
+        disposeMaps(obj.material);obj.geometry.dispose();obj.material.dispose()
       }
     })
     check(meshes>0,'Visible mesh')
@@ -163,7 +171,7 @@ task('exports',async()=>{
           }
           instances+=obj.count
         }
-        if(obj.isMesh){obj.material.map?.dispose();obj.material.normalMap?.dispose();obj.material.dispose();obj.geometry.dispose()}
+        if(obj.isMesh){disposeMaps(obj.material);obj.material.dispose();obj.geometry.dispose()}
       })
       check(instances>0,'Instanced foliage expected')
       if(atlas)check(blades===4,'Expected one instance batch per leaf tile')
@@ -190,7 +198,10 @@ task('performance',async()=>{
 })
 async function measureFrames(r:ReturnType<typeof createTreeRenderer>,canvas:HTMLCanvasElement,w:number,h:number){
     canvas.style.width=w+'px';canvas.style.height=h+'px';canvas.style.top=-h+'px'
-    for(const p of [...catalog.slice(0,5),catalog[19],catalog[20],catalog[29],...catalog.filter(p=>['willow','cork','kentia','fiddle','coco','traveler','aspen','zelkova','lomatia','strangler','dawn','sycamore','dove','winterThorn','silkFloss','bottle','euphrates','breadfruit'].includes(p.form))]){
+    const only=speciesFilter()
+    const trees=only.length?catalog.filter(p=>only.includes(p.id)):
+      [...catalog.slice(0,5),catalog[19],catalog[20],catalog[29],...catalog.filter(p=>['willow','cork','kentia','fiddle','coco','traveler','aspen','zelkova','lomatia','strangler','dawn','sycamore','dove','winterThorn','silkFloss','bottle','euphrates','breadfruit'].includes(p.form))]
+    for(const p of trees){
       const m=generateTree({species:p.id})
       $('state').innerText=p.name+' · '+w
       const s=m.sample({maturity:1})

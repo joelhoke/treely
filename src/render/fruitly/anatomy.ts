@@ -4,6 +4,8 @@ import {grid,stone} from './geometry.js'
 import {coneScale,sheoak,sweetgum} from './armor.js'
 import {sycamore,banksia} from './heads.js'
 import {skinFibers} from './fibers.js'
+import {hazelCluster} from './hazel.js'
+import {hardShell} from './kernels.js'
 import {valves,nuts,gumCup} from './valves.js'
 import {pulp,cashew,mace,fluff} from './interiors.js'
 import {chambers,crown} from './pomegranate.js'
@@ -29,7 +31,7 @@ export function segmented(f:Frame){
 }
 export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,ball:(n?:number)=>T.BufferGeometry,cupOnly=false){
   const {h,width:w,height:l,progress:t}=f,{v,phase}=h,p=v.profile!
-  const {anatomy:a}=p
+  const {anatomy:a,structure=v.kind}=p
   const z=w*p.depth,grow=ramp(t,0,.54),filled=f.day>=h.set&&h.seeds>0
   const embryo=.15+.85*grow
   const brown=new T.Color('#bdca75').lerp(new T.Color(v.skin),ramp(t,.33,.94))
@@ -51,7 +53,7 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
     radial(seed,ang)
     if(filled&&cut)radial(part('Kernel',x,y,b,dx*size*.78,dy*size*.87,dz*size*.76,'#fbe5a0',6),ang)
   }
-  if(v.kind==='rimu'){
+  if(structure==='rimu'){
     // A naked seed sits clear of the fleshy cone. There is no second,
     // enclosed seed inside the receptacle.
     const d=.29+.71*grow,y=-.174-.166*d
@@ -85,7 +87,7 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
   if(a==='cone'||a==='aggregate'){
     if(v.kind==='sycamore')return sycamore(f,cut,close,add,shape,ball)
     if(v.kind==='sweetgum')return sweetgum(f,cut,close,add,shape,ball)
-    if(v.kind==='banksia')return banksia(f,cut,close,add,shape,ball)
+    if(structure==='banksia')return banksia(f,cut,close,add,shape,ball)
     if(v.kind==='sheoak')return sheoak(f,cut,close,add,shape,ball)
     const tall=v.aspect>1.5,round=p.shape==='round',n=p.seeds
     const axis=a==='cone'?'Cone axis':'Receptacle'
@@ -93,9 +95,9 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
     shell(axis,0,0,0,diam,.974,diam,'#805129',0,'skin')
     if(cut)shell('Core column',0,0,0,diam*.61,.938,diam*.61,'#ddaf6b',1)
     if(f.released&&p.remnant==='axis')return
-    const thin=['larch','spruce','douglas','blackSpruce','redcedar'].includes(v.kind)
-    const block=['cypress','dawn','alerce','redwood','sequoia','yakushima'].includes(v.kind)
-    const woody=a==='cone'?shape('shield'+close,()=>coneScale(thin,block,close)):blade(),bract=v.kind==='douglas'||v.kind==='bristle'
+    const thin=['larch','spruce','douglas','blackSpruce','redcedar'].includes(structure)
+    const block=['cypress','dawn','alerce','redwood','sequoia','yakushima'].includes(structure)
+    const woody=a==='cone'?shape('shield'+close,()=>coneScale(thin,block,close)):blade(),bract=structure==='douglas'||structure==='bristle'
     for(let i=0;i<n;i++){
       const q=(i+.5)/n,y=.44-.88*q,theta=phase+i*2.399963
       const flare=pow(sin(PI*q),round?.47:.64)*(round?1:1+.47*y)
@@ -111,7 +113,7 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
       const ctr=.061+.5*len*cos(tilt)/w,x=cos(theta),b=sin(theta)
       const centerY=l*y+len*.5*(sin(tilt)-sin(initial))
       const shade=brown.clone().multiplyScalar(.86+.24*cos(17*i+h.skinPhase))
-      const name=a==='cone'?'Cone scale':v.kind==='tulip'?'Samara':'Fruit unit'
+      const name=a==='cone'?'Cone scale':structure==='tulip'?'Samara':'Fruit unit'
       radial(add(name,woody,w*x*ctr,centerY,z*b*ctr,len,height,w*width,shade,0,'outer'),theta,tilt)
       if(bract&&close)radial(part('Bract',x*radius,y-.028,b*radius,.14,.036,.062,'#e6b578',0,'outer'),theta,-.65)
       if(filled&&!f.released&&(cut||close)){
@@ -119,7 +121,7 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
         const d=min(size,.86/sqrt(n))*embryo*(.51+.49*flare)
         const r=a==='cone'?.061+len*.38*cos(tilt)/w:ctr+.035
         const center=(centerY+height*(a==='cone'?.164:.33)-len*.12*sin(tilt))/l
-        const red=v.kind==='magnolia'||v.kind==='yulan'
+        const red=structure==='magnolia'||structure==='yulan'
         radial(part('Scale seed',r*x,center,r*b,d,d*w/l*.83,d*.59,red?'#ca3317':coat,1,'inside'),theta,tilt*.6)
         if(cut)radial(part('Kernel',r*x,center,r*b,d*.74,d*w/l*.61,d*.4,'#efce88',2),theta,tilt*.6)
       }
@@ -130,8 +132,10 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
     gumCup(f,cut,close,add,shape,ball)
     return
   }
+  if(v.kind==='corylusColurna'&&segmented(f))return hazelCluster(f,cut,close,add,shape)
   const hinges=segmented(f)&&!(f.released&&p.remnant==='shed')?valves(f,cut,close,add,shape):[]
   if(f.released&&p.remnant==='shed')return
+  if(a==='husk'&&hardShell(f,cut,close,add,shape))return
   if(hinges.length&&a==='husk'&&filled){
     nuts(f,cut,add,shape)
     return
@@ -141,7 +145,7 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
     return
   }
   if(a==='pomegranate')crown(f,close,add,shape)
-  if(v.kind==='persimmon'){
+  if(structure==='persimmon'){
     const sepals=blade()
     for(let i=0;i<4;i++){
       const theta=phase+i*tau/4,r=.152
@@ -165,25 +169,27 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
     if(cupOnly)return
   }
   if(a==='wing'){
-    const n=v.kind==='apitong'?2:v.kind==='cabbage'?13:v.kind==='hornbeam'?3:1
+    const sal=v.kind==='shoreaRobusta',four=v.kind==='combretumImberbe'
+    const n=sal?5:four?4:structure==='apitong'?2:structure==='cabbage'?13:structure==='hornbeam'?3:1
     for(let i=0;i<n;i++){
       const theta=phase+i*tau/n
-      const angle=v.kind==='elm'?0:v.kind==='cabbage'?-.55:-.21
-      const vein=v.kind==='cabbage'?.02:v.kind==='elm'?.962:.56
+      const angle=four||structure==='elm'?0:structure==='cabbage'?-.55:sal?-.41:-.21
+      const vein=structure==='cabbage'?.02:structure==='elm'?.962:sal?.24:four?1:.56
+      const length=sal&&i>2?.43:1
       // The membrane is thin through the depth. Its vein starts at the
       // seed-bearing end, independent of the viewer's direction.
-      const offset=-.27*l*sin(angle)
-      const wing=add('Wing',fine(),offset*cos(theta),.069*l,offset*sin(theta),w*vein,.84*l,.077*z,'#ceb477',0,'outer')
+      const offset=-.27*l*sin(angle)*length
+      const wing=add('Wing',fine(),offset*cos(theta),l*(.069-.28*(1-length)),offset*sin(theta),w*vein,.84*l*length,.077*z,'#ceb477',0,'outer')
       radial(wing,theta,angle)
-      if(close&&v.kind!=='cabbage'&&angle)for(const k of [-1,0,1]){
+      if(close&&structure!=='cabbage'&&angle)for(const k of [-1,0,1]){
         const reach=offset+w*vein*k*.095
-        const rib=add('Wing vein',unit(),reach*cos(theta),.069*l,reach*sin(theta),.021*w,.702*l,.088*z,'#a17d46',0,'outer')
+        const rib=add('Wing vein',unit(),reach*cos(theta),l*(.069-.28*(1-length)),reach*sin(theta),.021*w,.702*l*length,.088*z,'#a17d46',0,'outer')
         radial(rib,theta,angle-.14*k*w/l)
       }
     }
   }
   if(a==='cashew'&&filled)cashew(f,cut,add,shape)
-  if(v.kind==='mangrove'&&filled){
+  if(structure==='mangrove'&&filled){
     const length=1.96*ramp(t,.09,.93)
     if(length>.001){
       const y=-.4-length*.5
@@ -197,7 +203,7 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
       shape('outer fibers',()=>skinFibers(f)),0,0,0,w,l,w,tint,0,'fiber')
   }
   if(p.surface==='spines'&&t>0&&v.kind!=='rambutan'&&!hinges.length&&a!=='multiple'){
-    const horse=v.kind==='horse',n=horse?54:close?335:86
+    const horse=structure==='horse',n=horse?54:close?335:86
     const spikes=shape('point',()=>{
       const colors:number[]=[]
       const g=grid(v.kind==='durian'?5:9,8,(u,q)=>{
@@ -222,7 +228,7 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
       tip.rotateY(theta+.63*sin(17*i))
     }
   }
-  if(!cut&&!segmented(f))return
+  if(a==='citrus'||!cut&&!segmented(f))return
   // Inside an unopened ovary, distinguish the ovules from the kernels,
   // pulp and hard coats that only develop after successful fruit set.
   if(!filled&&a!=='fig'&&a!=='pome'&&a!=='empty'){
@@ -235,12 +241,49 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
   }
   if(a==='pomegranate')return chambers(f,close,add,shape,ball)
   if(filled&&pulp(f,cut,close,add,shape,ball))return
+  if(v.kind==='asiminaTriloba'){
+    for(let i=0;i<h.seeds;i++){
+      const y=.66*(i/max(1,h.seeds-1)-.5),r=i%2?.122:-.122,angle=phase+.05*sin(5*i)
+      seed(r*cos(angle),y,r*sin(angle),.202,.142,.294,angle)
+    }
+    return
+  }
+  if(v.kind==='pouteriaSapota'){
+    seed(0,0,0,.42,.56,.34,phase)
+    return
+  }
+  if(v.kind==='chrysophyllumCainito'||v.kind==='gambeyaAlbida'||v.kind==='borassusFlabellifer'||p.structure==='persimmon'){
+    const star=v.kind==='chrysophyllumCainito'||v.kind==='gambeyaAlbida'
+    const palm=v.kind==='borassusFlabellifer'
+    for(let i=0;i<h.seeds;i++){
+      const angle=phase+i*tau/h.seeds,r=palm?.218:.18,x=r*cos(angle),b=r*sin(angle)
+      if(star)radial(part('Seed chamber',x,0,b,.356,.54,.142,'#fff4da',3),angle)
+      seed(x,0,b,palm?.346:.246,palm?.539:.396,palm?.343:.085,angle)
+    }
+    return
+  }
+  if(a==='berry'&&p.seedWidth&&h.seeds<=7){
+    // Follow the reference seed through each cultivar's different proportions.
+    // Fit opposing faces at the centre and keep each elliptical seed within
+    // its own angular sector. A solitary plum seed needs no such narrowing.
+    const n=h.seeds,length=min(.76,p.seedLength/(v.aspect*v.width))
+    const width=p.seedWidth/v.width,r=n===1?0:n===2?.19:.22
+    const radialSpan=min(width,n===1?.73:.34)
+    const limit=n<3?.47:1.91*sqrt(r*r-.25*radialSpan*radialSpan)*Math.tan(PI/n)
+    const tangentialSpan=n===1?.92*radialSpan:min(width,limit)
+    for(let i=0;i<n;i++){
+      const angle=phase+i*tau/n
+      seed(r*cos(angle),0,r*sin(angle),radialSpan,length,tangentialSpan,angle)
+    }
+    return
+  }
   if(a==='stone'){
-    const stoneWidth=min(.75,max(.24,p.seedLength/v.width*(v.kind==='peach'?.88:.62)))
-    const d=stoneWidth*(1.31-.31*grow),length=min(.78,p.seedLength/(v.width*v.aspect))*1.04
-    const depth=v.kind==='mango'?.52:1
+    const date=v.kind==='phoenixDactylifera'||v.kind==='phoenixCanariensis'
+    const stoneWidth=date?.427:min(.75,max(.24,p.seedLength/v.width*(v.kind==='peach'?.88:.62)))
+    const d=stoneWidth*(1.31-.31*grow),length=date?.69:min(.78,p.seedLength/(v.width*v.aspect))*1.04
+    const depth=structure==='mango'?.52:1
     const color=new T.Color('#dae19c').lerp(new T.Color('#b87a40'),ramp(t,.18,.49))
-    if(v.kind==='mango')add('Stone fiber',shape('fibrous pit',()=>stone(f)),0,0,0,
+    if(structure==='mango')add('Stone fiber',shape('fibrous pit',()=>stone(f)),0,0,0,
       w*d*1.199,l*length*1.109,z*d*1.03*depth,'#ffcf68',2)
     add('Endocarp',shape('stone',()=>stone(f)),0,0,0,w*d,l*length,z*d*.83*depth,color,3)
     shell('Seed coat',0,0,0,d*.58*embryo,length*.76*embryo,d*.48*embryo*depth,coat,4)
@@ -281,13 +324,13 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
       for(const sign of [-1,1])shell('Liquid',sign*.173,0,0,.193,.414,.272,'#d4d6bc',4)
     }
     part('Embryo',.05,.28,0,.083,.099,.088,'#e1cf91',5)
-  }else if(v.kind==='horse'||v.kind==='macadamia'){
-    const horse=v.kind==='horse',d=(horse?.804:.742)*embryo
+  }else if(structure==='horse'||v.kind==='macadamia'){
+    const horse=structure==='horse',d=(horse?.804:.742)*embryo
     shell('Chamber cavity',0,0,0,.824,.829,.824,'#faedc3',2,'hole')
     shell('Nut shell',0,0,0,d,d*.959,d,horse?'#702414':'#80532c',3,'inside')
     if(horse)shell('Seed scar',0,.441*d,0,.54*d,.116*d,.493*d,'#cbad80',4,'inside')
     shell('Kernel',0,0,0,d*(horse?.89:.746),d*(horse?.836:.72),d*(horse?.89:.746),'#fbe0a1',5)
-  }else if(a==='aril'&&v.kind!=='durian'||a==='nut'||a==='husk'&&p.seeds===1||a==='propagule'){
+  }else if(a==='aril'&&p.seeds===1||a==='nut'||a==='husk'&&p.seeds===1||a==='propagule'){
     const single=(a==='aril'?.59:.77)*embryo
     if(a==='aril')shell('Aril',0,0,0,.873,.875,.873,v.kind==='nutmeg'?'#ce371c':'#fffae5',2)
     shell('Endocarp',0,0,0,single,single*.935,single,coat,3)
@@ -315,7 +358,7 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
   }else if(a==='pods'||a==='capsule'){
     const line=a==='pods'&&v.kind!=='guanacaste'||v.aspect>3
     const n=p.seeds
-    const floss=['silkFloss','kapok','aspen','euphrates','willow'].includes(v.kind)
+    const floss=['silkFloss','kapok','aspen','euphrates','willow'].includes(structure)
     // Each tuft has a tapered, rippled outline. Its ridges run along
     // the local axis of the fibers even after the pod starts to split.
     const tuftMesh=floss?shape('floss'+close,()=>grid(close?32:14,close?20:10,(u,q)=>{
@@ -350,7 +393,7 @@ export function structures(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape
       if(v.kind==='cassia'&&i>0)part('Partition',0,y-.43/n,0,.875,.12/n,.875,'#bc9061',3)
       const d=line?min(.6,.68*v.aspect/n):min(.36,.87/Math.cbrt(n))
       if(hinges.length){
-        const money=v.kind==='money',bottle=v.kind==='bottle'||v.kind==='flame'
+        const money=v.kind==='money',bottle=structure==='bottle'||structure==='flame'
         const blue=v.kind==='traveler',plate=p.shape==='plate'
         const j=i%hinges.length
         // Stagger each row across its valve. The flat jacaranda capsule

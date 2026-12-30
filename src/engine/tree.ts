@@ -1,3 +1,5 @@
+import {growthForm} from './expansion/forms.js'
+import {selectCultivar} from './cultivars.js'
 import {axisExtension,development,fall,type Debris,type Lifecycle} from './development.js'
 import { getSpecies, modelVersion, type Species } from './catalog.js'
 
@@ -21,6 +23,7 @@ export interface Branch {
 export interface Model {
   version:string
   species:Species
+  treeVariety?:string
   seed:number
   axes:Branch[]
   points:number
@@ -121,9 +124,9 @@ function sample(model:Model,maturity:number,season?:number,lifecycle?:Lifecycle)
   return {model,maturity,...state,debris,centers,height,spread:((right-left)+(front-back))*.5,dbh,bounds:[[left,0,back],[right,height,front]],active}
 }
 
-export function generateTree({species,seed=42}:{species:string,seed?:number}):Model {
+export function generateTree({species,seed=42,treeVariety}:{species:string,seed?:number,treeVariety?:string}):Model {
   if(!Number.isInteger(seed)||seed<0||seed>4294967295)throw RangeError('Expected an unsigned 32-bit seed')
-  const p=getSpecies(species), f=p.form
+  const p=selectCultivar(getSpecies(species),treeVariety), f=growthForm(p.form)
   const rng=randomSource(seed), rand=(a:number,b:number)=>mix(a,b,rng())
   const axes:Branch[]=[]
   const H=p.height*rand(.93,1.065), R=p.width*.5*rand(.91,1.085), D=p.diameter*rand(.94,1.065)
@@ -206,10 +209,11 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
     const origin=parent.path[site], end=plus(origin,reach,a,-origin[1]-.015*H)
     axis(parent,site,'root',pathBetween(origin,end,8,arch,.058),size,birth,min(.3,.98-birth),1,2,f==='banyan'||f==='strangler'?.85:.09)
   }
-  const rootCount=palm?0:f==='mangrove'?20:10
+  const knees=p.form==='bruguieraGymnorhiza',stilt=f==='mangrove'&&!knees
+  const buttress=knees||f==='dawn'||f==='redcedar'||f==='kapok'||f==='cypress'
+  const rootCount=palm?0:stilt?20:10
   for(let i=0;i<rootCount;i++){
-    const stilt=f==='mangrove', buttress=f==='dawn'||f==='redcedar'||f==='kapok'||f==='cypress'
-    const site=stilt?3+i%10:buttress?3+i%5:1
+    const site=stilt?3+i%10:knees?1+i%3:buttress?3+i%5:1
     support(stem,site,i*turn+rand(-.2,.2),stilt?rand(.23,.55)*R:D*rand(.77,f==='baobab'||f==='cucumber'?1.18:1.9),
       D*(stilt?.15:buttress?.35:f==='baobab'||f==='cucumber'?.136:.239),stilt?H*.064:-D*.06,nodeTime(stem,site)+rng()*.19)
   }
@@ -226,7 +230,28 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
       }
     }
   }
-  if(f==='mangrove'){
+  if(knees){
+    // Bruguiera has basal buttresses and knee roots (AIMS, Mangroves
+    // of Queensland, p. 27). Keep each raised loop on its own cable.
+    for(let i=0;i<10;i++){
+      const a=i*turn+rand(-.14,.14), path=[trunk[0]]
+      let reach=D*rand(1.2,1.9)
+      path.push(plus(trunk[0],reach,a,-.02))
+      for(let j=0;j<2+i%3;j++){
+        const width=rand(.25,.45), height=rand(.29,.5)
+        reach+=rand(.32,.83)
+        const start=plus(trunk[0],reach,a+rand(-.035,.035),-.02)
+        path.push(start)
+        for(let k=1;k<=6;k++){
+          const u=k*PI/6
+          path.push(plus(start,width*(1-cos(u))*.5,a,height*sin(u)))
+        }
+        reach+=width
+      }
+      axis(stem,0,'root',path,D*rand(.067,.105),rand(.13,.24),.52,1,2,.57)
+    }
+  }
+  if(stilt){
     // New descending axes fork from elevated prop roots. The distal tips
     // enter the mud, while their arches remain clear of the waterline.
     const primary=axes.filter(b=>b.kind==='root')
@@ -332,7 +357,7 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
       primaries.push(limb)
       ceiling[limb.id]=H*(pine?rand(.942,1.033):!tier&&!flat&&!forked?
         ((f==='maple'||f==='ginkgo'?.56+.494*level:f==='oak'?.47+.59*level:f==='baobab'?.84+.22*level:.726+.32*level)+rand(-.085,.087)):1)
-      if(f==='mangrove'&&i<5){
+      if(stilt&&i<5){
         const k=3+i%3
         support(limb,k,a+.33,R*rand(.28,.52),D*rand(.07,.145),H*.026,nodeTime(limb,k)+.071)
       }
@@ -352,12 +377,16 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
           order===2?7:order===3?5:p.orders===4?5:order===4?4:3
         const sign=rng()>.5?1:-1
         for(let j=0;j<buds;j++) {
-          const fraction=forked?1:(opposed?(Math.floor(j/2)+1)/(buds/2):(j+1)/buds)
+          // A forked walnut keeps ordinary lateral shoots. The distal two
+          // successors share the terminal node and diverge to either side.
+          const twin=p.habit?.forks&&j>=buds-2
+          const fraction=forked||twin?1:(opposed?(Math.floor(j/2)+1)/(buds/2):(j+1)/buds)
           const site=clamp(Math.round(n*mix(tier?.06:flat?.3:.19,1,fraction)),1,n)
           const start=parent.path[site], radial=hypot(start[0],start[2])/R
           let a=theta+sign*(j%2?1:-1)*(forked?.88:rand(.42,1.46))
-          if(j===buds-1&&!forked&&!opposed)a=theta+rand(-.43,.43)
-          if(order>2)a+=rand(-.5,.5)
+          if(twin)a=theta+(j===buds-1?1:-1)*rand(.37,.67)
+          else if(j===buds-1&&!forked&&!opposed)a=theta+rand(-.43,.43)
+          if(order>2&&!twin)a+=rand(-.5,.5)
           let d=length*(tier?(order===2?.35:.52):forked?.74:.54)*rand(.55,1.07)
           if(!tier)d=min(d,R*(order===2?.33:order===3?.215:.138))
           if(forked)d=R*.295*pow(.73,order-2)
@@ -415,11 +444,11 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
           }
           const test=(angle:number)=>plus(start,d,angle,max(-start[1]+H*.025,dy))
           let end=test(a), light=exposure(end)
-          if(light<.7){
+          if(!twin&&light<.7){
             const alt=test(a+sign*.72)
             if(exposure(alt)>light){end=alt;light=exposure(end)}
           }
-          if(!opposed && !forked && light<.6 && rng()>light+.15)continue
+          if(!opposed && !forked && !twin && light<.6 && rng()>light+.15)continue
           if(light<.54 && !tier && !pendant)end[1]+=d*.136
           reserve(end)
           const startTime=parent.buds[site]+parent.duration*.48
@@ -508,12 +537,13 @@ export function generateTree({species,seed=42}:{species:string,seed?:number}):Mo
   }
   // All dragon-tree rosettes are terminal. Reserve time after bifurcation
   // for blades to unfold at the tips, including the last generation.
-  if(forked)finish/=f==='dragon'?.941:.824
+  // Later flower stalks need live rosette centres by first fruit set.
+  if(forked)finish/=p.form==='dragon'?.941:.824
   for(const b of axes){
     b.duration/=finish
     for(let j=0;j<b.buds.length;j++)b.buds[j]/=finish
     if(b.shed<1)b.shed/=finish
   }
-  const model:Model={version:modelVersion,species:p,seed,axes,points,sample:({maturity,season,lifecycle})=>sample(model,maturity,season,lifecycle)}
+  const model:Model={version:modelVersion,species:p,...(treeVariety?{treeVariety}:{}),seed,axes,points,sample:({maturity,season,lifecycle})=>sample(model,maturity,season,lifecycle)}
   return model
 }

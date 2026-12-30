@@ -7,7 +7,7 @@ import {contour} from './morphology.js'
 import * as T from 'three'
 import {clamp,mix,randomSource} from '../../engine/tree.js'
 import {pedicelLength,ramp,type Frame} from '../../engine/fruitly/index.js'
-import {citrusInterior} from './citrus.js'
+import {citrusInterior,hasNavel,isCitrus} from './citrus.js'
 import {dressSurface} from './materials.js'
 import {petal,leaf,curve,fruitBody,appleCore,pip,stone as stoneShape,type XYZ} from './geometry.js'
 import {section,type Tissue,type Cut} from './cut.js'
@@ -28,8 +28,8 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   const releasing=f.releaseView&&f.releaseView.action!=='whole'
   const contents=!!cuts.length||!!releasing
   const profile=v.profile,pome=profile?.anatomy==='pome'
-  const apple=v.kind==='apple',cherry=v.kind==='cherry',orange=v.kind==='orange'
-  const pomegranate=v.kind==='pomegranate'
+  const apple=v.kind==='apple',cherry=v.kind==='cherry',orange=isCitrus(v),navel=hasNavel(v)
+  const pomegranate=v.kind==='pomegranate',cherryStem=cherry||v.kind==='prunusCerasus'
   // A failed flower dries with some petals and sepals still curled
   // around the ovary. A set fruit loses its petals on the usual schedule.
   const wilt=f.wilt
@@ -67,7 +67,8 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   const green=surface('#608033',{side:T.DoubleSide}),bark=surface('#664326',{bumpMap:tex.body.bump,bumpScale:.16})
   green.color.lerp(new T.Color('#71442a'),wilt)
   const stem=pedicelLength(f,rng())
-  const spike=v.kind==='banksia',pendant=v.kind==='sycamore'
+  const structure=profile?.structure??v.kind
+  const spike=structure==='banksia',pendant=v.kind==='sycamore'
   const hang=ramp(t,0,.29)
   // In the studio follow the detached specimen. In the orchard its
   // attachment site is left empty when the crop loses its load.
@@ -94,7 +95,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   // A single continuous stalk is exposed when a sycamore head breaks up.
   if(pendant)path.push(head.position.clone().add(new T.Vector3(0,l*.08,0)).applyEuler(hinge.rotation).add(hinge.position).toArray())
   const pedicel=curve(path,
-    (spike?w*.108:pendant?w*.018:profile?clamp(Math.min(v.width*.016,w*.096),.022,6):orange?1.7:apple?1.05:.52)*(.75+.25*hang),spike?1.07:.76,true)
+    (spike?w*.108:pendant?w*.018:v.kind==='prunusCerasus'?.43:profile?clamp(Math.min(v.width*.016,w*.096),.022,6):orange?1.7:apple?1.05:.52)*(.75+.25*hang),spike?1.07:.76,true)
   if(spike){
     bark.color.set('#5a4a3e')
     const {position,uv}=pedicel.attributes,colors:number[]=[]
@@ -112,7 +113,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     pedicel.computeVertexNormals()
     bark.vertexColors=true
   }
-  const stalk=part('Pedicel',pedicel,spike||t>(pendant?.61:.22)&&!cherry?bark:green,root)
+  const stalk=part('Pedicel',pedicel,spike||t>(pendant?.61:.22)&&!cherryStem?bark:green,root)
   // Pivot the lengthwise guide through the core and the near side of the
   // curved stalk's centerline. Free sections always use the exact input plane.
   function stemTilt(rotation:number){
@@ -133,11 +134,11 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   let leafLength=0
   if(studio&&!spike&&!pendant&&!profile?.cone&&profile?.site!=='stem'&&profile?.site!=='crown'){
     const leafMat=surface('#ffffff',{map:tex.leaf,bumpMap:tex.leaf,bumpScale:.135,side:T.DoubleSide,roughness:.52,emissive:'#142008',emissiveIntensity:.5})
-    const len=(profile?Math.min(v.width*.66,110):cherry?26:orange?51:48)*(.8+.28*rng())*(.24+.13*open+.63*ramp(t,0,.77))
+    const len=(cherryStem?26:profile?Math.min(v.width*.66,110):orange?51:48)*(.8+.28*rng())*(.24+.13*open+.63*ramp(t,0,.77))
     leafLength=len*.001*(1-release)
     const blade=part('Leaf',leaf(len,len*(pomegranate?.175:.236),.19+rng()*.18,true,pomegranate),leafMat,root)
     blade.rotation.set(-.89,-.11,.19)
-    if(orange||cherry){
+    if(orange||cherryStem){
       const second=part('Leaf',leaf(len*.77,len*.171,.19,true),leafMat,root)
       second.rotation.set(-.72,Math.PI+.28,.37)
     }
@@ -173,7 +174,8 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   // budget for the moving wall while keeping the full texture and relief.
   const detail=placement==='shoot'&&releasing?Math.round(quality*256):256
   const resolution=distantFlower?8:close?detail:quality===1?116:48
-  const shellMesh=()=>profile?.anatomy==='multiple'?compoundRind(f,close):fruitBody(f,resolution,close)
+  const composite=profile?.anatomy==='multiple'||profile?.anatomy==='syncarp'
+  const shellMesh=()=>composite?compoundRind(f,close):fruitBody(f,resolution,close)
   // Scales and opening valves have no solid envelope. Skip the otherwise
   // unused full-resolution body, especially while a new cone is growing.
   const body=separate||cupOnly?null:wilt?shellMesh():shape('skin'+resolution,shellMesh)
@@ -260,13 +262,24 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     }
     const flesh=new T.Color('#e6edbd').lerp(new T.Color(v.flesh),ramp(t,.05,.95))
     const dry=profile&&['pods','capsule','husk','nut','coconut','wing'].includes(profile.anatomy)
-    const composite=profile?.anatomy==='multiple',coir=profile?.anatomy==='coconut'
-    const lining=profile?coir?.966:composite?.908:dry?.882:profile.surface==='pebbles'?.938:.967:orange?.977:.982
+    const coir=profile?.anatomy==='coconut'
+    const lining=orange?.977:profile?coir?.966:composite?.908:dry?.882:profile.surface==='pebbles'?.938:.967:.982
     const interior=composite?shape('compound core',()=>fruitBody(f,close?96:36,false)):body
     const layer=orange?'Rind':coir?'Husk fiber':v.kind==='sausage'?'Pulp fiber':composite?'Rag':dry?'Fruit wall':'Flesh'
-    tissue(layer,interior,0,0,0,w*lining,l*lining,w*lining,orange?'#f3a648':composite?'#ffe6a2':flesh,1)
+    tissue(layer,interior,0,0,0,w*lining,l*lining,w*lining,orange?profile?v.skin:'#f3a648':composite?'#ffe6a2':flesh,1)
     const seedColor=new T.Color('#f4e8b6').lerp(new T.Color(orange?'#efdeb3':'#4a2414'),ramp(t,.21,.74))
-    if(apple||pome){
+    if(v.kind==='eriobotryaJaponica'){
+      // A loquat's few large pips occupy most of the center together.
+      const size=.21+.79*ramp(t,0,.4),filled=f.day>=h.set&&h.seeds>0
+      const n=filled?h.seeds:profile!.seeds
+      for(let i=0;i<n;i++){
+        const a=h.phase+tau*i/n,x=cos(a)*w*.138,z=sin(a)*w*.138
+        const g=sphere(close?42:18)
+        const pip=tissue(filled?'Pip':'Ovule',g,x,0,z,w*.251*size,l*.377*size,w*.213*size,seedColor,5)
+        pip.rotation.y=-a
+        if(filled)tissue('Kernel',g,x,0,z,w*.205*size,l*.319*size,w*.174*size,'#ffefbb',6).rotation.y=-a
+      }
+    }else if(apple||pome){
       const seedGeo=close?shape('pip',pip):sphere(14)
       const size=mix(.54,.31,f.swell)
       const heart=tissue('Core',close?shape('core',()=>appleCore(f)):sphere(32),0,-l*.025,0,w*size*1.25,l*.60,w*size*1.25,flesh.clone().multiplyScalar(.82),2)
@@ -312,7 +325,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
       },close,shape,releasing)
     }
   }
-  const end=-(apple?.387:cherry?.47:v.key==='navel'?.43:.483)*l
+  const end=-(apple?.387:cherry?.47:navel?.43:.483)*l
   const crown=surface('#819240',{side:T.DoubleSide})
   crown.color.lerp(new T.Color('#72532d'),Math.max(wilt,ramp(t,.04,.45)))
   const pollen=surface(orange?'#f4c158':'#ed9e18',{roughness:.89})
@@ -329,7 +342,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   // Attach the styles at the actual blossom pole, including its skew and
   // the depression in a navel orange. Specimens with separate walls have
   // no continuous skin across the pole.
-  const pole=body&&profile?.anatomy!=='multiple'?new T.Vector3().fromBufferAttribute(body.attributes.position,0).multiply(new T.Vector3(w,l,w)):
+  const pole=body&&!composite?new T.Vector3().fromBufferAttribute(body.attributes.position,0).multiply(new T.Vector3(w,l,w)):
     new T.Vector3(0,end,0)
   if(apple||pome||shed<1&&petals&&!pomegranate){
     for(let i=0;i<5;i++){
@@ -337,21 +350,23 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
       blade.rotation.order='YXZ';blade.rotation.y=tau*(i+.5)/5
       blade.rotation.z=-1.23+1.33*open-.69*shed-.56*wilt;blade.rotation.x=-.36+.32*sin(i)*wilt
       const a=blade.rotation.y,basal=(1-open)*w*.54
+      if(v.kind==='pyrusPyrifolia'||v.kind==='cydoniaOblonga')blade.position.y=pole.y
       blade.position.x+=cos(a)*basal+(apple||pome?pole.x:0)
       blade.position.z-=sin(a)*basal
       blade.scale.setScalar((.9+.10*open)*(apple||pome?1-.48*shed*(1-ramp(t,.02,.63)):1-shed))
     }
   }
   if(orange){
-    const greenCap=part('Calyx',sphere(16),green,head,0,l*.47,0)
+    const seat=v.kind==='citrusReticulata'?.45:.47
+    const greenCap=part('Calyx',sphere(16),green,head,0,l*seat,0)
     const radius=Math.max(3.4,w*.15)
     greenCap.scale.set(radius,1.5,radius)
     for(let i=0;i<5;i++){
-      const sepal=part('Calyx lobe',leaf(radius*.8,radius*.18,.3),green,head,0,l*.478,0)
+      const sepal=part('Calyx lobe',leaf(radius*.8,radius*.18,.3),green,head,0,l*(seat+.008),0)
       sepal.rotation.y=i*tau/5
       sepal.rotation.z=-.18
     }
-    if(v.key==='navel'&&t>.06){
+    if(navel&&t>.06){
       const disk=part('Navel',new T.TorusGeometry(w*.047,w*.020,9,32),crown,head,pole.x,pole.y-.23,0)
       disk.scale.setScalar(ramp(t,.06,.18))
       disk.rotation.x=Math.PI/2
@@ -407,7 +422,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     const remain=keep||dryFlower?1:drops?1-ramp(fall,.7,1):1-ramp(age,.47,.97)
     if(drops&&!dryFlower){
       // A small, flattened scar fills the socket as the base loosens.
-      const size=ramp(age,.36,.56)*(.275*flowerScale+.011*w)*(v.key==='navel'?1-ramp(t,.06,.18):1)
+      const size=ramp(age,.36,.56)*(.275*flowerScale+.011*w)*(navel?1-ramp(t,.06,.18):1)
       if(size>0){
         const scar=part('Style scar',sphere(14),surface('#80562f',{roughness:.94}))
         scar.position.copy(pole)
@@ -472,8 +487,8 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     stain:v.kind==='peach'?ramp(t,.52,.93)*(v.key==='redhaven'?1:.4):0}:undefined):null
   const updateCut=clipping?.update??(()=>{})
   const center=()=>{const a=new T.Vector3(0,petals?end*(.84+.57*(1-open))*(1-ramp(shed,.6,1)):0,0);if(freed)a.lerp(freed.center,freed.focus);return head.localToWorld(a)}
-  const reach=profile?.opening==='valves'?w*(1+.63*f.opening):w
-  const frameSpan=Math.max(reach,profile?0:apple?13:11,w,v.kind==='mangrove'?l*(1+3.9*ramp(t,.09,.93)):v.kind==='cashew'?l*1.4:l,(petals?1-ramp(shed,.50,1):0)*flowerSize*(1.49+.99*open),
+  const reach=v.kind==='corylusColurna'?w*(1.48+.12*f.opening):profile?.opening==='valves'?w*(1+.63*f.opening):w
+  const frameSpan=Math.max(reach,profile?0:apple?13:11,w,structure==='mangrove'?l*(1+3.9*ramp(t,.09,.93)):v.kind==='cashew'?l*1.4:l,(petals?1-ramp(shed,.50,1):0)*flowerSize*(1.49+.99*open),
     cherry&&studio?stem*(.81-(dryFlower?.235*wilt:0))+.66*l:0)*.001
   const span=freed?mix(frameSpan,freed.span*.001,freed.focus):frameSpan
   function dispose(){

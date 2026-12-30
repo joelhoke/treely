@@ -59,7 +59,7 @@ export function fruitBody(f:Frame,res=104,detail=false){
   // grows with the shell scale. Fine relief also responds to swelling
   // in the material, without changing coordinates under each pore.
   const relief=detail?(cherry?.0031:apple?v.key==='russet'?.006:.0043:.0073):0
-  const tip=cherry?.03:apple?.11:v.key==='navel'?.07:.017
+  const tip=cherry?.03:apple?.11:v.key==='navel'||v.key==='orange-cara-cara'?.07:.017
   return grid(res,Math.floor(res*.68),(u,t)=>{
     const th=u*PI*2,alpha=(t-.5)*PI,y=sin(alpha),s=cos(alpha)
     const rib=cos(th*5+phase)*(.009+.037*pow(Math.abs(y),3))*(v.key==='granny'?.62:1)
@@ -85,6 +85,11 @@ export function stone(f:Frame,kernel=false){
     const ridge=pow(Math.abs(cos(a-phase)),36)*s
     const grain=undulation(s*cos(a),y*.6,s*sin(a),phase)
     const taper=kernel?1-.22*y-.09*y*y:1+.10*y
+    if(f.h.v.kind==='phoenixDactylifera'||f.h.v.kind==='phoenixCanariensis'){
+      const groove=pow(Math.max(0,sin(a+.026*sin(4*b))),14)*s
+      const r=.5*pow(s,.67)*(1-.38*groove+.027*grain)
+      return [r*cos(a),y*.5,r*sin(a)]
+    }
     if(f.h.v.kind==='peach'&&!kernel){
       const vein=sin(13*a+1.32*sin(4*b+phase)+.82*sin(25*a-9*b))
       const groove=pow(1-Math.abs(vein),2)*s
@@ -113,7 +118,7 @@ export function pip(){
   },true)
 }
 export function petal(f:Frame,i:number,length:number,spread:number,compact=false){
-  const cherry=f.h.v.kind==='cherry',orange=f.h.v.kind==='orange',ruffled=f.h.v.kind==='pomegranate'
+  const cherry=f.h.v.kind==='cherry'||f.h.v.kind==='prunusCerasus',orange=f.h.v.kind==='orange'||f.h.v.profile?.anatomy==='citrus',ruffled=f.h.v.kind==='pomegranate'
   const r=Math.sin(i*51+f.h.phase),a=(.035+.49*spread)*PI
   return grid(compact?4:ruffled?42:20,compact?3:ruffled?32:21,(u,t)=>{
     const x=u*2-1

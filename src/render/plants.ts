@@ -1,3 +1,4 @@
+import {leafForm} from '../engine/expansion/forms.js'
 import {windShader,prevailing,neighborhood} from './wind.js'
 import {bladeLimit,juvenileScale,leafletOpening,sway,windField,visibleRadius,fitBlade,firstFlush,juvenileGuard,juvenileShader} from './attachment.js'
 import {organTextures} from './fruit.js'
@@ -92,6 +93,13 @@ export function skeleton(m:Model) {
   }
   g.userData.stemSides=stemSides
   packBark(g,wood,m)
+  if(m.species.habit?.twig){
+    // The material carries the brighter of mature and juvenile colours.
+    // Normalize the mature pigment against that same base after packing.
+    const tint=g.getAttribute('barkTint')
+    const [red,green,blue]=woodRatio(m.species,m.species.colors[0])
+    for(let i=0;i<tint.count;i++)tint.setXYZ(i,tint.getX(i)*red,tint.getY(i)*green,tint.getZ(i)*blue)
+  }
   g.setAttribute('parentBark',parentBark)
   g.setAttribute('fork',fork)
   g.setAttribute('position',attr(pos,3));g.setAttribute('normal',attr(normal,3));g.setAttribute('uv',attr(uv,2))
@@ -120,8 +128,22 @@ function canopyLight(m:Model) {
     return Math.max(.46,Math.exp(-.038*exposure))
   })
 }
+// At atlas scale, a card can stand for several adjacent leaves or a
+// tuft of needles. Keep the measurements on the close-up shoot intact.
+const spraySpan:Partial<Record<Model['species']['form'],number>>={
+  pinusStrobus:1.65,pinusLambertiana:2.05,pinusWallichiana:1.75,
+  piceaSitchensis:2.25,piceaPungens:1.28,larixOccidentalis:1.7,
+  khayaIvorensis:1.8,entandrophragmaCylindricum:1.95,lovoaTrichilioides:1.75,
+  swieteniaMacrophylla:1.84,cedrelaOdorata:1.96,dipteryxOdorata:1.72,
+  hymenaeaCourbaril:1.52,tabebuiaRosea:1.58,handroanthusChrysotrichus:1.25,
+  nothofagusDombeyi:2.1,ficusMacrophylla:1.85,vitexLucens:1.4,
+  acerPseudoplatanus:1.35,dacryodesEdulis:1.4,pistaciaChinensis:1.3,
+  grevilleaRobusta:1.4,araucariaBidwillii:1.25,podocarpusTotara:1.5,
+  eucalyptusDiversicolor:1.26,eucalyptusMarginata:1.22,
+}
 function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=false,sky:number[]=[]) {
-  const p=m.species,f=p.form, rng=randomSource(m.seed+(flush?869:young?200:493))
+  const p=m.species,f=leafForm(p.form), rng=randomSource(m.seed+(flush?869:young?200:493))
+  const spanScale=spraySpan[p.form]??1
   const positions:number[]=[],normals:number[]=[],uv:number[]=[],indices:number[]=[]
   const data:number[]=[],dx:number[]=[],dy:number[]=[],colors:number[]=[],meta:number[]=[]
   const shade=new T.Color(young?'#507362':p.colors[1]),sun=new T.Color(young?'#b8cf8d':p.colors[2]), color=new T.Color()
@@ -280,7 +302,7 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
         death=Math.min(death-.032-.064*cohort,birth+age)
       }
       if(flush)death=Math.min(.898,birth+.16+.121*cohort)
-      const size=rand(.69,1.24)*(juvenile&&!transition?.76:flush?.94:1)
+      const size=spanScale*rand(.69,1.24)*(juvenile&&!transition?.76:flush?.94:1)
       x.multiplyScalar(width*size);y.multiplyScalar(len*size)
       const base=blade.set(...pre).lerp(tangent.set(...loc),at)
       if(i&&!palm&&!needles&&!scale){
@@ -347,7 +369,7 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
 const common=`
 uniform highp sampler2D centers;
 uniform float phase, uTime, heightTree, selected, isolate, breeze, season, litter, retained;
-uniform vec3 fallA,fallB;
+uniform vec3 springTint,fallA,fallB;
 vec4 readNode(float k) {
   return texelFetch(centers,ivec2(int(k)%256,int(k)/256),0);
 }
@@ -428,7 +450,7 @@ vec3 grow(){
     g*=flush;
     if(g<=0.)return vec3(0.);
     float red=smoothstep(release-.212,release-.062,season);
-    vec3 spring=mix(vec3(.33,.63,.078)*(.49+.47*seed),vPigment,smoothstep(.085,.29,season));
+    vec3 spring=mix(springTint*(.49+.47*seed),vPigment,smoothstep(.085,.29,season));
     float shade=clamp(dot(vPigment,vec3(.35,1.,.21))*2.07+.28,.33,1.);
     vPigment=mix(spring,shade*mix(fallA,fallB,shift),red);
     age=max(age,(season-release)*.42);
@@ -550,15 +572,36 @@ function flexible(mat:T.MeshLambertMaterial|T.MeshDepthMaterial,uniforms:Uniform
   }
   mat.customProgramCacheKey=()=>atlas?'treely-leaf-atlas':leaf?'treely-leaf':'treely-wood'
 }
-export function palette(f:string){
+function springTint(p:Model['species']){
+  return p.habit?.spring?new T.Color(p.habit.spring):new T.Color(.33,.63,.078)
+}
+export function palette(f:string,autumn?:[string,string]){
+  if(autumn)return autumn.map(c=>new T.Color(c))
   const [a,b]=f==='sweetgum'||f==='lenga'?['#ed6d24','#812135']:f==='japanese'?['#f53418','#9c0722']:f==='dogwood'||f==='pear'?['#df5126','#971431']:f==='dawn'||f==='cypress'?['#c97321','#a03913']:f==='maple'?['#fa9518','#b6230d']:f==='oak'?['#b14d1a','#dd9d2a']:
     f==='aspen'?['#ffd231','#efa614']:f==='ginkgo'?['#ffd52d','#e4a218']:f==='birch'||f==='larch'?['#f3bd2c','#d98519']:['#c8ac42','#bc6b23']
   return [new T.Color(a),new T.Color(b)]
 }
+// Use the same texture and normalized multipliers for the live material
+// and the GLB. A dark adult bark map alone clips the coral red channel.
+export function woodProfile(p:Model['species']):Model['species']{
+  if(!p.habit?.twig)return p
+  const young=new T.Color(p.habit.twig),old=new T.Color(p.colors[0])
+  const base=new T.Color(Math.max(young.r,old.r),Math.max(young.g,old.g),Math.max(young.b,old.b))
+  return {...p,colors:['#'+base.getHexString(),p.colors[1],p.colors[2]]}
+}
+function woodRatio(p:Model['species'],pigment:string):[number,number,number]{
+  const tint=new T.Color(pigment),wood=barkBase(woodProfile(p))
+  const ratio=(channel:number,base:number)=>Math.min(1,channel/Math.max(.001,base))
+  return [ratio(tint.r,wood.r),ratio(tint.g,wood.g),ratio(tint.b,wood.b)]
+}
+function twigPigment(p:Model['species']):[number,number,number]{
+  return p.habit?.twig?woodRatio(p,p.habit.twig):youngBark(p.form)
+}
 export function plant(m:Model,compact=false){
   let disposed=false
   const group=new T.Group()
-  const surface=trunkSurface(m.species,m.seed)
+  const wood=woodProfile(m.species)
+  const surface=trunkSurface(wood,m.seed)
   // Keep the seed attached to the reproductive study even when another
   // origin is being shown. Build the optional root study only on demand.
   const timber=skeleton(m)
@@ -567,13 +610,13 @@ export function plant(m:Model,compact=false){
   group.add(sprout.group)
   const data=new Float32Array(Math.ceil(m.points/256)*256*4)
   const texture=new T.DataTexture(data,256,data.length/1024,T.RGBAFormat,T.FloatType)
-  const [a,b]=palette(m.species.form)
+  const [a,b]=palette(leafForm(m.species.form),m.species.habit?.autumn)
   const {stiffness,damping,torsion,flutter}=m.species.foliage
   const direction=prevailing(m.seed)
   const sight=new T.Vector4(0,0,0,0)
-  const substrate=new T.Vector4(...barkBase(m.species).toArray(),1)
-  const u={substrate:{value:substrate},youngWood:{value:new V(...youngBark(m.species.form))},juvenile:{value:0},barkWeight:{value:1},sight:{value:sight},bladeLimit:{value:0},elongation:{value:1},mechanics:{value:new T.Vector4(stiffness,damping,torsion,flutter)},windDirection:{value:direction},
-    gloss:{value:['rubber','fiddle','umbrella','magnolia','coffee'].includes(m.species.form)?.39:.12},retained:{value:m.species.form==='brazil'?.43:0},season:{value:-1},fallA:{value:a},fallB:{value:b},litter:{value:1},centers:{value:texture},phase:{value:1},uTime:{value:0},heightTree:{value:1},breeze:{value:1},selected:{value:-1},isolate:{value:-1}}
+  const substrate=new T.Vector4(...barkBase(wood).toArray(),1)
+  const u={substrate:{value:substrate},youngWood:{value:new V(...twigPigment(m.species))},juvenile:{value:0},barkWeight:{value:1},sight:{value:sight},bladeLimit:{value:0},elongation:{value:1},mechanics:{value:new T.Vector4(stiffness,damping,torsion,flutter)},windDirection:{value:direction},
+    gloss:{value:['rubber','fiddle','umbrella','magnolia','coffee'].includes(m.species.form)?.39:.12},retained:{value:m.species.form==='brazil'?.43:0},season:{value:-1},springTint:{value:springTint(m.species)},fallA:{value:a},fallB:{value:b},litter:{value:1},centers:{value:texture},phase:{value:1},uTime:{value:0},heightTree:{value:1},breeze:{value:1},selected:{value:-1},isolate:{value:-1}}
   const pieces:T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>[]=[]
   function add(g:T.BufferGeometry,{map,normal}:{map:T.Texture,normal:T.Texture|null},leaves:boolean){
     const threshold=leaves?m.species.form==='pine'&&pieces.length>1?.154:.34:0
@@ -591,7 +634,7 @@ export function plant(m:Model,compact=false){
   }
   add(timber,surface,false)
   const leaf=leafSurface(m.species)
-  const form=m.species.form
+  const form=leafForm(m.species.form)
   // Update the existing sheet in place. Its alpha is shared with the shadow
   // material, the flush cohort and the leaves on the tracked spur.
   const foliageReady=bakedShoot(form)?Promise.resolve():preloadShoots(form).then(()=>{
@@ -603,13 +646,13 @@ export function plant(m:Model,compact=false){
   })
   const sky=canopyLight(m)
   add(foliage(m,false,false,false,compact,sky),leaf,true)
-  if(['mountainAsh','euphrates','bottle','blackwood','pine','gum','horoeka'].includes(m.species.form))add(foliage(m,true),leafSurface(m.species,true),true)
+  if(['mountainAsh','euphrates','bottle','blackwood','pine','gum','horoeka'].includes(leafForm(m.species.form)))add(foliage(m,true),leafSurface(m.species,true),true)
   if(m.species.form==='pine')add(foliage(m,true,true),leafSurface(m.species,true,true),true)
   const extra=pieces.length
-  if(!['palm','dragon','araucaria','plumeria','marginata','corn','ponytail','fiddle','rubber','umbrella','money','horoeka','coco','traveler','kentia','chonta','joshua','cabbage'].includes(m.species.form))
+  if(!['palm','dragon','araucaria','plumeria','marginata','corn','ponytail','fiddle','rubber','umbrella','money','horoeka','coco','traveler','kentia','chonta','joshua','cabbage'].includes(leafForm(m.species.form)))
     add(foliage(m,false,false,true,compact,sky),leaf,true)
   const motion=neighborhood(pieces.slice(1),compact,direction)
-  const assets=organTextures(m.species.form)
+  const assets=organTextures(m.species.form,m.treeVariety)
   const organ=makeOrgan(sprout,leaf,m.sample({maturity:1}),surface.map,assets)
   const display=makeDisplay(m,organ.site.index,surface.map,assets)
   group.add(organ.group)
@@ -677,7 +720,7 @@ export function bakeWood(g:T.BufferGeometry,s:Specimen,order=-1,time=0,wind=0) {
   for(const key of ['position','normal','uv','info'])out.setAttribute(key,g.getAttribute(key).clone())
   const shape=g.getAttribute('barkShape'),tint=g.getAttribute('barkTint')
   const normals=out.getAttribute('normal'),n=new V(),target=new V()
-  const [red,green,blue]=youngBark(s.model.species.form)
+  const [red,green,blue]=twigPigment(s.model.species)
   const color=new T.BufferAttribute(new Uint8Array(info.count*3).fill(255),3,true)
   out.setAttribute('color',color)
   const attr=out.getAttribute('position')
@@ -710,7 +753,7 @@ export function bakeWood(g:T.BufferGeometry,s:Specimen,order=-1,time=0,wind=0) {
       n.fromBufferAttribute(normals,i).lerp(target.fromBufferAttribute(shape,i),growth).normalize()
       normals.setXYZ(i,n.x,n.y,n.z)
     }
-    if(growth>0||red!==1)color.setXYZ(i,mix(red,tint.getX(i),growth),mix(green,tint.getY(i),growth),mix(blue,tint.getZ(i),growth))
+    if(growth>0||red!==1||green!==1||blue!==1)color.setXYZ(i,mix(red,tint.getX(i),growth),mix(green,tint.getY(i),growth),mix(blue,tint.getZ(i),growth))
     attr.setXYZ(i,center.x+attr.getX(i)*radius,center.y+attr.getY(i)*radius,center.z+attr.getZ(i)*radius)
   }
   const old=g.getIndex()!,idx:number[]=[]
@@ -750,7 +793,7 @@ export function pigmentAt(g:T.BufferGeometry,s:Specimen,i:number,color:T.Color,c
   if(shedsLeaves(s.model.species.form)&&s.maturity>=.152&&(s.model.species.form!=='brazil'||(seed*317.65)%1>=.43)){
     const red=smooth((s.season-(.659+.183*seed)+.212)/.15)
     const k=clamp((color.r*.35+color.g+.21*color.b)*2.07+.28,.33,1)
-    color.lerp(new T.Color(.33,.63,.078).multiplyScalar(.49+.47*seed),1-smooth((leafSeason(s.model.species,s.season)-.085)/.205))
+    color.lerp(springTint(s.model.species).multiplyScalar(.49+.47*seed),1-smooth((leafSeason(s.model.species,s.season)-.085)/.205))
     color.lerp(colors[0].clone().lerp(colors[1],shift).multiplyScalar(k),red)
   }
   if(!shedsLeaves(s.model.species.form))color.lerp(new T.Color(.33,.177,.038),smooth((s.phase-g.getAttribute('site').getW(i)+.037)/.037))

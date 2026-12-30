@@ -76,7 +76,7 @@ test('flowering lifecycles open blossoms before fruit set and seek to the same s
       if(stage.label)labels.add(stage.label)
       if(i<=800)assert.equal(reproductiveState(p.display,i/1000,stage.season)!.fruit,0,p.name)
     }
-    assert.deepEqual([...labels],['Budding','Bloom',p.scientific.startsWith('Ficus ')?'Pollination':'Petal fall','Fruit set','Ripening','Ripe fruit'],p.name)
+    assert.deepEqual([...labels],['Budding','Bloom',p.scientific.startsWith('Ficus ')||p.display.petals===0?'Pollination':'Petal fall','Fruit set','Ripening','Ripe fruit'],p.name)
   }
 })
 

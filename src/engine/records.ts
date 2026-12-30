@@ -4,7 +4,7 @@ import {dispersalSite} from './dispersal.js'
 import {fruitDevelopment} from './phenophase.js'
 
 // Keep the source dataset's license distinct from the permissions for the specimen.
-export function specimenAttribution({survey}:Species) {
+export function specimenAttribution({survey,treeVariety}:Species) {
   const dimensions=survey.crown
     ? 'Adult dimensions combine 30% log-linear fit and 70% open-grown reference.'
     : 'No fit was used. Adult dimensions come from an estimated open-grown reference.'
@@ -18,7 +18,8 @@ export function specimenAttribution({survey}:Species) {
       sourceUrl:'https://doi.org/10.5281/zenodo.6637599',
       paperUrl:'https://doi.org/10.1111/gcb.16302',
       license:'CC BY 4.0', licenseUrl:'https://creativecommons.org/licenses/by/4.0/',
-      changes:'Treely counts records with matching names and positive measurements, excluding flagged heights and crown radii. '+dimensions
+      changes:'Treely counts records with matching names and positive measurements, excluding flagged heights and crown radii. '+dimensions+
+        (treeVariety?' Cultivar adjustments are illustrative and use no cultivar-specific Tallo fit.':'')
     }
   }
 }
@@ -52,7 +53,7 @@ export function toCSV(s:Specimen) {
 }
 export function toJSON(s:Specimen) {
   const {model,maturity,height,spread,dbh}=s
-  return JSON.stringify({version:model.version,species:model.species.id,seed:model.seed,maturity,lifecycle:s.origin===model.species.rootOrigin?'root':undefined,profile:model.species,
+  return JSON.stringify({version:model.version,species:model.species.id,treeVariety:model.treeVariety,seed:model.seed,maturity,lifecycle:s.origin===model.species.rootOrigin?'root':undefined,profile:model.species,
     attribution:specimenAttribution(model.species),
     units:'meters, Y up. Stage is normalized development. Coordinates describe woody axes and frond midribs.',
     height,spread,dbh,phase:s.phase,season:s.season,seasonName:s.seasonName,seedling:s.seedling,reproduction:s.reproduction,

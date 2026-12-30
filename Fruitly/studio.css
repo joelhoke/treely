@@ -28,7 +28,11 @@
 #app #name{width:max-content;max-width:37vw;text-wrap:balance}
 .long-name #app #name{font-size:clamp(46px,4.6vw,82px);max-width:34vw}
 .caption{pointer-events:none}
-footer .species-id button{pointer-events:auto}
+footer .species-id button,#viewTree{pointer-events:auto}
+#app #viewTree{flex:none;gap:6px;padding:0 11px;border:1px solid var(--line);height:32px;font-size:12px}
+#app #viewTree svg{width:15px}
+#app .sub{gap:10px}
+@media(max-width:1190px){#app #region{display:none}}
 #app #stageInfo{min-width:96px;justify-content:flex-start;align-items:center;border-radius:14px;padding:0 4px;white-space:nowrap;gap:6px}
 #stageInfo svg{opacity:.68}
 #track{--value:var(--completed)}
@@ -67,7 +71,6 @@ footer .species-id button{pointer-events:auto}
 #app #panel{z-index:5}
 #panel[data-kind=stage]{bottom:96px;left:var(--pad);width:265px}
 #panel[data-kind=weather]{bottom:calc(30% + 16px);left:var(--pad);max-height:calc(70% - 110px)}
-#panel[data-kind=atlas]{max-width:1160px}
 #panel[data-kind=atlas] .panel-head{display:flex}
 #panel h2{margin:0}
 #panel p{margin:10px 0 14px}
@@ -88,7 +91,7 @@ footer .species-id button{pointer-events:auto}
 #panel .events{display:grid}
 #panel .events button{width:100%;padding:0 6px;border-top:1px solid var(--line);font-size:13px;justify-content:space-between;text-align:left}
 .events button span{color:var(--muted);font:12px var(--mono)}
-#panel #drawer a{display:inline-block;color:var(--accent);text-decoration:underline;text-underline-offset:3px;width:auto;padding:3px 10px 3px 0}
+#panel #drawer .references a{display:inline-block;color:var(--accent);text-decoration:underline;text-underline-offset:3px;width:auto;padding:3px 10px 3px 0}
 #panel #example{width:100%;margin-top:8px}
 #app #notice{z-index:6}
 #slice{position:absolute;right:var(--pad);bottom:102px;z-index:3;padding:20px;width:302px;max-height:calc(100% - 190px);overflow:auto;scrollbar-width:thin;border-radius:22px;background:#161f20ed;box-shadow:0 16px 65px #0c171629,inset 0 0 0 1px #ffffff26;backdrop-filter:blur(28px)}
@@ -185,7 +188,6 @@ footer .species-id button{pointer-events:auto}
   .comparing #app .scale{bottom:10%}
   #app .scale{bottom:3%;font-size:9px}
   #panel:is([data-kind=weather],[data-kind=stage]){bottom:78px;max-height:calc(100% - 154px)}
-  #app #cards{grid-template-columns:repeat(3,minmax(0,1fr))}
   #panel[data-kind=atlas] .card{font-size:12px}
   #app #notice{top:115px}
 }
@@ -257,7 +259,11 @@ footer .species-id button{pointer-events:auto}
 @media(prefers-reduced-motion:reduce){.trail{transition:none}}
 
 /* Keep the query and match count together when browsing a long collection. */
-.libraryBar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:2px 0 20px}
+.libraryBar{display:none}
+#panel[data-kind=atlas] .libraryBar{display:flex;align-items:center;flex:1;min-width:0;flex-wrap:wrap;gap:10px}
+#panel[data-kind=atlas] #panelIdentity{margin-right:10px}
+#panel[data-kind=atlas] #dismiss{flex:none}
+#found{margin-left:auto}
 #librarySearch{flex:1;min-width:210px;max-width:430px;background:var(--line);border:1px solid var(--line);border-radius:20px;padding:10px 15px;font:inherit;font-size:14px;color:inherit}
 #librarySearch::placeholder{color:var(--muted)}
 #found,#cards small{font-size:12px;font-weight:400;color:var(--muted)}
@@ -268,7 +274,6 @@ footer .species-id button{pointer-events:auto}
 #app #timeline:has([data-stop="7"]) #track{margin-inline:22px}
 @media(max-width:1160px){#app #timeline:has([data-stop="7"]) #jumps{display:none}}
 @media(max-width:700px){
-  .libraryBar{gap:7px;margin:0 0 12px}
   #app #timeline:has([data-stop="7"]) #track{margin:0}
   #app #replay{font-size:11px;padding:0 3px}
   #app #stageInfo{max-width:94px;white-space:normal}
@@ -280,14 +285,23 @@ footer .species-id button{pointer-events:auto}
 #libraryKinds{display:flex;gap:3px}
 #libraryKinds button{padding:0 12px;border-radius:22px;height:34px;font-size:13px}
 #libraryKinds [aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
-#panel[data-kind=atlas] .libraryBar{position:sticky;top:45px;z-index:1;margin:-9px -3px 12px;padding:8px 3px 13px;background:linear-gradient(var(--panel-top) 91%,transparent)}
-@media(max-width:760px),(max-height:560px){
-  #panel[data-kind=atlas] .libraryBar{top:37px}
-  #librarySearch{max-width:none;flex-basis:100%}
-  #libraryKinds button{padding:0 9px;height:31px}
-  #app #found{margin-left:auto}
+@media(max-width:1024px){
+  #panel[data-kind=atlas] #panelIdentity{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
-@media(max-height:540px){#panel[data-kind=atlas] .libraryBar{position:static}}
+@media(max-width:800px){
+  #panel[data-kind=atlas] .panel-head{align-items:flex-start}
+  #panel[data-kind=atlas] #dismiss{margin-top:5px}
+  #panel[data-kind=atlas] .libraryBar{gap:7px}
+  #librarySearch{min-width:0;max-width:none;flex-basis:100%}
+  #libraryKinds button{padding:0 9px;height:31px}
+}
+@media(max-width:500px){
+  #panel[data-kind=atlas] .panel-head{position:sticky}
+  #panel[data-kind=atlas] .libraryBar{display:grid;grid-template-columns:1fr auto;column-gap:4px}
+  #panel[data-kind=atlas] #dismiss{position:absolute;right:17px;top:14px}
+  #librarySearch{grid-column:1/-1;width:calc(100% - 38px)}
+  #app #found{line-height:1.2;text-align:right;text-wrap:balance}
+}
 
 #replay svg{display:none}
 #app :is(#index,#mobileSize,#seasonName){white-space:nowrap}
@@ -308,3 +322,39 @@ footer .species-id button{pointer-events:auto}
 .cutting .releaseNote{visibility:hidden}
 @media(max-width:1300px){#app #timeline:has([data-stop="8"]) #jumps{display:none}}
 @media(max-width:760px){.releaseNote{font-size:12px;bottom:8%}.comparing .releaseNote{font-size:11px;bottom:calc(10% + 28px)}}
+
+/* Frame the fruit in the remaining space while Inspect is open. The same
+   camera pose and section are restored when the drawer closes. */
+#app:has(#notes[aria-expanded=true]) :is(#zoom,#stats,#slice,#sync,.scale){visibility:hidden}
+@media (min-width:700px) and (min-height:561px),(min-width:480px) and (max-height:560px){
+  #app:has(#notes[aria-expanded=true]) #views{right:calc(var(--pad) + var(--inspect-width))}
+  #app:has(#notes[aria-expanded=true]) .framing{inset:12% 0 24%}
+  #app:has(#notes[aria-expanded=true]) #notice{left:calc((100% - var(--pad) - var(--inspect-width))/2)}
+}
+@media (max-width:760px),(max-height:560px){
+  #app:has(#notes[aria-expanded=true]) #names{display:none}
+  #app:has(#notes[aria-expanded=true]) .paneHead{visibility:hidden}
+}
+@media (max-width:699px) and (min-height:561px),(max-width:479px) and (max-height:560px){
+  #app:has(#notes[aria-expanded=true]) .framing{inset:60px 0 calc(var(--inspect-height) + var(--inspect-bottom)) 0}
+  #app #panel .seed-study :is(canvas,img){height:clamp(110px,22dvh,195px)}
+}
+#panel[data-kind=inspect] .panel-head{align-items:flex-start}
+#panel[data-kind=inspect] #dismiss{flex:none;margin-top:4px}
+#panel[data-kind=inspect] #panelName{line-height:1.05;overflow-wrap:anywhere}
+#panelTaxon{display:block;margin-top:4px}
+#panel .fact h3,#panel .fact p{margin-bottom:0}
+#panel .fact h3{margin-top:0}
+#panel .fact p{margin-top:7px}
+#panel .seed-study canvas,#panel .seed-study img{display:block;width:100%;height:clamp(174px,27dvh,295px);border-radius:14px;background:radial-gradient(ellipse at 40% 25%,#f5f5e8,#c3cabb);object-fit:contain}
+#panel .seed-study canvas{cursor:grab;touch-action:none}
+#panel .seed-study canvas:active{cursor:grabbing}
+#panel .seed-study span{z-index:1}
+#panel[data-kind=inspect] .data{flex-wrap:wrap}
+#panel .inspect-season h3{margin:0 0 12px}
+#panel .inspect-season p,#panel .specimen-note p{margin:6px 0}
+#panel .inspect-season .events{margin:12px 0}
+#panel #drawer .references a{font-size:12px;overflow-wrap:anywhere}
+#panel details.references{border-top:1px solid var(--line);padding:12px 0 5px}
+#panel .references summary{font-size:14px}
+#panel .references h3{margin:12px 0 4px}

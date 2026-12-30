@@ -5,8 +5,8 @@ import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {catalog,registry,fruitDevelopment,generateTree} from '../src/engine/index.js'
 import {clusters,normalize,searchText,statusLabel} from '../src/geography.js'
 
-test('original recipe order and all fifteen waves have stable, complete profiles',()=>{
-  assert.equal(registry.length,160)
+test('original recipe order and all forty-six waves have stable, complete profiles',()=>{
+  assert.equal(registry.length,408)
   const ids=registry.slice(0,40).map(p=>p.id+'\n').join('')
   assert.equal(createHash('sha256').update(ids).digest('hex'),'4d9799700ebe59e7702be45f92c8e0e19d77cb8507e6ab86bbd51d773d2366a1')
   const original=registry.slice(0,80).map(p=>p.id+'\n').join('')
@@ -15,8 +15,8 @@ test('original recipe order and all fifteen waves have stable, complete profiles
   assert.deepEqual(added.filter(p=>p.survey.crown).map(p=>[p.form,p.survey.n]),[['cork',3256],['ipe',95],['horoeka',28]])
   assert.equal(added.filter(p=>p.islandEndemic).length,16)
   assert.equal(added.filter(p=>p.houseplant).length,10)
-  assert.equal(catalog.filter(p=>p.survey.crown).length,40)
-  assert.equal(catalog.slice(80).filter(p=>p.survey.crown).length,21)
+  assert.equal(catalog.filter(p=>p.survey.crown).length,121)
+  assert.equal(catalog.slice(80,160).filter(p=>p.survey.crown).length,21)
   for(const p of catalog.slice(40)){
     assert.ok(p.display&&(p.form==='lomatia'?p.display.kind==='none'&&p.display.fruitLength===0:p.display.fruitLength>0)&&p.origin.mm>0,p.id)
     assert.ok(p.origin.habitat&&p.origin.description&&p.description&&p.leaf)

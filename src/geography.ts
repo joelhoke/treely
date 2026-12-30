@@ -1,15 +1,35 @@
-import type {Species} from './engine/index.js'
+import {cultivarsFor,type Species} from './engine/index.js'
 
 export const normalize=(value:string)=>value.normalize('NFD').replace(/\p{M}/gu,'')
   .replace(/['‘’ʻʼ.]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 
-export function searchText(p:Species){
+function speciesText(p:Species){
   return normalize([p.name,p.scientific,p.region,p.family,p.description,p.location.label,
     p.location.status,p.origin.habitat,p.origin.description,p.origin.deposited??'',
     p.rootOrigin?'root sucker suckering clonal root lifecycle seed lifecycle':'',
     p.origin.route==='sucker'?'root sucker suckering clonal seedless':'seed germination '+p.origin.kind,
     p.origin.deposited==='cache'?'bird cache cached nutcracker':p.origin.deposited==='fork'?'host fork aerial root epiphyte':
     p.origin.kind==='float'?'tidal floating fruit':p.origin.kind==='twin'?'two long wings rotating fruit':'',...p.aliases,...p.islands].join(' '))
+}
+export function searchText(p:Species){
+  return [speciesText(p),...cultivarsFor(p.form).map(v=>normalize(v.name))].join(' ')
+}
+
+// Resolve a cultivar only when its own name explains the query. A search
+// for “pear” must still open the default pear, even with named varieties.
+export function atlasEntry(p:Species){
+  const text=speciesText(p),names=[p.name,p.scientific,...p.aliases].map(normalize)
+  const choices=cultivarsFor(p.form).map(v=>({...v,term:normalize(v.name)}))
+  return (words:string[])=>{
+    const query=words.join(' '),cultivar=choices.find(v=>v.term===query)
+    if(cultivar)return {count:1,key:cultivar.key,name:cultivar.name,exact:true}
+    const missing=words.filter(word=>!text.includes(word))
+    if(!missing.length)return {count:choices.length,exact:names.includes(query)}
+    const matches=choices.filter(v=>missing.every(word=>v.term.includes(word)))
+    if(!matches.length)return
+    const selected=matches.length===1?matches[0]:undefined
+    return {count:matches.length,key:selected?.key,name:selected?.name,exact:false}
+  }
 }
 
 export const statusLabel={

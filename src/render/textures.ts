@@ -1,3 +1,4 @@
+import {leafForm} from '../engine/expansion/forms.js'
 import * as T from 'three'
 import {bakedShoot} from './bakes.js'
 import {leafDetail,oakOutline,vein} from './venation.js'
@@ -71,7 +72,7 @@ export function bark(p:Species) {
 }
 
 export function leafSurface(p:Species,juvenile=false,single=false) {
-  const f=p.form
+  const f=leafForm(p.form)
   const spray=single||['canaryPine','rimu','sheoak','parana','dawn','douglas','redcedar','wollemi','alerce','bristle','lebanon','kauri'].includes(f)||['whitebark','blackSpruce','pine','sequoia','larch','spruce','norfolk','yakushima','bermuda','azores','cypress','redwood','araucaria'].includes(f)
   const atlas=!spray&&!['coco','traveler','ginkgo','palm','kentia','chonta','marginata','corn','ponytail','dragon','joshua','cabbage'].includes(f)
   const n=atlas?768:512,c=sheet(n),size=atlas?n/2:n
@@ -108,7 +109,7 @@ export function leafTile(g:T.BufferGeometry,tile:number,start=0,count=g.getAttri
 }
 
 function drawLeaf(c:CanvasRenderingContext2D,p:Species,juvenile:boolean,single:boolean,variant:number){
-  const f=p.form,rng=randomSource(819+variant*313)
+  const f=leafForm(p.form),rng=randomSource(819+variant*313)
   c.lineCap='round'
   const line=(x:number,y:number,u:number,v:number,w:number,col:string)=>{
     c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.lineWidth=w;c.strokeStyle=col;c.stroke()
@@ -133,11 +134,15 @@ function drawLeaf(c:CanvasRenderingContext2D,p:Species,juvenile:boolean,single:b
     c.fillStyle='#f3fed8';c.fill()
     line(-.14,.03,-.04,.89,.22,'#bfcdbb')
   } else if(f==='coco'){
+    const palmyra=p.form==='borassusFlabellifer'
+    const outline=palmyra
+      ? [[-.039,.54],[-.027,.87],[-.011,1],[0,.91],[.013,.99],[.028,.85],[.039,.54]]
+      : [[-.032,.73],[-.021,.94],[0,1],[.024,.93],[.032,.73]]
     for(let j=-19;j<=19;j++){
-      const a=j*.061,r=.96-.34*Math.abs(a)**2
-      const X=(angle:number,d:number)=>.76*d*sin(angle),Y=(angle:number,d:number)=>.02+d*cos(angle)
+      const a=j*(palmyra?.074:.061),r=.96-(palmyra?.21:.34)*Math.abs(a)**2
+      const X=(angle:number,d:number)=>(palmyra?.69:.76)*d*sin(angle),Y=(angle:number,d:number)=>.02+d*cos(angle)
       c.beginPath();c.moveTo(0,0)
-      for(const [off,d] of [[-.032,.73],[-.021,.94],[0,1],[.024,.93],[.032,.73]])
+      for(const [off,d] of outline)
         c.lineTo(X(a+off,r*d),Y(a+off,r*d))
       c.fillStyle=tone(j%2?92:74);c.fill()
       line(0,0,X(a,r),Y(a,r),.006,'#f9ffd5')
@@ -292,11 +297,13 @@ function drawLeaf(c:CanvasRenderingContext2D,p:Species,juvenile:boolean,single:b
         c.lineTo(d*sin(a),.51+d*cos(a))
       }
     } else if(f==='japanese'){
-      for(let l=-3;l<=3;l++){
-        const a=l*.609
+      const five=p.habit?.leafLobes===5,count=five?2:3
+      for(let l=-count;l<=count;l++){
+        const a=l*(five?.79:.609)
         for(let j=-18;j<=18;j++){
-          const t=j/18,r=(.68-.12*Math.abs(l))*(1-.76*Math.abs(t)**.77)*(j%2?.952:1)
-          c.lineTo(r*sin(a+.301*t),.31+r*cos(a+.301*t))
+          const t=j/18,r=(.68-.12*Math.abs(l))*(1-(five?.5:.76)*Math.abs(t)**.77)*(j%2?.952:1)
+          const theta=a+(five?.39:.301)*t
+          c.lineTo(r*sin(theta),.31+r*cos(theta))
         }
       }
       c.lineTo(0,stick)
@@ -409,7 +416,7 @@ function drawLeaf(c:CanvasRenderingContext2D,p:Species,juvenile:boolean,single:b
       }
       vein(c,0,stick,0,1,.013,12)
     }else if(['sycamore','sweetgum','orchid','maga','commonFig','cucumber','japanese'].includes(f)){
-      const step=f==='japanese'?.609:f==='flame'||f==='bottle'&&juvenile||f==='parasol'||f==='commonFig'||f==='cucumber'?.79:.38
+      const step=f==='japanese'?(p.habit?.leafLobes===5?.79:.609):f==='flame'||f==='bottle'&&juvenile||f==='parasol'||f==='commonFig'||f==='cucumber'?.79:.38
       for(let k=-Math.floor(1.9/step);k<=Math.floor(1.9/step);k++)
         vein(c,0,stick,.8*sin(k*step),stick+.8*cos(k*step),.008,11)
     }else{

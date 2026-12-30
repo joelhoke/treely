@@ -35,7 +35,7 @@ test('the cinematic clock keeps terminal approach and rebounds at physical speed
     for(const t of [-.013,0,.024,.059,.11])assert.equal(playbackProgress(clock,contactSeconds+t),clock.progress(contactSeconds+t))
     flights++
   }
-  assert.equal(flights,312)
+  assert.equal(flights,2*(catalog.length-4))
 })
 
 // Recover the centerline and taper from opposite vertices on each ring.
@@ -99,7 +99,7 @@ test('all seed starts stay connected through emergence and rewind to the origina
       starts++
     }finally{sprout.dispose()}
   }
-  assert.equal(starts,317)
+  assert.equal(starts,2*(catalog.length-2)+1)
 }))
 
 test('the camera holds through impact, debris settles and reverse seeks reproduce the same pose',()=>withCanvas(()=>{

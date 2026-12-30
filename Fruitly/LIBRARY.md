@@ -1,14 +1,14 @@
 # Fruitly’s fruit and cone library
 
-**167 studies cover 157 species.** The [catalog and weather inventory](validation/library.json) lists each stable key, Treely ID, scientific name, shape measurements, anatomical model, source links, historical starts and weather coordinates.
+**495 studies cover 405 trees.** The inventory includes 398 species studies and 97 named varieties. Treely counts 408 parent trees plus the 97 cultivars for 505 entries. A generic fruit contributes to its parent’s profile. The [catalog and weather inventory](validation/library.json) lists each stable key, Treely ID, scientific name, shape measurements, anatomical model, source links, historical starts and weather coordinates.
 
 ![Whole specimens and corresponding lengthwise sections](validation/library.jpg)
 
 | Treely close-ups | Fruit species | Cone species |
 | --- | ---: | ---: |
-| Existing reproductive close-ups | 120 | 19 |
+| Reproductive close-ups | 340 | 47 |
 | Added from growth or seed dispersal | 14 | 4 |
-| Total | 134 | 23 |
+| Total | 354 | 51 |
 
 Treely includes three other trees. Ginkgo and monkey puzzle display a seed alone, and King’s lomatia displays flowers only. The count tracks the structure Treely shows. A cone-shaped fruit such as magnolia remains a fruit.
 
@@ -18,12 +18,15 @@ In Treely, open **Inspect** and choose **Bloom**, **Fruit** or **Cone**. **Secti
 
 Treely keeps the same specimen and markings when Inspect closes. Neighboring flowers and fruit use shared Fruitly geometry and textures. The largest specimens in view gain finer petals, individual anthers, skin relief or cone scales as you zoom. The focused specimen has its own detail and cut plane. Up to four neighbors on desktop or two in compact views can show full detail at once. Treely reduces that number when frames slow down. Species without modeled petals keep their existing Treely flowering structures. Treely uses the same detailed release as Studio. For fruit that falls before feeding, the existing impact model controls the bounce and roll.
 
-Open **Varieties** and search by common name, scientific name or variety. Select **Cones** to compare the conifers. A direct visit seeks the latest mature example for the individual.
+Open **Varieties** and search by common name, scientific name or variety. Each group keeps a tree and its named cultivars together. **View on tree** opens the current study in Treely. The **Variety** selector in Inspect changes the tree and its associated study together. Select **Cones** to compare the conifers. A direct visit seeks the latest mature example for the individual.
 
 Use **Play** or Space to continue from a developing close-up. **Replay** returns to the bud. The timeline spaces events evenly. Dates above the timeline show elapsed time. A failed history stops at its loss in the single view. In a comparison, the other history can continue. If the attachment never reaches the requested stage, the studio keeps that outcome and offers a separate mature example.
 
 | Try this study | Look for |
 | --- | --- |
+| [Sexton walnut](http://127.0.0.1:5177/?variety=juglansRegia-sexton&growth=6.8) and [Pawnee pecan](http://127.0.0.1:5177/?variety=caryaIllinoinensis-pawnee&growth=6.8) | Open the green coverings and cut the hard shells to find folded kernels. |
+| [Hosui Asian pear](http://127.0.0.1:5177/?variety=pyrusPyrifolia-hosui&cut=90,0,0) and [Montmorency sour cherry](http://127.0.0.1:5177/?variety=prunusCerasus-montmorency&cut=0,0,0) | Count the five seed chambers in the pome and locate the kernel inside the cherry stone. |
+| [Citron](http://127.0.0.1:5177/?variety=citrusMedica&cut=90,0,0) and [Australian finger lime](http://127.0.0.1:5177/?variety=citrusAustralasica&cut=90,0,0) | Compare the citron’s thick pith with the small round juice vesicles of finger lime. |
 | [Pomegranate](http://127.0.0.1:5177/?variety=pomegranate&individual=42&year=2024&growth=6&cut=90,0,0&pose=.21,1,.32,.83) | Move the section from the crown toward the stalk. Notice where six chambers give way to three. Follow the [split rind](http://127.0.0.1:5177/?variety=pomegranate&growth=7.52) to one [seed inside its aril](http://127.0.0.1:5177/?variety=pomegranate&growth=8&seedCut=0,0,0). |
 | [Redhaven peach](http://127.0.0.1:5177/?variety=redhaven) and [Fantasia nectarine](http://127.0.0.1:5177/?variety=fantasia) | Turn the fruit under Studio and Golden hour. Compare down with smooth skin, then cut through the stone and scrub back through pit hardening. |
 | [European pear](http://127.0.0.1:5177/?variety=pear&cut=90,0,0) and [Hass avocado](http://127.0.0.1:5177/?variety=hass&cut=0,0,0) | A pear has five chambers. The avocado has one large seed with two cotyledons. |
@@ -41,22 +44,22 @@ The top row shows the exposed rimu seed, individual sandbox chambers, an acorn i
 
 The lower row shows [banksia](http://127.0.0.1:5177/?variety=banksia&growth=6.8), [traveler’s tree](http://127.0.0.1:5177/?variety=traveler&growth=6.8), [silk floss](http://127.0.0.1:5177/?variety=silkFloss&growth=6.8) and [kapok](http://127.0.0.1:5177/?variety=kapok&growth=6.8) during opening. Scrub through the last interval to separate the woody lips or capsule walls and release the seeds.
 
-In 64 studies, a successful history can pause with the contents exposed. Choose **Open with nuts** or **Open with seeds** in **Development** or **Field notes**. The shortcut is at 6.8, four fifths of the way from maturity to release. It preserves dates and the positions in existing study links. A failed crop, a fruit that drops whole or a capsule that bursts has no such stop.
+In 154 studies, a successful history can pause with the contents exposed. Choose **Open with nuts** or **Open with seeds** in **Development** or **Inspect**. The shortcut is at 6.8, four fifths of the way from maturity to release. It preserves dates and the positions in existing study links. A failed crop, a fruit that drops whole or a capsule that bursts has no such stop.
 
 At release, follow one seed, pit or fruit in close-up. **Section** works at its own scale. Fruit and seed cuts are stored separately. **Clear cut** clears only the current object. Scrub back to restore the occupied structure and its earlier cuts. A seedless fruit can still be eaten or detach. A failed crop stops at the recorded loss even if it had begun to form seeds.
 
 The [inventory](validation/library.json) lists the release action, timing, dispersal unit, final position and references for each study. The route illustrates one possible outcome. The anatomy and Treely dispersal traits guide the choice. Exact bite shapes, which seed to follow, opening speed and the choice among possible feeding sites are illustrative.
 
-The 61 feeding and gnawing studies use the same method to cut a continuous edge between the peel and the exposed flesh. Successive bites overlap around an apple core. In cacao and Brazil nut, smaller bites widen one opening. In Treely, the remains of fallen fruit brown, wrinkle and collapse where the fruit landed. This time-lapse keeps the selected seed in view through decay.
+The 229 feeding and gnawing studies use the same method to cut a continuous edge between the peel and the exposed flesh. Successive bites overlap around an apple core. In cacao and Brazil nut, smaller bites widen one opening. In Treely, the remains of fallen fruit brown, wrinkle and collapse where the fruit landed. This time-lapse keeps the selected seed in view through decay.
 
 | Route | Studies | Examples |
 | --- | ---: | --- |
-| Feeding before the seed falls | 27 | [Wild cacao](https://www.cocoaresearch.org.uk/get_file.php?ext=pdf&file=ALL83B+allen+in+search+of+the+perfect+cocoa+bean+%282020_01_20+09_16_53+UTC%29.pdf&sub=publications#page=3) opens on the trunk. The [cherry](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/wild-cherry) keeps its pit. |
-| Feeding after a fall | 33 | A fallen [apple](https://inspection.canada.ca/en/plant-varieties/plants-novel-traits/applicants/directive-94-08/biology-documents/malus-domestica) loses flesh around the core. A seedless orange has no seeds to release. |
-| Gnawing after a fall | 1 | An agouti opens a [Brazil nut fruit](https://www.kew.org/sites/default/files/2022-09/UKS2-Habitats-rainforests-pre-and-post-visit-resources.pdf#page=7). One intact seed leaves the shell. |
-| Splitting after a fall | 7 | The horse chestnut husk opens around the conker. |
-| Opening, bursting or breaking up on the tree | 76 | A Banksia follicle opens, a sandbox capsule bursts or a sycamore head breaks apart. |
-| Detaching intact | 23 | A samara keeps its wing and a coconut keeps its husk. This group includes the sterile zelkova. |
+| Feeding before the seed falls | 80 | [Wild cacao](https://www.cocoaresearch.org.uk/get_file.php?ext=pdf&file=ALL83B+allen+in+search+of+the+perfect+cocoa+bean+%282020_01_20+09_16_53+UTC%29.pdf&sub=publications#page=3) opens on the trunk. The [cherry](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/wild-cherry) keeps its pit. |
+| Feeding after a fall | 145 | A fallen [apple](https://inspection.canada.ca/en/plant-varieties/plants-novel-traits/applicants/directive-94-08/biology-documents/malus-domestica) loses flesh around the core. A seedless orange has no seeds to release. |
+| Gnawing after a fall | 4 | An agouti opens a [Brazil nut fruit](https://www.kew.org/sites/default/files/2022-09/UKS2-Habitats-rainforests-pre-and-post-visit-resources.pdf#page=7). One intact seed leaves the shell. |
+| Splitting after a fall | 15 | The horse chestnut husk opens around the conker. |
+| Opening, bursting or breaking up on the tree | 178 | A Banksia follicle opens, a sandbox capsule bursts or a sycamore head breaks apart. |
+| Detaching intact | 73 | A samara keeps its wing and a coconut keeps its husk. This group includes the sterile zelkova. |
 
 [The Forest Service account of maga](https://nfsl.contentdm.oclc.org/digital/api/collection/p17053coll2/id/47194/download#page=2) describes a soft fruit carried off by birds or bats. This study now shows feeding before seed drop. It keeps the old dates and representative seed count. The flight of the animal is omitted.
 
@@ -70,7 +73,7 @@ Treely follows the same selected flower and season into release. A **Seeded exam
 
 ![American sycamore and old man banksia in five stages from bloom to seed release](validation/heads.jpg)
 
-Follow the [green sycamore head](http://127.0.0.1:5177/?variety=sycamore&growth=4.5) through to the [tawny ball](http://127.0.0.1:5177/?variety=sycamore&growth=6) on its long stalk. A cross section reveals tightly packed, single-seeded fruits called achenes. The [USDA plant guide](https://plants.sc.egov.usda.gov/DocumentLibrary/plantguide/pdf/pg_ploc.pdf) describes the bristles at the base of each one. Choose **Breaking up** in **Development** or **Field notes** to see those tufts spread as groups of fruits leave. The model uses 1,248 representative achenes at full detail and leaves their attachment marks on the core.
+Follow the [green sycamore head](http://127.0.0.1:5177/?variety=sycamore&growth=4.5) through to the [tawny ball](http://127.0.0.1:5177/?variety=sycamore&growth=6) on its long stalk. A cross section reveals tightly packed, single-seeded fruits called achenes. The [USDA plant guide](https://plants.sc.egov.usda.gov/DocumentLibrary/plantguide/pdf/pg_ploc.pdf) describes the bristles at the base of each one. Choose **Breaking up** in **Development** or **Inspect** to see those tufts spread as groups of fruits leave. The model uses 1,248 representative achenes at full detail and leaves their attachment marks on the core.
 
 Start [old man banksia](http://127.0.0.1:5177/?variety=banksia&growth=1) in bloom. Follow the curved flower parts as the spike becomes woody. At [6.8](http://127.0.0.1:5177/?variety=banksia&growth=6.8), cut through a pair of raised lips to find a winged seed on each side of a thin divider. At [release](http://127.0.0.1:5177/?variety=banksia&growth=7), the deep cavities remain. [VicFlora](https://vicflora.rbg.vic.gov.au/flora/taxon/eac71775-0f64-4b0b-a201-2b529e9cf277) describes how these follicles sit partly embedded in the spike. The dark, weathered finish and the timing of opening are illustrative. The model does not simulate fire.
 
@@ -98,32 +101,54 @@ The [fruit anatomy study](https://www.mdpi.com/2223-7747/10/11/2521) describes v
 
 The style at the center of a flower dries separately from the petals. In the apple and pear models, short curled styles remain at the blossom end, as in [Millersville University’s apple diagram](https://herbarium.millersville.edu/class-web/botany2012/13-angiosperms.pdf#page=13). In citrus and stone fruit, the animation shows the style falling away and leaving a small scar. See the [Florida citrus description](https://ask.ifas.ufl.edu/publication/SS716) and [sweet cherry review](https://www.frontiersin.org/journals/sustainable-food-systems/articles/10.3389/fsufs.2025.1534778/full). For other individually modeled blossoms the dry style shrinks back to its base. These movements and their timing are illustrative.
 
-The [trait table](../src/engine/fruitly/profiles.ts) combines Treely’s species references, dimensions, habitat and reproductive structure with explicit choices for the shape, finish, interior and development of each study. The original ten apple, cherry and orange varieties retain their historical model. The cherry timeline now uses Treely’s “Pit hardening” label for the same interval previously called “Expansion.” Six additional named studies compare contrasting pairs.
+The [original profiles](../src/engine/fruitly/profiles.ts), [248 new profiles](../src/engine/fruitly/collection.ts) and [cultivar descriptions](../src/engine/cultivarData.ts) combine Treely’s species references, dimensions, habitat and reproductive structure with explicit choices for the shape, finish, interior and development of each study. The original ten apple, cherry and orange varieties retain their historical model. The cherry timeline now uses Treely’s “Pit hardening” label for the same interval previously called “Expansion.” Six early named studies compare contrasting pairs.
 
 - UC Davis describes [Redhaven](https://fps.ucdavis.edu/treedetails.cfm?v=1259) and [Fantasia](https://fps.ucdavis.edu/treedetails.cfm?v=624).
 - The California Avocado Commission describes [Hass](https://californiaavocado.com/avocado101/avocado-varieties/) and [Fuerte](https://californiaavocado.com/wp-content/uploads/2023/01/2023-A-Primer-for-Fresh-California-Avocados-Lessons-1-5-Lab-Sessions-6-10-1-19-23.pdf#page=10). The final Hass color illustrates ripening after picking.
 - [UC Cooperative Extension](https://ucanr.edu/site/mg-sonoma/persimmons) describes the flattened Fuyu and pointed Hachiya persimmons.
 
+The [pecan](https://ask.ifas.ufl.edu/publication/HS229) model separates four shuck sections while the nut stays seated. Compare the [English walnut](https://ucanr.edu/sites/default/files/2020-09/335706.pdf#page=6) hull opening with the [black walnut](https://www.aces.edu/blog/topics/forestry/nuts-of-alabama-walnuts/) husk that falls around its shell. The model simplifies the irregular cracks in the walnut hull. [Hickory](https://bioimages.vanderbilt.edu/pages/carya-fruits.htm) and [almond](https://www.almonds.com/sites/default/files/2021-06/Almond%20Lifecycle%20Infographic_Web.pdf#page=2) use separate shell shapes. The [finger lime](https://citrusvariety.ucr.edu/crc3665) model rounds the vesicles within the elongated fruit.
+
+Each named selection shares its parent’s history model and weather archive. The inventory’s `treeVariety` key identifies the cultivar, while `habit` stores illustrative parameters for documented tree differences. The 35 selections with documented differences use their own model parameters. The other 62 inherit the parent tree’s architecture and foliage. Where the model follows a seed, the emerging plant illustrates the parent species. A seedling can differ from its cultivated parent.
+
 The models illustrate anatomy and developmental patterns. Shared geometries approximate botanical forms. Flower arrangements, seed counts, pollen windows, masses, crop density, bending and loss probabilities are estimates. Dense fruits and cones use representative units. For a concrete multi-year reference, the [European Atlas of Forest Tree Species](https://ies-ows.jrc.ec.europa.eu/efdac/download/Atlas/pdf/Pinus_pinea.pdf) describes stone pine maturation.
 
 ## Weather and reproducibility
 
-The original studies use [45 complete station years](validation/README.md). Each of the other 154 species uses a regional estimate near its Treely map pin. These are approximate geographic examples. Regional data come from the [NASA POWER daily point service](https://power.larc.nasa.gov/docs/services/api/temporal/daily/). The archive contains 938 complete calendar years across these locations, covering 2019–2024 with earlier starts for stone pine and giant sequoia (2017) and coco de mer (2009).
+The apple, sweet cherry and sweet orange studies use [45 complete station years](validation/README.md). Each of the other 402 species uses a regional estimate near its Treely map pin. These are approximate geographic examples. Regional data come from the [NASA POWER daily point service](https://power.larc.nasa.gov/docs/services/api/temporal/daily/). The archive contains 2,452 complete calendar years across these locations, covering 2019–2024 with earlier starts for selected pines, araucarias and giant sequoia (2017) and coco de mer (2009).
 
-Each regional archive loads on demand. The importer checks coordinates, dates, units, missing values and the order of daily minimum and maximum temperatures. Only consecutive years covering all simulated cohorts through release can start a historical study. Each of the 154 regional archives currently has at least three valid starts. With one complete start, comparison pairs it with generated weather. With none, the studio generates both periods.
+Each regional archive loads on demand. The importer checks coordinates, dates, units, missing values and the order of daily minimum and maximum temperatures. Only consecutive years covering all simulated cohorts through release can start a historical study. Each of the 402 regional archives currently has at least three valid starts. With one complete start, comparison pairs it with generated weather. With none, the studio generates both periods.
 
-Generated weather draws consecutive 7–15 day spells at similar calendar dates from the local series. If a region has no complete calendar year, a seeded seasonal curve uses latitude, hemisphere and habitat. The inventory compares monthly mean temperature and monthly precipitation totals for the first years of the historical windows and their generated counterparts. Across regional locations, median monthly absolute differences were 0.29 °C and 15.71 mm. The largest precipitation difference was 70.77 mm. Local rainfall and rare extreme events carry substantial uncertainty.
+Generated weather draws consecutive 7–15 day spells at similar calendar dates from the local series. If a region has no complete calendar year, a seeded seasonal curve uses latitude, hemisphere and habitat. The inventory compares monthly mean temperature and monthly precipitation totals for the first years of the historical windows and their generated counterparts. Across regional locations, median monthly absolute differences were 0.32 °C and 15.23 mm. The largest precipitation difference was 70.77 mm. Local rainfall and rare extreme events carry substantial uncertainty.
 
-Field notes identify the original data provider and distinguish generated seasons, regional estimates and recorded observations. The model simulates growth and losses in every case. The weather releases are named `power-ag-2024.1` and `ghcn-power-2024.1`. Changing an existing series requires a new weather version so an old record cannot silently replay against altered data.
+Inspect identifies the original data provider and distinguishes generated seasons, regional estimates and recorded observations. The model simulates growth and losses in every case. The weather releases are named `power-ag-2024.1` and `ghcn-power-2024.1`. Changing an existing series requires a new weather version so an old record cannot silently replay against altered data.
 
 ## Reproducing the checks
 
-Run `npm test` and `npm run build` from the Treely root. With both local servers and the project's Chrome review tools available, run the following from Fruitly.
+Run `npm test` and `npm run build` from the Treely root. From Fruitly, run the following checks without a browser.
+
+```sh
+node --import tsx scripts/coverage.mjs
+node --import tsx scripts/texture-parity.mjs
+node --import tsx scripts/verify-plates.mjs .cache/verified
+```
+
+The [texture check](scripts/texture-parity.mjs) follows each study from the canopy to a close-up, compares the skin pigment and exposed tissues against Studio, then checks resource disposal. The [plate check](scripts/verify-plates.mjs) decodes each WebP, checks framing and duplicate files, and generates the [nine reference pairs](validation/expansion.jpg).
+
+To capture additions with the local studio and Chrome review tools, run these commands from Fruitly. Inspect the contact sheets under `.cache/new/sheets` before promoting the new files. The final command adds missing plates and preserves the existing ones.
+
+```sh
+MISSING=1 RESUME=1 node --import tsx scripts/library-review.mjs .cache/new plates
+node --import tsx scripts/verify-plates.mjs .cache/new
+node --import tsx scripts/verify-plates.mjs .cache/new --promote
+```
+
+With both local servers and the project's Chrome review tools available, run the following from Fruitly.
 
 ```sh
 npm run review
-node --import tsx scripts/coverage.mjs
 node --import tsx scripts/library-review.mjs .cache/library all
+node --import tsx scripts/library-review.mjs .cache/library cultivars
 node --import tsx scripts/library-review.mjs .cache/library navigation
 node --import tsx scripts/library-review.mjs .cache/library inspection
 node --import tsx scripts/library-review.mjs .cache/library camera

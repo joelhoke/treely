@@ -128,7 +128,7 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
     return mesh
   }
   const flowers=batch(cone?new T.SphereGeometry(.01):corolla(d,f),Math.max(1,sites.length*cluster),'Flowers')
-  const fruit=batch(fruitGeometry(d.kind,false,f),fruitCount,cone?'Cones':'Fruit')
+  const fruit=batch(fruitGeometry(d.kind,false,f,false,p.treeVariety),fruitCount,cone?'Cones':'Fruit')
   // Instance indices can change as fruit sets. Keep the permanent site ID
   // for its markings and level of detail across seasonal and wind updates.
   const fruitIds=new Uint16Array(fruitCount)
@@ -154,7 +154,7 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
   let distant:T.BufferGeometry|undefined,smallFruit:T.BufferGeometry|undefined
   function defocus(enabled:boolean){
     if(!cone)flowers.geometry=enabled&&flowers.visible&&flowers.count?(distant??=corolla(d!,f,'distant')):full
-    fruit.geometry=enabled&&fruit.visible&&fruit.count?(smallFruit??=fruitGeometry(d!.kind,false,f,true)):fullFruit
+    fruit.geometry=enabled&&fruit.visible&&fruit.count?(smallFruit??=fruitGeometry(d!.kind,false,f,true,p.treeVariety)):fullFruit
   }
   if(!cone){
     if(['fiddle','weeping','commonFig','rubber'].includes(f)){

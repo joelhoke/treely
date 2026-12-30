@@ -53,7 +53,7 @@ export class View {
   private turn?:ModelTurn
   private blades?:ReturnType<typeof flexibleLeaf>[]
   private maps?:Surfaces
-  private skinSeed=-1
+  private surfaceKey=''
   private key=''
   private ratio=1
   private length=1
@@ -301,7 +301,8 @@ export class View {
     this.camera.setViewOffset(w,fitHeight,0,-this.framing.offsetTop,w,b)
     // A lost specimen stops changing at abscission. Weather and the other season keep advancing.
     const modelDay=f.fallen&&f.h.dropped?f.h.end:f.day
-    const k=[f.h.skinSeed,modelDay,f.releaseView?.t,cuts.length].join(':')
+    const surfaceKey=f.h.v.key+':'+f.h.skinSeed
+    const k=[surfaceKey,modelDay,f.releaseView?.t,cuts.length].join(':')
     let old:Study|undefined
     if(k!==this.key||!this.study||prior?.frame.h!==f.h){
       const interrupted=!!this.turn
@@ -309,7 +310,7 @@ export class View {
       this.finishFlight()
       this.restoreLeaves()
       old=this.study;old?.root.removeFromParent()
-      if(f.h.skinSeed!==this.skinSeed||!this.maps){
+      if(surfaceKey!==this.surfaceKey||!this.maps){
         let outgoing
         if(direction&&old&&this.maps&&prior){
           if(!interrupted){
@@ -319,7 +320,7 @@ export class View {
           this.turn=new ModelTurn(this.gpu,direction,outgoing)
         }
         if(!outgoing)this.maps?.dispose()
-        this.maps=surfaces(f.h);this.skinSeed=f.h.skinSeed
+        this.maps=surfaces(f.h);this.surfaceKey=surfaceKey
       }
       this.study=specimen(f,this.maps,cuts,true)
       this.key=k
@@ -389,6 +390,7 @@ export class View {
     }finally{intact.dispose()}
   }
   dispose(){
+    if(this.disposed)return
     this.finishTurn()
     this.finishFlight();this.guide.dispose();this.swipe.dispose()
     this.disposed=true;this.observer.disconnect();this.controls.dispose()

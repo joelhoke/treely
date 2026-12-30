@@ -4,7 +4,7 @@ import {places, type Place} from './places.js'
 export type Values = [height:number, spread:number, dbh:number, crownBase:number, laterals:number, orders:number, angle:number, dominance:number, leafLength:number, leafWidth:number]
 function entry<F extends string>(scientific:string,name:string,form:F,region:string,family:string,leaf:string,
   description:string,values:Values,colors:[string,string,string],reference:string,url:string,extra?:[string,string]){
-  const id=scientific.toLowerCase().replace(/\./g,'').replaceAll(' ','-')
+  const id=scientific.toLowerCase().replace(/\./g,'').replace('×','x').replaceAll(' ','-')
   return {id,scientific,name,form,region,family,leaf,description,values,colors,reference,url,extra}
 }
 const conifers='https://www.conifers.org/'

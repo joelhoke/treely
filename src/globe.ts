@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {catalog,smooth} from './engine/index.js'
+import {catalog,cultivarsFor,smooth} from './engine/index.js'
 import {clusters,coordinates,statusLabel,type Pin,type Cluster} from './geography.js'
 import {icon} from './icons.js'
 
@@ -21,7 +21,7 @@ const labels:[string,number,number][]=[
   ['New Zealand',-42,173],['Hawaiʻi',20,-155],['Azores',38,-28]
 ]
 
-export function botanicalGlobe(host:HTMLElement,selected:number,choose:(index:number)=>void){
+export function botanicalGlobe(host:HTMLElement,selected:number,choose:(index:number)=>void,variety:(i:number)=>string|undefined){
   host.innerHTML=`
     <div class="earth">
       <canvas tabindex="0" aria-label="Botanical globe. Drag or use arrow keys to rotate. Use plus and minus to zoom, Home to reset."></canvas>
@@ -47,7 +47,7 @@ export function botanicalGlobe(host:HTMLElement,selected:number,choose:(index:nu
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,10)
   camera.position.z=3
   let disposed=false,dirty=true
-  const map=new T.TextureLoader().load('/globe/earth.webp',t=>{
+  const map=new T.TextureLoader().load('./globe/earth.webp',t=>{
     if(disposed)t.dispose()
     else {canvas.dataset.relief='ready';dirty=true}
   },undefined,()=>{if(!disposed)get('.map-key').textContent='Relief unavailable'})
@@ -109,9 +109,11 @@ export function botanicalGlobe(host:HTMLElement,selected:number,choose:(index:nu
     if(subset)heading.querySelector('button')!.onclick=()=>{subset=undefined;results()}
     list.innerHTML=group.length?group.map(i=>{
       const p=catalog[i],{location:l}=p
+      const cultivar=cultivarsFor(p.form).find(v=>v.key===variety(i))
+      const label=p.name+(cultivar?' ‘'+cultivar.name+'’':'')
       return `<div class="location" data-index="${i}">
-        <button class="open-tree" aria-label="View ${p.name}"><img alt="" src="/atlas/${p.id}.webp"><span>
-          <strong>${p.name}</strong><small>${l.label}</small>
+        <button class="open-tree" aria-label="View ${label}"><img loading="lazy" decoding="async" alt="" src="./atlas/${p.id}.webp"><span>
+          <strong>${label}</strong><small>${l.label}</small>
           ${l.status==='native'?'':'<em>'+statusLabel[l.status]+'</em>'}
         </span></button>
         <button class="locate" aria-label="Locate ${p.name}" title="Find on globe">${icon('pin')}</button>
@@ -188,7 +190,7 @@ export function botanicalGlobe(host:HTMLElement,selected:number,choose:(index:nu
       if(!marker){
         const el=document.createElement('button')
         el.className='pin'
-        el.innerHTML=`<span class="pin-icon"><img alt="" src="/atlas/${p.id}.webp"></span>`
+        el.innerHTML=`<span class="pin-icon"><img decoding="async" alt="" src="./atlas/${p.id}.webp"></span>`
         el.onfocus=()=>rotation(false)
         el.onpointerenter=e=>{if(rotating&&e.pointerType==='mouse')rotation(false)}
         const peer=owners.get(g.index)??g.index

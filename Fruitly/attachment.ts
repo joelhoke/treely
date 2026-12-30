@@ -1,12 +1,12 @@
 import {hasSeeds} from '../src/engine/fruitly/release.js'
 import type {Model} from '../src/engine/tree.js'
-import {availableYears,climate,cohorts,develop,individual,locations,prepareWeather,varieties,type History,type Variety} from '../src/engine/fruitly/index.js'
+import {availableYears,climate,cohortOffset,cohorts,develop,individual,locations,prepareWeather,varieties,type History,type Variety} from '../src/engine/fruitly/index.js'
 import {focusedMember,orchardSites,siteIndividual,type Member} from '../src/engine/fruitly/crop.js'
-import {restoreMember,type StudyRecord} from './record.js'
+import {replayQuery,restoreMember,savedTree,type StudyRecord} from './record.js'
 import {defaultSeason,latestHarvest} from './season.js'
 
 function attachment(model:Model,{site,index,cluster}:Member,member:number):NonNullable<StudyRecord['tree']>{
-  return {species:model.species.id,seed:model.seed,branch:site.branch,node:site.site,slot:index,cluster,member,mode:'specimen'}
+  return {species:model.species.id,...(model.treeVariety?{treeVariety:model.treeVariety}:{}),seed:model.seed,branch:site.branch,node:site.site,slot:index,cluster,member,mode:'specimen'}
 }
 
 // Resolve an old branch or tree link once, without building a canopy in Studio.
@@ -20,8 +20,11 @@ export function legacySpecimen(model:Model,v:Variety,cycle:number,later:number,a
 
 // Treely's close-up and the standalone study follow the same flower.
 // A failed season must never silently substitute a different attachment.
-export async function treeStudy(model:Model,position=6,v=varieties.find(x=>x.kind===model.species.form)){
-  if(!v||v.kind!==model.species.form)throw Error('No study for this species')
+export function selectedStudy(model:Model){
+  return varieties.find(x=>x.kind===model.species.form&&(!model.treeVariety||x.key===model.treeVariety))
+}
+export async function treeStudy(model:Model,position=6,v:Variety|undefined=selectedStudy(model)){
+  if(!v||v.kind!==model.species.form||model.treeVariety&&model.treeVariety!==v.key)throw Error('No study for this tree')
   await prepareWeather(v)
   const sites=orchardSites(model,v,0)
   const member=focusedMember(model,sites),site=sites[member]
@@ -30,6 +33,28 @@ export async function treeStudy(model:Model,position=6,v=varieties.find(x=>x.kin
   const season=latestHarvest(v,place,site.individual)??(position<6?latestHarvest(v,place,site.individual,position):undefined)
     ??defaultSeason(availableYears(v,place),place)
   return {h:develop(v,climate(v,season),site.individual),tree:attachment(model,site,member)}
+}
+
+// A reverse trip from Studio may carry a chosen weather year, an edited
+// individual or a later cohort. Never substitute the tree's default harvest.
+export async function studyOnTree(model:Model,q:URLSearchParams){
+  const v=varieties.find(x=>x.key===q.get('variety')&&x.kind===model.species.form)
+  if(!v||model.treeVariety&&v.key!==model.treeVariety||q.get('species')!==model.species.id||
+    q.has('treeVariety')&&q.get('treeVariety')!==model.treeVariety)throw Error('Mismatched specimen')
+  const tree=savedTree(q,v)
+  if(q.has('member')&&(!tree||tree.seed!==model.seed))throw Error('Invalid tree attachment')
+  const cohort=Number(q.get('later'))
+  const p=individual(Number(q.get('individual')),Number(q.get('crop'))+(tree?cohort:0),Number(q.get('light')),Number(q.get('competition')))
+  const season={place:q.get('site')??'',year:Number(q.get('year')),weatherSeed:q.has('weather')?Number(q.get('weather')):null}
+  const record:StudyRecord={
+    version:q.get('model')??'',weatherVersion:q.get('archive')??'',variety:v.key,tree,individual:p,
+    season,cohort,secondCycle:cohort>0,position:Number(q.get('growth')),align:'stage',cut:null
+  }
+  // Reuse the record validator before reading arbitrary years or weather.
+  replayQuery([record])
+  await prepareWeather(v)
+  const c=climate(v,season)
+  return {h:develop(v,c,p,cohortOffset(c,cohort)),tree}
 }
 
 // Playback alone needs a viable next generation. Keep Inspect and Studio

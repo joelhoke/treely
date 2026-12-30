@@ -1,3 +1,4 @@
+import {fruitTraits} from '../engine/fruitly/collection.js'
 import * as T from 'three'
 import {enclosedFlowers,fruitDevelopment,mix,smooth,type BloomRenewal,type Display,type Species} from '../engine/index.js'
 import {structures} from './structures.js'
@@ -36,7 +37,7 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
   const crowned=f==='pomegranate'
   const calyx=new T.Group(),sepal=crowned?pomegranateCup(0,false):new T.SphereGeometry(1,12,8)
   const sepals=new T.MeshStandardMaterial({color:'#739237',roughness:.86,vertexColors:crowned})
-  const distal=f==='apple'||f==='pear'||f==='pomegranate'
+  const distal=fruitTraits[f]?.anatomy==='pome'||f==='apple'||f==='pear'||f==='pomegranate'
   // In an inferior ovary the blossom end travels with the fruit, even
   // after abscission. Its local coordinates follow the moving skin.
   calyx.name='Calyx'

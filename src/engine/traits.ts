@@ -1,6 +1,6 @@
 // Dimensions in metres describe a representative flower or floral display
 // and one fruit, capsule or cone. They are illustrative display parameters.
-export const enclosedFlowers=(form:string)=>['strangler','fiddle','weeping','commonFig','rubber'].includes(form)
+export const enclosedFlowers=(form:string)=>['strangler','fiddle','weeping','commonFig','rubber','ficusReligiosa','ficusRacemosa','ficusMacrophylla'].includes(form)
 export type FruitShape='none'|'round'|'drupe'|'pear'|'ribbed'|'pod'|'cone'|'stone'|'capsule'
 type Bloom='single'|'spray'|'candle'|'hanging'|'trumpet'|'cup'|'cone'
 export function display(bloom:Bloom,petals:number,color:string,diameter:number,kind:FruitShape,fruitColor:string,fruitLength:number,fruitWidth:number,site:'terminal'|'limb'|'stem'='terminal',whole=false){

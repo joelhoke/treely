@@ -44,7 +44,7 @@ test('season and developmental stage are independent and reproduce on import',()
       assert.equal(labels.size,kind==='evergreen'?1:4)
     }
   }
-  assert.deepEqual(counts,{evergreen:26,temperate:40,seasonal:29,exchange:1,flowering:63,reverse:1})
+  assert.deepEqual(counts,{evergreen:53,temperate:129,seasonal:60,exchange:1,flowering:164,reverse:1})
   const tree=generateTree({species:'quercus-robur',seed:31})
   const s=tree.sample({maturity:.567,season:.947})
   const recipe=JSON.parse(toJSON(s))

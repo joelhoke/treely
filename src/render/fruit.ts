@@ -1,3 +1,7 @@
+import {fruitTraits} from '../engine/fruitly/collection.js'
+import type {Form} from '../engine/registry.js'
+import {cultivarsFor} from '../engine/cultivars.js'
+import {contour,type ContourInput} from './fruitly/morphology.js'
 import * as T from 'three'
 import {randomSource} from '../engine/index.js'
 import type {FruitShape} from '../engine/reproduction.js'
@@ -26,12 +30,35 @@ function pomegranate(detailed:boolean,distant:boolean){
 }
 
 // A fruit hangs by its top. Unit dimensions, with Y up.
-export function fruitGeometry(kind:FruitShape,detailed=false,form='',distant=false){
+function envelope(form:string,selection?:string):ContourInput|undefined{
+  const kind=form as Form,t=fruitTraits[kind]
+  if(!t)return
+  const variety=selection?cultivarsFor(kind).find(c=>c.key===selection):undefined
+  const shape=variety?.profile?.shape??t.shape
+  const depth=shape==='plate'?.42:shape==='flat'?.23:shape==='wing'?.4:1
+  return {wilt:0,h:{phase:0,skinPhase:1.7,skew:0,
+    v:{kind,key:selection??form,profile:{shape,depth,surface:variety?.profile?.surface??t.surface,seeds:t.seeds,structure:t.structure}}}}
+}
+
+export function fruitGeometry(kind:FruitShape,detailed=false,form='',distant=false,selection?:string){
   if(form==='pomegranate')return pomegranate(detailed,distant)
+  const frame=envelope(form,selection)
   const g=new T.SphereGeometry(.5,detailed?80:distant?12:32,detailed?52:distant?8:21)
   const a=g.getAttribute('position')
   for(let i=0;i<a.count;i++){
     const x=a.getX(i),y=a.getY(i),z=a.getZ(i),az=Math.atan2(z,x)
+    if(frame){
+      const [u,v,w]=contour(frame,az,2*y,detailed)
+      const profile=frame.h.v.profile!,surface=profile.surface
+      // The heavier sectionable mesh replaces this envelope at close range.
+      // Keep overlapping cone scales and a prickly burr visible at tree scale.
+      const relief=surface==='scales'?.082*Math.sin(32*y+az*3)*Math.cos(8*az-8*y):
+        surface==='spines'?.13*Math.pow(Math.abs(Math.sin(19*az+3*y)*Math.cos(66*y)),5):
+        surface==='pebbles'?.029*Math.sin(21*az+3*y)*Math.cos(60*y):0
+      const widen=1+relief*(1-4*y*y)
+      a.setXYZ(i,u*widen,v,w*widen)
+      continue
+    }
     if(form==='orange'){
       // Round shoulders and a shallow stem socket, with just a trace
       // of the blossom scar at the opposite pole.
@@ -120,7 +147,9 @@ function fruitSkin(form:string){
   const im=ctx.createImageData(w,h),nm=nctx.createImageData(w,h),heights=new Float32Array(w*h)
   const cherry=form==='cherry',pear=form==='pear',apple=form==='apple'
   const ruby=form==='pomegranate'
-  const grain=form==='orange'||form==='avocado'?.26:pear?.145:cherry?.036:.083
+  const fibrous=form==='fibre'||form==='wood'||form==='silk'
+  const scaled=form==='scales',knobby=form==='spines'||form==='pebbles'
+  const grain=scaled?.42:knobby?.36:fibrous?.21:form==='velvet'?.14:form==='orange'||form==='avocado'?.26:pear?.145:cherry?.036:.083
   // Periodic lattice noise wraps the seam. The same seed survives reverse scrubbing.
   const grid=Float32Array.from({length:256*256},()=>rng()-.5)
   function noise(x:number,y:number,f:number){
@@ -145,11 +174,15 @@ function fruitSkin(form:string){
     if(ruby)level+=.23*patch+.11*fine+.058*Math.cos(6*a+.86*y)-(pore?.32:0)
     if(pear)level+=.065*grainY-(russet?.14:0)
     if(pore)level-=pear?.31:.13
+    const fibre=fibrous?noise(x+.006*Math.sin(8*y),y*.18,128):0
+    const bumps=knobby?Math.cos(29*a+3*mid)*Math.sin(93*y+fine):0
+    const row=scaled?Math.pow(.5+.5*Math.cos(72*y+3*a+Math.sin(11*a)),5):0
+    level+=.22*fibre+.049*bumps-.27*row
     const green=pear?1-.13*warmth-.055*mid-(russet?.17:0):apple?1-.23*stripe:cherry?.78+.27*patch:ruby?.71+.6*patch+.3*warmth:1
     const blue=pear?.88-.31*warmth:cherry?.8+.36*warmth+.36*patch:apple?.86+.13*y:1
     im.data[4*k]=255*level;im.data[4*k+1]=255*level*green
     im.data[4*k+2]=255*level*blue;im.data[4*k+3]=255
-    heights[k]=grain*(.58*grainY+.49*mid+.31*fine-(pore?.98:0))
+    heights[k]=grain*(1.3*fibre+.62*bumps-1.48*row+.58*grainY+.49*mid+.31*fine-(pore?.98:0))
   }
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
     const k=j*w+i
@@ -191,19 +224,33 @@ function petalTexture(){
 // disposed at either end of a species transition without invalidating a peer.
 const skins=new Map<string,ReturnType<typeof fruitSkin>>()
 let veins:T.CanvasTexture|undefined
-function sharedSkin(form:string){
-  const family=['cherry','pear','apple','cacao','pomegranate'].includes(form)?form:
+// Keep the bounded CPU cache keyed by surface, never by individual.
+export function skinFamily(form:string,selection?:string){
+  const trait=fruitTraits[form as Form]
+  if(trait){
+    const surface=selection?cultivarsFor(form as Form).find(c=>c.key===selection)?.profile?.surface??trait.surface:trait.surface
+    if(trait.anatomy==='citrus')return 'orange'
+    if(form==='malusSylvestris')return 'apple'
+    if(trait.anatomy==='beans')return 'cacao'
+    if(trait.anatomy==='pome'||surface==='grain')return 'pear'
+    if(surface==='wax')return 'cherry'
+    return surface
+  }
+  return ['cherry','pear','apple','cacao','pomegranate'].includes(form)?form:
     form==='orange'||form==='avocado'?'orange':'plain'
+}
+function sharedSkin(form:string,selection?:string){
+  const family=skinFamily(form,selection)
   let original=skins.get(family)
   if(!original){original=fruitSkin(family);skins.set(family,original)}
   return {map:original.map.clone(),normal:original.normal.clone()}
 }
 
 // One owner per plant, shared by the foreground organ and its instanced peers.
-export function organTextures(form:string){
+export function organTextures(form:string,selection?:string){
   let skin:ReturnType<typeof fruitSkin>|undefined,petals:T.CanvasTexture|undefined
   return {
-    get skin(){return skin??=sharedSkin(form)},
+    get skin(){return skin??=sharedSkin(form,selection)},
     get petals(){return petals??=(veins??=petalTexture()).clone()},
     dispose(){skin?.map.dispose();skin?.normal.dispose();petals?.dispose()}
   }
@@ -214,7 +261,8 @@ export type OrganTextures=ReturnType<typeof organTextures>
 // Texture variation drives local roughness independently of the ripening tint.
 export function dressFruit(mat:T.MeshStandardMaterial,form:string,assets:OrganTextures){
   mat.map=assets.skin.map;mat.normalMap=assets.skin.normal
-  mat.roughness=form==='cherry'?.29:form==='apple'||form==='coffee'?.38:form==='pear'?.61:.54
+  const surface=fruitTraits[form as Form]?.surface
+  mat.roughness=surface?({wax:.32,velvet:.76,grain:.6,pebbles:.62,wood:.8,silk:.45,scales:.81,fibre:.78,spines:.77})[surface]:form==='cherry'?.29:form==='apple'||form==='coffee'?.38:form==='pear'?.61:.54
   mat.onBeforeCompile=s=>{
     s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>

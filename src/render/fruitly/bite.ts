@@ -214,7 +214,7 @@ export function bite(f:Frame,shell:Tissue['mesh'],cells?:T.Data3DTexture){
   const depth=v.profile?.depth??1
   const original=shell.geometry,p=original.attributes.position
   const color=new T.Color(v.kind==='cacao'?'#ffebbe':gnaw?'#d7a565':v.flesh)
-  const lining=new T.Color(gnaw?'#ab723d':v.kind==='orange'?'#fff3ce':'#c9985a')
+  const lining=new T.Color(gnaw?'#ab723d':v.kind==='orange'||v.profile?.anatomy==='citrus'?'#fff3ce':'#c9985a')
   const margin=new Float32Array(p.count),cuts=new Float32Array(p.count)
   const {sin,cos,sqrt,max}=Math
   // Each bite comes in from the side. Adjacent upper and lower arcs
@@ -270,7 +270,7 @@ export function bite(f:Frame,shell:Tissue['mesh'],cells?:T.Data3DTexture){
       positions.setXYZ(i,x*scale,y*scale,z*depth*scale)
     }
     const shade=.88-.94*cut+.033*sin(57*x+cos(39*y))*cos(72*z-43*y)
-    const rim=1-smooth(cut/(gnaw?.058:v.kind==='orange'?.056:.015))
+    const rim=1-smooth(cut/(gnaw?.058:v.kind==='orange'||v.profile?.anatomy==='citrus'?.056:.015))
     shades[i*3]=shade*(color.r+(lining.r-color.r)*rim)
     shades[i*3+1]=shade*(color.g+(lining.g-color.g)*rim)
     shades[i*3+2]=shade*(color.b+(lining.b-color.b)*rim)

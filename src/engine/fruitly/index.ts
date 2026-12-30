@@ -1,7 +1,7 @@
 import {clamp, mix, randomSource, smooth} from '../tree.js'
 import {records} from './records.js'
 import {feedsOnTree} from './release.js'
-import {expanded,type Profile} from './profiles.js'
+import {expanded,parentProfiles,type Profile} from './profiles.js'
 import type {Form} from '../registry.js'
 import {seasonOpening,synthetic,weatherAt,yearsNeeded} from './regional.js'
 export {availableYears,weatherAt,prepareWeather,weatherVersion,stationVersion,cohorts} from './regional.js'
@@ -10,31 +10,23 @@ export {records}
 export const version='2.0.0'
 export type Species=Form
 export type Variety={
+  studyKind:'species'|'cultivar',
   key:string,name:string,kind:Species,skin:string,ground:string,flesh:string,flower:string,
   width:number,aspect:number,bloom:number,heat:number,fertility:'cross'|'self'|'seedless'|'sterile',profile?:Profile,
   note:string,source:string
 }
-const nfc='https://www.nationalfruitcollection.org.uk/full2.php?'
-const osu='https://extension.oregonstate.edu/catalog/pnw-604-sweet-cherry-cultivars-fresh-market'
-const ucr='https://citrusvariety.ucr.edu/'
-// Diameter (mm), length ratio, bloom offset and thermal sums are modeling parameters.
-// References describe tendencies, not fitted measurements for individual specimens.
-function variety(key:string,name:string,kind:Species,skin:string,ground:string,flesh:string,flower:string,width:number,aspect:number,bloom:number,heat:number,fertility:Variety['fertility'],note:string,source:string):Variety{
-  return {key,name,kind,skin,ground,flesh,flower,width,aspect,bloom,heat,fertility,note,source}
-}
-export const legacyVarieties=[
-  variety('gala','Royal Gala','apple','#be2722','#f5c256','#fff0c2','#e67092',78,.92,0,1550,'cross','A rounded cone with fine ridges and broken red stripes over a golden ground.',nfc+'fruit=apple&id=6285'),
-  variety('granny','Granny Smith','apple','#83ae30','#b5cf56','#eff3ca','#dc88a8',82,.94,5,1930,'cross','Green skin, pale lenticels and a firm, light interior.',nfc+'acc4=1976145'),
-  variety('russet','Egremont Russet','apple','#92632e','#d5ae56','#f4d9a1','#ea9da8',69,.83,2,1660,'cross','A low, round profile with dry, bronze russet across the skin.',nfc+'fruit=apple&id=1817'),
-  variety('pearl','Pink Pearl','apple','#df884d','#f0d984','#ec6893','#df5483',73,.94,-3,1460,'cross','Pink blossoms and rosy flesh beneath a pale golden skin.','https://www.extension.arizona.edu/sites/default/files/2025-09/az2160-recommended-fruit-varieties-for-the-central-arizona-highlands-apple.pdf#page=16'),
-  variety('regina','Regina','cherry','#43091c','#821326','#8b142e','#f6e8e7',31,.98,8,865,'cross','Late, dark cherries with a slow swell while the stone hardens.',osu),
-  variety('rainier','Rainier','cherry','#df3426','#ffd761','#ffe797','#f4e7de',29,.92,1,700,'cross','A warm blush on yellow skin, with pale flesh and a single stone.',osu),
-  variety('lapins','Lapins','cherry','#771026','#b31a2e','#b72635','#faeee9',30,.90,-4,815,'self','Dense clusters of dark red cherries. Its own pollen can fertilize a flower.',osu),
-  variety('valencia','Valencia','orange','#ee7415','#f5a325','#ffaf24','#fff5d4',79,1.04,2,4380,'self','Late fruit can hang through the next flowering cycle.','https://class.ucanr.edu/sites/default/files/2020-09/335669.pdf#page=2'),
-  variety('navel','Washington Navel','orange','#e86c13','#fb9b24','#ffac29','#fffadc',90,1.03,0,3200,'seedless','A small second fruit at the blossom end. Seedless fruit can develop without fertilization.',ucr+'crc1241B'),
-  variety('moro','Moro','orange','#dc531e','#ed871f','#941934','#fff4e5',74,.98,3,3460,'self','The flesh can darken to burgundy even when the outer rind stays orange.',ucr+'crc3830')
-]
-export const varieties=[...legacyVarieties,...expanded]
+import {legacyVarieties,newCultivars,studyFor} from '../cultivars.js'
+export {legacyVarieties}
+// Keep the original pollination pool and object identity. Appended cultivars
+// may have different kernels, dates and shape without affecting old replays.
+const parents=new Map<Species,Variety>()
+for(const v of [...legacyVarieties,...parentProfiles])if(!parents.has(v.kind))parents.set(v.kind,v)
+const additions=newCultivars.map(c=>{
+  const parent=parents.get(c.kind)
+  if(!parent)throw Error('Missing parent study for '+c.key)
+  return studyFor(parent,c)
+})
+export const varieties=[...legacyVarieties,...expanded,...additions]
 export const stages=['Bud','Bloom','Petal fall','Fruit set','Expansion','Ripening','Ripe']
 export function stageNames(v:Variety){
   const p=v.profile
@@ -170,7 +162,7 @@ export function develop(v:Variety,c:Climate,p:Individual,offset=0){
     const stop=clamp(when(start,41),start+4,start+12)
     return clamp((Math.min(fall,stop)-Math.max(bloom,start))/(fall-bloom))
   }
-  const overlap=v.fertility==='cross'?profile?.58+.42*roll('donor'):Math.max(.30,...legacyVarieties.filter(x=>x.kind===v.kind&&x!==v).map(window)):1
+  const overlap=v.fertility==='cross'?profile?.58+.42*roll('donor'):Math.max(.30,...legacyVarieties.filter(x=>x.kind===v.kind&&x.key!==v.key).map(window)):1
   const independent=v.fertility==='seedless'||v.fertility==='sterile'
   const transfer=v.fertility==='sterile'?0:clamp(pollen/(fall-bloom+2)*.78*(.74+.26*overlap)+.18+(v.fertility==='self'?.13:0)+.12*roll('orchard'))
   const chance=clamp((independent?.81:transfer)*(1-.88*frost)*(.86+.14*p.exposure),.02,.97)
@@ -280,7 +272,7 @@ export type Frame=ReturnType<typeof sample>&{releaseView?:import('./release.js')
 // for both the full model and the small instance in the canopy.
 export function pedicelLength(f:Frame,draw:number){
   const v=f.h.v
-  const length=v.kind==='sycamore'?f.width*.84:v.profile?Math.min(63,v.width*.24,Math.max(f.width*.55,v.profile.flowerSize)):
+  const length=v.kind==='sycamore'?f.width*.84:v.kind==='prunusCerasus'?29:v.profile?Math.min(63,v.width*.24,Math.max(f.width*.55,v.profile.flowerSize)):
     v.kind==='cherry'?39:v.kind==='orange'?10:18
   return length*(.86+draw*.32)*(.67+.33*ramp(f.progress,0,.43))
 }

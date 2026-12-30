@@ -1,3 +1,4 @@
+import {growthForm,template} from './expansion/forms.js'
 import {reproductiveState} from './reproduction.js'
 import type {Species} from './catalog.js'
 import type {Model, Branch} from './tree.js'
@@ -13,7 +14,7 @@ const cycles=new Map<string,SeasonKind>(additions.map(p=>[p.form,
   ['queens','plumeria','cucumber','ipe','orchid','sausage'].includes(p.form)?'seasonal':
   p.display.bloom==='cone'?'evergreen':'flowering']))
 export const phenology=(form:string):SeasonKind=>
-  cycles.get(form)??(form==='brazil'?'exchange':
+  template(form)?.season??cycles.get(form)??(form==='brazil'?'exchange':
   ['maple','ginkgo','birch','willow','oak','larch','apple','cherry','peach','pear','pomegranate','tulip','horse','dogwood','cypress'].includes(form)?'temperate':
   ['baobab','kapok','jacaranda','thorn','cassia','flamboyant'].includes(form)?'seasonal':
   ['mango','orange','coffee','cacao','olive','magnolia','spathodea','avocado'].includes(form)?'flowering':'evergreen')
@@ -25,6 +26,8 @@ export function leafSeason(p:Species,t:number){
   return t-delay*ramp(t,0,.155)*(1-ramp(t,.155,.31))
 }
 export function flushDelay(form:string){
+  if(['prunusArmeniaca','prunusDomestica','prunusMume','prunusCerasus','prunusAmygdalus','prunusSalicina'].includes(form))return .096
+  form=growthForm(form)
   return ['flame','kowhai','coral','yulan','judas'].includes(form)?.155:form==='sakura'?.096:form==='ipe'?.155:form==='orchid'?.115:['cherry','peach'].includes(form)?.096:
     ['cassia','flamboyant','dogwood','pear'].includes(form)?.077:form==='apple'?.066:0
 }

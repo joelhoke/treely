@@ -1,3 +1,4 @@
+import {leafForm} from '../engine/expansion/forms.js'
 import {Spherical,Vector3} from 'three'
 import {collar} from './rootWindow.js'
 import {mix,smooth,type Model,type Specimen} from '../engine/index.js'
@@ -22,7 +23,7 @@ function guide({model,origin}:Specimen,i:number){
 }
 function fit(s:Outline,aspect:number,compact:boolean,shift:number,lift:number,angle:number){
   const h=s.height,w=s.spread
-  const {form}=s.model.species,origin=s.origin
+  const form=leafForm(s.model.species.form),origin=s.origin
   const m=s.maturity,l=s.seedling.length
   const early=1-smooth((m-.145)/.14)
   const span=l*(origin.kind==='twin'?5.5:origin.kind==='samara'?4.3:origin.kind==='wing'?2.92:origin.kind==='cotton'?2.37:origin.kind==='double'?2.25:1.5)

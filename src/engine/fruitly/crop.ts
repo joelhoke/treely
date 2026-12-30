@@ -10,6 +10,7 @@ function atSite(seed:number,cycle:number,light:number,index:number){
   return p
 }
 export function orchardSites(m:Model,v:Variety,cycle:number){
+  if(m.species.form!==v.kind||m.treeVariety&&m.treeVariety!==v.key)throw RangeError('Incompatible tree and fruit study')
   const adult=m.sample({maturity:1}),tracked=dispersalSite(adult)
   const d=m.species.display,profile=v.profile
   const placed=d?fruitSites(m,d):null

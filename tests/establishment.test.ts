@@ -37,7 +37,7 @@ test('the first 80 retain 480 original center buffers and complete CSV files',()
 })
 
 test('only two species grow from roots and two more begin after animal transport',()=>{
-  const added=catalog.slice(80)
+  const added=catalog.slice(80,160)
   assert.equal(added.filter(p=>p.origin.route!=='sucker').length,78)
   assert.deepEqual(added.filter(p=>!hasFlight(p.origin)).map(p=>p.form),['zelkova','lomatia','strangler','whitebark'])
   assert.deepEqual(added.filter(p=>p.origin.kind==='root').map(p=>p.form),['zelkova','lomatia'])

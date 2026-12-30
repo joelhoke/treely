@@ -87,12 +87,16 @@ try{
     await page.goto('/?species=acer-saccharum&seed=752&light=daylight&setting=habitat')
     await page.waitForSelector('#atlas')
     await press('#atlas')
-    assert.equal(await page.locator('.card').count(),160)
+    const totals=await page.evaluate(async()=>{
+      const {catalog}=await import('/src/engine/index.ts')
+      return {species:catalog.length,endemic:catalog.filter(p=>p.islandEndemic).length,potted:catalog.filter(p=>p.houseplant).length}
+    })
+    assert.equal(await page.locator('.card').count(),totals.species)
     assert.equal(await page.getAttribute('#gridView','aria-pressed'),'true')
     assert.equal(assets.length,0)
     if(!mobile){
       const counts=await page.evaluate(async()=>{
-        const {catalog,shedsLeaves,isConifer}=await import('/src/engine/index.ts')
+        const {catalog,cultivarsFor,shedsLeaves,isConifer}=await import('/src/engine/index.ts')
         const cards=Array.from(document.querySelectorAll('.card')),search=document.querySelector('#search')
         const query=value=>{search.value=value;search.dispatchEvent(new Event('input'))}
         for(const [i,p] of catalog.entries()){
@@ -100,6 +104,10 @@ try{
           for(const term of [p.name,p.scientific,...p.aliases]){
             query(term)
             if(cards[i].hidden)throw Error('Missing result '+term)
+          }
+          for(const v of cultivarsFor(p.form)){
+            query(v.name)
+            if(cards[i].hidden||cards[i].dataset.cultivar!==v.key)throw Error('Missing variety '+v.key)
           }
         }
         query('')
@@ -112,7 +120,12 @@ try{
           for(const [k,p] of catalog.entries()){
             if(cards[k].hidden===test(p))throw Error('Wrong filter '+buttons[i].textContent+' '+p.id)
           }
-          await Promise.all(cards.filter(c=>!c.hidden).map(c=>c.querySelector('img').decode()))
+          // Force the full image inventory only during this explicit asset check.
+          await Promise.all(cards.filter(c=>!c.hidden).map(c=>{
+            const img=c.querySelector('img')
+            img.loading='eager'
+            return img.decode()
+          }))
           counts.push([buttons[i].textContent,cards.filter(c=>!c.hidden).length])
         }
         return counts
@@ -120,14 +133,14 @@ try{
       console.log('Grid, exact names, aliases and decoded thumbnails',counts)
     }
     await filter('Houseplants')
-    assert.equal(await page.locator('.card:visible').count(),10)
+    assert.equal(await page.locator('.card:visible').count(),totals.potted)
     await page.fill('#search','dracaena marginata')
     assert.equal(await page.locator('.card:visible').count(),1)
     await page.fill('#search','')
     await filter('All species')
     await press('#globeView')
     await page.waitForSelector('.markers .pin')
-    assert.equal(await page.locator('.location').count(),160)
+    assert.equal(await page.locator('.location').count(),totals.species)
     await page.waitForSelector('canvas[data-relief="ready"]',{timeout:8000})
     assert.ok(assets.some(url=>url.endsWith('earth.webp')))
     await page.waitForTimeout(450)
@@ -161,10 +174,10 @@ try{
         }
       })
       assert.equal((await draws()).tree,frozen.tree)
-      console.log('All 160 locators centered the corresponding thumbnail while the tree stayed suspended')
+      console.log('All',totals.species,'locators centered the corresponding thumbnail while the tree stayed suspended')
     }
     await filter('Island endemics')
-    assert.equal(await page.locator('.location').count(),28)
+    assert.equal(await page.locator('.location').count(),totals.endemic)
     await page.fill('#search','Lord Howe')
     assert.equal(await page.locator('.location').count(),1)
     await page.waitForSelector('.pin[aria-label*="Kentia"]')

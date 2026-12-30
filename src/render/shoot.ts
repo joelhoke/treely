@@ -1,3 +1,4 @@
+import {leafForm} from '../engine/expansion/forms.js'
 import {Blade,Springs,prevailing,bladeBudget,gust,tipWave} from './wind.js'
 import * as T from 'three'
 import {ginkgoSpur} from './ginkgo.js'
@@ -15,14 +16,14 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,s
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.003,60)
   const gpu=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
   const orbit=new OrbitControls(camera,canvas),group=new T.Group()
-  const f=p.form,pine=f==='canaryPine'||f==='bristle'||f==='pine'||f==='yakushima'||f==='whitebark',flat=['dawn','douglas','kauri','wollemi'].includes(f)||f==='redwood'||f==='cypress'
+  const f=leafForm(p.form),pine=f==='canaryPine'||f==='bristle'||f==='pine'||f==='yakushima'||f==='whitebark',flat=['dawn','douglas','kauri','wollemi'].includes(f)||f==='redwood'||f==='cypress'
   const fan=f==='ginkgo',palm=['palm','kentia','chonta'].includes(f),scales=['rimu','parana','redcedar','alerce','araucaria','sequoia','norfolk','bermuda','azores'].includes(f)
   const needles=f==='lebanon'||pine||flat||scales||f==='blackSpruce'||f==='spruce'||f==='larch'
   const pair=['clove','cinnamon','pohutukawa','queens','blackMangrove','bigleaf','japanese','rainbow','ipe','sausage','ohia','jellyfish','jabuticaba','maple','mangrove','dogwood','horse','olive','pomegranate','coffee','spathodea'].includes(f)||palm||(f==='gum'&&juvenile)
   const key=new T.DirectionalLight(0xfff6d9,2.3)
   key.position.set(-3,5,4)
   scene.add(new T.HemisphereLight(0xf6fffa,0xd1dbaf,2.15),key,group)
-  const twig=new T.MeshStandardMaterial({color:f==='sheoak'?0x657b3b:palm?0x95834b:p.colors[0],roughness:.88})
+  const twig=new T.MeshStandardMaterial({color:f==='sheoak'?0x657b3b:palm?0x95834b:p.habit?.twig??p.colors[0],roughness:.88})
   const skin=leafSurface(p,juvenile,needles)
   const blade=new T.MeshStandardMaterial({map:skin.map,normalMap:skin.normal,alphaTest:.41,side:T.DoubleSide,roughness:.78,vertexColors:true})
   if(!fan){
@@ -120,7 +121,7 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,s
         const end=origin.clone().add(new V(Math.cos(az)*.047,.045,Math.sin(az)*.047))
         stick(origin,end,.013)
         const elevation=.48+.75*j/n
-        for(const sign of f==='yakushima'||f==='bristle'||f==='whitebark'?[-2,-1,0,1,2]:f==='canaryPine'?[-1,0,1]:[-1,1])
+        for(const sign of f==='yakushima'||f==='bristle'||f==='whitebark'?[-2,-1,0,1,2]:f==='canaryPine'&&!['pinusContorta','pinusBanksiana','pinusSylvestris','pinusPinaster'].includes(p.form)?[-1,0,1]:[-1,1])
           lamina(end,az+sign*.099,elevation+sign*.038,.73+rng()*.27,.47)
       }else lamina(origin,az,.34+j/n*.95,.62+.31*rng(),.34)
     }

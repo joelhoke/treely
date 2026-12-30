@@ -1,10 +1,13 @@
+import {factCallout} from '../src/factCallout.js'
+import {fruitFact} from './facts/index.js'
+import {revealCurrentCard} from '../src/atlasScroll.js'
 import {canSection,inspection,lastPosition,releaseState} from '../src/engine/fruitly/release.js'
 import {Vector3} from 'three'
 import treelyStyle from '../src/style.css?inline'
 import {flip,sectionLimit,sweepCut,sweepDuration,type Slice} from './slice.js'
 import style from './studio.css?inline'
 import {latestHarvest,playbackTimeline as timeline,playbackFrame,defaultSeason,comparison} from './season.js'
-import {compatibleModel,replayQuery,savedTree,type StudyRecord} from './record.js'
+import {compatibleModel,replayQuery,savedCuts,savedTree,treeViewQuery,type StudyRecord} from './record.js'
 import {legacySpecimen,treeStudy} from './attachment.js'
 import {btn,icon,layout,pane} from './layout.js'
 import {View,homePose,lifecyclePose,orbitTo,type Lighting,type Pose} from './view.js'
@@ -12,9 +15,11 @@ import {LeafSway} from './sway.js'
 import type {Direction} from './turn.js'
 import {availableYears,climate,dateAt,dayForStage,develop,example,individual,locations,weatherAt,cohorts,cohortOffset,prepareWeather,labels,weatherVersion,stationVersion,
  openLabel,stageAt,syncDate,taxonomy,varieties,version,type Frame,type History,type Season} from '../src/engine/fruitly/index.js'
+import {catalog} from '../src/engine/catalog.js'
+import {normalize} from '../src/geography.js'
 import {clamp,type Model} from '../src/engine/tree.js'
 import type {Cut} from '../src/render/fruitly/cut.js'
-const plates=import.meta.glob<string>('./plates/*.webp',{eager:true,query:'?url',import:'default'})
+const plates=import.meta.glob<string>('./plates/*.webp',{eager:true,query:'?url&no-inline',import:'default'})
 const lights:Record<Lighting,string>={studio:'Studio',daylight:'Daylight','golden-hour':'Golden hour',overcast:'Overcast'}
 const random=()=>Math.floor(Math.random()*1e6)
 const format=(f:Frame,full=true)=>dateAt(f.h.c.s.year,f.day).toLocaleDateString('en-US',{month:'short',day:'numeric',year:full?'numeric':undefined,timeZone:'UTC'})
@@ -23,7 +28,7 @@ const download=(blob:Blob,name:string)=>{
   const url=URL.createObjectURL(blob),a=document.createElement('a')
   a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
-export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,focus?:number,replay=true,initialCut?:Cut){
+export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,focus?:number,replay=true,initialCut?:Cut,transfer?:URLSearchParams){
  const root=container.attachShadow({mode:'open'})
  root.innerHTML='<style>'+treelyStyle.replaceAll(':root',':host')+'\n'+style+'</style>'+layout(!!host)
  const el=<T extends HTMLElement=HTMLElement>(id:string)=>root.getElementById(id) as T
@@ -31,10 +36,13 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
  const on=(id:string,action:()=>void)=>el(id).onclick=action
  const active=(id:string,value:boolean)=>el(id).setAttribute('aria-pressed',String(value))
  const text=(id:string,value:string)=>{if(el(id).textContent!==value)el(id).textContent=value}
- const params=new URLSearchParams(replay?location.search:'')
+ const params=new URLSearchParams(replay?location.search:transfer)
  const numeric=(key:string,def:number)=>params.has(key)&&Number.isFinite(+params.get(key)!)?+params.get(key)!:def
  const clean=(n:number)=>clamp(Math.round(n),0,4294967295)
- let v=varieties.find(x=>x.key===params.get('variety')&&(!host||host.species.form===x.kind))??varieties.find(x=>!host||x.kind===host.species.form)!
+ const requested=host?.treeVariety??params.get('treeVariety')??params.get('variety')
+ let v=varieties.find(x=>x.key===requested&&(!host||host.species.form===x.kind))??varieties.find(x=>!host||x.kind===host.species.form)!
+ if(params.has('treeVariety')&&(v.studyKind!=='cultivar'||params.get('treeVariety')!==v.key||params.has('variety')&&params.get('variety')!==v.key))
+   throw Error('Mismatched tree and specimen variety')
  const archiveVersion=()=>v.profile?weatherVersion:stationVersion
  if(params.has('archive')&&params.get('archive')!==archiveVersion()||params.has('model')&&!compatibleModel(v,params.get('model')!))
    throw Error('Study requires another model or archive version')
@@ -540,20 +548,28 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    return {camera:{direction:direction.toArray(),zoom},version,weatherVersion:archiveVersion(),cohort,position,align:match?'stage' as const:'date' as const,secondCycle:cohort>0,variety:v.key,individual:h.p,season:h.c.s,station:station.id,coordinates:[station.lat,station.lon],weatherType:h.c.s.weatherSeed!==null?'generated':v.profile?'regional':'station',day:f.day,date:format(f),stage:f.stage,
      cut:fruitCuts.at(-1)??null,...(fruitCuts.length>1?{previousCuts:fruitCuts.slice(0,-1)}:{}),...(seedCuts.length?{seedCuts}:{}),
      ...(f.releaseView?{release:{...f.releaseView,spanMm:views[frames.indexOf(f)].releasedSpanMm}}:{}),attached:f.attached,diameterMm:f.width,massGrams:f.mass,weather:f.weather,events:h.events,
-     anatomy:{ovulesOrSeeds:f.day<h.set?0:h.seeds,scar:f.scar,aspect:h.aspect,segments:v.kind==='orange'?h.sectors:undefined},
+     anatomy:{ovulesOrSeeds:f.day<h.set?0:h.seeds,scar:f.scar,aspect:h.aspect,segments:v.kind==='orange'||v.profile?.anatomy==='citrus'?h.sectors:undefined},
      sources:{variety:v.source,weather:station.noaa||station.power,solar:station.power},
      tree:origin} satisfies StudyRecord & Record<string,unknown>
  }
+ let disposeSeed:(()=>void)|undefined
+ function closePreview(){
+   disposeSeed?.()
+   disposeSeed=undefined
+ }
  function hide(){
+   closePreview()
    el('cover').hidden=el('panel').hidden=true
    opener?.setAttribute('aria-expanded','false');opener?.focus({preventScroll:true})
    opener=null;el('drawer').replaceChildren()
  }
  function showPanel(kind:string,title:string,content:string){
    stop()
-   opener=el(({weather:'season',seed:'seedMenu',sources:'notes',stage:'stageInfo'} as Record<string,string>)[kind]??kind)
+   closePreview()
+   opener=el(({weather:'season',seed:'seedMenu',inspect:'notes',stage:'stageInfo'} as Record<string,string>)[kind]??kind)
    opener?.setAttribute('aria-expanded','true')
    text('panelName',title)
+   el('panelTaxon').hidden=kind!=='inspect'
    for(const id of ['collection','environment','lightingOptions','seedOptions','drawer'])el(id).hidden=id!==content
    const panel=el('panel')
    panel.dataset.kind=kind;panel.hidden=el('cover').hidden=false;panel.scrollTop=0
@@ -603,7 +619,8 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
      else await el('app').requestFullscreen()
    }catch{announce('Fullscreen is unavailable in this browser.')}
  }
- function notes(){
+ function inspect(){
+   const parent=parents.get(v.kind)!,study=runs[0]
    const station=weatherAt(seasons[0].place)
    const years=Object.keys(station.years)
    const provenance=(v.profile?'NASA POWER regional estimates of temperature, precipitation and solar energy. ':'NOAA station observations of temperature and precipitation with NASA POWER solar estimates. ')+
@@ -615,10 +632,55 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
      const last=releaseState(h,1)
      const ending=h.reason?'':'<button data-ending="'+i+'">'+last.stage+'<span>After maturity</span></button>'
      const reason=h.reason==='Insufficient pollen'?'The model estimated insufficient pollen transfer during bloom.':h.reason==='Cold injury'?'The model estimated frost damage during bloom.':h.reason==='Early fruit drop'?'The model combined exposure, water availability and competition when calculating early loss.':h.reason==='Season ended'?'The available season ended before ripening.':h.reason?'The flower did not retain a fruit.':'This simulation reached maturity.'
-     return '<section><h3>'+(h.c.s.weatherSeed===null?(v.profile?'Regional estimate · ':'Recorded weather · ')+h.c.s.year:'Generated weather · '+h.c.s.year+' · Seed '+h.c.s.weatherSeed)+'</h3><div class="data">'+describe(f)+'</div><p>Exposure '+Math.round(h.p.exposure*100)+'% · '+(v.fertility==='sterile'?'Sterile':v.fertility==='seedless'?'Seedless':v.fertility==='self'?'Self-fertile':'Cross-pollinated')+'</p><p>'+(v.fertility==='cross'?'Estimated bloom overlap '+Math.round(h.overlap*100)+'% · ':'')+'Set probability '+Math.round(h.chance*100)+'% · Rain during bloom '+h.wet.toFixed(1)+' mm</p><div class="events">'+h.events.map(e=>'<button data-event="'+i+':'+e.d+'">'+e.title+'<span>'+format({...f,day:e.d},!!v.profile)+'</span></button>').join('')+ending+'</div><p>'+reason+(h.reason?'':' '+last.note)+'</p></section>'
+     const name=h.c.s.weatherSeed===null?(v.profile?'Regional estimate · ':'Recorded weather · ')+h.c.s.year:'Generated weather · '+h.c.s.year+' · Seed '+h.c.s.weatherSeed
+     const fertility=v.fertility==='sterile'?'Sterile':v.fertility==='seedless'?'Seedless':v.fertility==='self'?'Self-fertile':'Cross-pollinated'
+     const events=h.events.map(e=>'<button data-event="'+i+':'+e.d+'">'+e.title+'<span>'+format({...f,day:e.d},!!v.profile)+'</span></button>').join('')
+     return `<section class="line inspect-season">
+       <h3>${name}</h3>
+       <div class="data">${describe(f)}</div>
+       <details><summary>Pollination &amp; exposure</summary>
+         <p>Exposure ${Math.round(h.p.exposure*100)}% · ${fertility}</p>
+         <p>${v.fertility==='cross'?'Estimated bloom overlap '+Math.round(h.overlap*100)+'% · ':''}Set probability ${Math.round(h.chance*100)}% · Rain during bloom ${h.wet.toFixed(1)} mm</p>
+       </details>
+       <div class="events">${events}${ending}</div>
+       <p>${reason}${h.reason?'':' '+last.note}</p>
+     </section>`
    }).join('')
-   drawer('sources','Field notes','<em>'+taxonomy[v.kind]+'</em><h2>'+v.name+'</h2><p>'+v.note+'</p>'+source(v.source,'Specimen reference')+' '+evidence+'<h3>Simulated individual · '+runs[0].p.seed+'</h3><p>Crop '+(runs[0].p.cycle+1)+'. Opening, pollen transfer, growth, dimensions and losses are estimates. Shape and timing vary with the seed and local exposure.</p>'+history+
-     '<h3>Weather sources</h3><p>'+station.name+' · '+station.lat+'°, '+station.lon+'°. '+provenance+'</p>'+(station.noaa?source(station.noaa,'NOAA GHCN-Daily')+' ':'')+source(station.power,'NASA POWER')+'<p>Fruitly model '+version+' · Illustrative botany</p><button class="primary" id="example">Play a ripe example</button>')
+   const image=plates['./plates/'+v.key+'.webp']
+   const plate=`<img src="${image}" alt="${v.name}"><span>${v.fertility==='sterile'?'Sterile fruit':'Specimen'}</span>`
+   const hasSeed=parent.origin.route!=='sucker'&&v.fertility!=='sterile'
+   text('panelTaxon',taxonomy[v.kind])
+   drawer('inspect',v.name,`
+     <div class="shoot-study seed-study">${hasSeed?'<canvas id="seedPreview"></canvas><span id="seedLabel">Seed</span>':plate}</div>
+     ${factCallout(fruitFact(v))}
+     <section class="specimen-note"><h3>${v.profile?.cone?'Cone':'Fruit'} details</h3>
+       <p>${v.note}</p>
+       ${hasSeed&&(!study.seeds||study.reason)?'<p>The preview shows a reference from the parent species. This crop produced no mature seeds.</p>':''}
+     </section>
+     ${history}
+     <button class="primary" id="example">Play a ripe example</button>
+     <details class="references">
+       <summary>Sources &amp; simulation</summary>
+       ${source(v.source,'Specimen reference')} ${evidence}
+       <h3>Simulated individual · ${study.p.seed}</h3>
+       <p>Crop ${study.p.cycle+1}. Opening, pollen transfer, growth, dimensions and losses are estimates. Shape and timing vary with the seed and local exposure.</p>
+       <h3>Weather sources</h3>
+       <p>${station.name} · ${station.lat}°, ${station.lon}°. ${provenance}</p>
+       ${station.noaa?source(station.noaa,'NOAA GHCN-Daily')+' ':''}${source(station.power,'NASA POWER')}
+       <p>Fruitly model ${version} · Illustrative botany</p>
+     </details>`)
+   if(hasSeed){
+     const canvas=el<HTMLCanvasElement>('seedPreview')
+     void import('./seedPreview.js').then(({seedPreview})=>{
+       if(!canvas.isConnected)return
+       const picture=seedPreview(canvas,parent,study)
+       disposeSeed=picture.dispose
+       el('seedLabel').innerHTML=icon('orbit',16)+picture.label
+     }).catch(()=>{
+       // Preserve the study even if this device cannot allocate another WebGL context.
+       if(canvas.isConnected)canvas.parentElement!.innerHTML=plate
+     })
+   }
    on('example',()=>{hide();findSuccess()})
    root.querySelectorAll<HTMLElement>('[data-ending]').forEach(b=>b.onclick=()=>{
      if(b.dataset.ending==='1'&&!match){match=true;controls()}
@@ -633,6 +695,24 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    })
  }
  const target=host?'treely':undefined
+ // A separately deployed studio can point to its companion atlas. Otherwise
+ // load the shared viewer only after a visitor asks to see the whole tree.
+ const localViewer=new URLSearchParams(location.search).get('treely')==='1'
+ on('viewTree',()=>{
+   stop()
+   const q=treeViewQuery(recipe(frames[0]),host?.seed)
+   const remote=!host&&import.meta.env.VITE_TREELY_URL
+   if(!host&&!remote||localViewer)q.set('treely','1')
+   if(light)q.set('theme','light')
+   const url=new URL(remote||location.pathname,location.href)
+   url.search=q.toString()
+   location.assign(url)
+ })
+ function savedQuery(records:StudyRecord[]){
+   const q=replayQuery(records,target)
+   if(localViewer)q.set('treely','1')
+   return q
+ }
  function exports(){
    finishTurns()
    drawer('export','Export study','<p>Keep a record of this specimen and its growing conditions.</p><div class="events"><button id="png">Current view <span>PNG</span></button><button id="json">Specimen record <span>JSON</span></button><button id="glb">Whole model <span>GLB</span></button><button id="link">Copy study link '+icon('link')+'</button><button id="openRecord">Open saved study <span>JSON</span></button><input id="recordFile" type="file" accept=".json,application/json" hidden></div><p>The 3D model keeps the specimen intact. The image preserves the visible cut.</p>')
@@ -647,7 +727,7 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
      if(!file)return
      try{
        if(file.size>2e6)throw Error('Large file')
-       const q=replayQuery(JSON.parse(await file.text()),target)
+       const q=savedQuery(JSON.parse(await file.text()))
        location.assign(location.pathname+'?'+q)
      }catch{hide();announce('Choose a Fruitly '+version+' record.')}
    }
@@ -667,13 +747,15 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
      }catch(e){announce('Could not export this model.');console.error(e)}finally{button.disabled=false}
    })
    on('link',async()=>{
-     const p=replayQuery(frames.map(recipe),target)
+     const p=savedQuery(frames.map(recipe))
      const link=location.origin+location.pathname+'?'+p
      try{await navigator.clipboard.writeText(link);hide();announce('Study link copied')}
      catch{el('drawer').insertAdjacentHTML('beforeend','<input id="copy" readonly>');input('copy').value=link;input('copy').select()}
    })
  }
  function cleanup(){
+   if(disposed)return
+   closePreview()
    endSweep();disposed=true;clearTimeout(timeout);clearTimeout(guideTimer);cancelAnimationFrame(request)
    document.removeEventListener('fullscreenchange',fullState)
    compact.removeEventListener('change',updateTools)
@@ -697,7 +779,9 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    const reset=next.kind!==v.kind
    if(reset&&views.length===2)compare()
    v=next;later=0
-   if(reset){previousCuts=[];parkedCuts=[];cut=null;sectionUI(false)}
+   if(reset||[...planes(),...parkedCuts].some(c=>Math.abs(c.depth)>sectionLimit(v))){
+     endSweep();previousCuts=[];parkedCuts=[];cut=null;lengthwisePreset=undefined;onSeed=false;sectionUI(false)
+   }
    if(reset)initSeasons()
    browseSeason(true)
    position=6
@@ -708,7 +792,7 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    rebuild(direction)
    framing=undefined
  }
- const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+ const parents=new Map(catalog.map(p=>[p.form,p]))
  const search=input('librarySearch')
  let libraryKind='all'
  const filters=root.querySelectorAll<HTMLButtonElement>('[data-library]')
@@ -721,7 +805,7 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    const url=plates['./plates/'+x.key+'.webp']
    const name=labels[x.kind]
    card.innerHTML='<div class="thumb">'+(url?'<img loading="lazy" src="'+url+'" alt="">':'')+'</div><span>'+x.name+
-     (counts.get(x.kind)!>1?'<small>'+name+'</small>':'')+'</span>'
+     (x.studyKind==='cultivar'?'<small>'+name+'</small>':counts.get(x.kind)!>1?'<small>Species</small>':'')+'</span>'
    card.title=taxonomy[x.kind]
    card.onclick=()=>{hide();void choose(x)}
    let group=groups.get(x.kind)
@@ -733,28 +817,38 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    }
    group.append(card)
    const type=x.profile?.cone?'cone':'fruit'
-   return {card,kind:x.kind,type,terms:normalize([name,taxonomy[x.kind],x.name,x.key,type].join(' '))}
+   const terms=normalize([name,taxonomy[x.kind],x.name,x.key,type,...parents.get(x.kind)!.aliases].join(' '))
+   return {card,kind:x.kind,type,studyKind:x.studyKind,terms,name:normalize(x.name)}
  })
  function filterLibrary(){
-   const words=normalize(search.value.trim()).split(/\s+/),species=new Set<string>()
-   let count=0
+   el('panel').scrollTop=0
+   const query=normalize(search.value),words=query.split(' '),species=new Set<string>()
+   let count=0,cultivars=0
    for(const item of cards){
      item.card.hidden=libraryKind!=='all'&&libraryKind!==item.type||!words.every(word=>item.terms.includes(word))
-     if(!item.card.hidden){count++;species.add(item.kind)}
+     if(item.card.hidden)continue
+     item.card.classList.toggle('exact',item.name===query)
+     count++;species.add(item.kind)
+     if(item.studyKind==='cultivar')cultivars++
    }
    for(const [kind,group] of groups)group.hidden=!species.has(kind)
    for(const button of filters)button.setAttribute('aria-pressed',String(button.dataset.library===libraryKind))
-   text('found',count?species.size+' species · '+count+' '+(count===1?'study':'studies'):'No matching specimens')
+   text('found',count?species.size+' species · '+cultivars+(cultivars===1?' variety':' varieties')+' · '+count+' '+(count===1?'study':'studies'):'No matching specimens')
  }
  for(const button of filters)button.onclick=()=>{libraryKind=button.dataset.library!;filterLibrary()}
  search.oninput=filterLibrary
  search.onkeydown=e=>{
-   if(e.key==='Enter'){e.preventDefault();cards.find(x=>!x.card.hidden)?.card.click()}
+   if(e.key!=='Enter')return
+   e.preventDefault()
+   const shown=cards.filter(x=>!x.card.hidden)
+   const first=shown.find(x=>x.card.classList.contains('exact'))??shown[0]
+   first?.card.click()
  }
  on('atlas',()=>{
    search.value='';libraryKind='all';filterLibrary()
    showPanel('atlas','Varieties','collection')
    if(!compact.matches)search.focus({preventScroll:true})
+   revealCurrentCard(el('panel'))
  })
  // Count quick presses from the last request, even while its weather loads.
  function stepVariety(direction:Direction){
@@ -803,7 +897,7 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    position=0;rebuild(1);announce('New blossoms · Crop '+(cycle+1))
  })
  on('single',()=>{if(views.length===2)compare()});on('compare',()=>{if(views.length===1)compare()})
- on('notes',notes);on('export',exports);on('cover',hide);on('dismiss',hide)
+ on('notes',inspect);on('export',exports);on('cover',hide);on('dismiss',hide)
  if(host)on('back',cleanup)
  on('byStage',()=>{match=true;controls();render()});on('byDate',()=>{match=false;controls();render()})
  on('lifecycle',()=>play(true))
@@ -840,6 +934,7 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
      if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target instanceof HTMLElement&&target.isContentEditable)return
      arrowButtons[e.key].click()
    }else if(e.key.toLowerCase()==='s'){if(armed)closeSection();else openSection(true)}
+   else if(e.key.toLowerCase()==='i')inspect()
    else if(e.key.toLowerCase()==='r')recenter()
    else if(e.key.toLowerCase()==='f')fullscreen()
    else if(e.key===' '&&!(target instanceof HTMLButtonElement))play()
@@ -876,18 +971,11 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
      setCut(lengthwisePreset)
    }else setCut(initialCut)
  }else if(params.has('cut')||params.has('seedCut')){
-   const maxSectionDepth=sectionLimit(v)
-   const read=(key:string)=>params.getAll(key).map(value=>{
-     const [tilt,rotation,depth]=value.split(',').map(Number)
-     return {tilt,rotation,depth}
-   })
-   const planes=read(onSeed?'seedCut':'cut'),other=read(onSeed?'cut':'seedCut')
-   if([...planes,...other].every(c=>Math.abs(c.tilt)<=90&&Math.abs(c.rotation)<=180&&Math.abs(c.depth)<=maxSectionDepth)){
-     parkedCuts=other
-     const current=planes.pop()
-     previousCuts=planes
-     if(current)setCut(current)
-   }
+   const planes=savedCuts(params,v,onSeed?'seedCut':'cut')
+   parkedCuts=savedCuts(params,v,onSeed?'cut':'seedCut')
+   const current=planes.pop()
+   previousCuts=planes
+   if(current)setCut(current)
  }
  const [x,y,z,zoom]=(params.get('pose')??'').split(',').map(Number)
  if([x,y,z,zoom].every(Number.isFinite)&&Math.hypot(x,y,z)>.001&&zoom>=.179999&&zoom<=4.000001)

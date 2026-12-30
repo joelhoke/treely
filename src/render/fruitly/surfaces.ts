@@ -28,7 +28,9 @@ function field(r:()=>number,n:number,m:number){
   }
 }
 export function skin(h:History){
-  const r=randomSource(h.skinSeed),v=h.v,orange=v.kind==='orange',apple=v.kind==='apple'
+  const r=randomSource(h.skinSeed),v=h.v,orange=v.kind==='orange'||v.profile?.anatomy==='citrus',apple=v.kind==='apple'
+  const speckled=apple||v.kind==='pyrusPyrifolia'
+  const redStone=v.kind==='peach'||v.kind==='prunusArmeniaca'||v.kind==='prunusSalicina'
   // Modulate the cultivar palette with light and water during coloring.
   // The map stays fixed in fruit space as it fades in during ripening.
   const start=Math.max(h.set,h.ripe-28),days=Math.max(1,h.ripe-start)
@@ -60,13 +62,13 @@ export function skin(h:History){
     if(v.key==='pearl'||v.key==='rainier')blushLevel=clamp((sunny-.43)*1.4+.52*a+.2*m-.5*(y-.2))
     if(v.key==='granny')blushLevel=.55+.4*a+.2*m+.1*s
     if(v.key==='russet')blushLevel=.5+.8*a+.3*l+.6*grain+.44*m
-    if(orange)blushLevel=(v.key==='moro'?.27:.55)+.28*a+sunny*.28+.1*m
+    if(orange)blushLevel=(v.key==='moro'||v.key==='orange-tarocco'?.27:.55)+.28*a+sunny*.28+.1*m
     blushLevel+=tint*(v.key==='granny'?.55:1)
-    if(v.kind==='peach')blushLevel=.136+sunny*.93+.58*a+.21*m+.17*s-.19*y
+    if(redStone)blushLevel=.136+sunny*.93+.58*a+.21*m+.17*s-.19*y
     const cloud=patches(t,y)
     if(plain)blushLevel=.68-.39*sunny+.69*cloud+.47*a+.19*m+.12*l+.13*(y-.5)+tint
     if(pomegranate)blushLevel=.674+.388*sunny+.58*cloud+.49*a+.26*m+.22*l+.14*grain+.23*(y-.5)+tint
-    const pore=(v.profile?.surface==='fibre'||v.profile?.surface==='wood'?s*37:0)+grain*(orange?24:apple?17:7)+m*8+s*6+a*18+l*13
+    const pore=(v.profile?.surface==='fibre'||v.profile?.surface==='wood'?s*37:0)+grain*(orange?24:speckled?17:7)+m*8+s*6+a*18+l*13
     const shade=(1-.37*Math.pow(Math.abs(y-.5)*2,7))*(1+.085*cloud+.048*a+.035*m)
     for(let c=0;c<3;c++){
       pixels.data[k+c]=(mix(ground[c],blush[c],clamp(blushLevel)) + pore)*shade
@@ -79,7 +81,7 @@ export function skin(h:History){
   // Painted flecks are only used in the lightweight canopy / export map.
   // In the specimen, color, slope and roughness come from the same 3D pore.
   const flecks=canvas(w,b)
-  for(let i=0;i<(orange?16700:apple?4200:pomegranate?3700:490);i++){
+  for(let i=0;i<(orange?16700:speckled?4200:pomegranate?3700:490);i++){
     const x=r()*w,y=r()*b,size=.3+r()**3*(orange?1.3:1.1)
     for(const ctx of [height,flecks]){
       ctx.fillStyle=ctx===height?'rgba(18,18,18,.43)':orange?'rgba(255,211,89,.3)':
@@ -90,7 +92,7 @@ export function skin(h:History){
   const marks=canvas(w,b)
   marks.lineCap='round'
   const sx=w*(.12+.28*r()),sy=b*(.26+.5*r())
-  if(v.kind==='cherry'){
+  if(v.kind==='cherry'||v.kind==='prunusCerasus'){
     for(let i=0;i<2;i++){
       marks.beginPath()
       marks.strokeStyle=i?'#67271d':'#efbb8c'

@@ -6,20 +6,26 @@ import {dayForStage,develop,example,sample,stageNames,type Frame,type History} f
 import type {Cut} from '../src/render/fruitly/cut.js'
 import {specimen,type Study} from '../src/render/fruitly/specimen.js'
 import {surfaces,type Surfaces} from '../src/render/fruitly/surfaces.js'
-import {seedHistory,treeStudy} from './attachment.js'
+import {seedHistory,studyOnTree,treeStudy} from './attachment.js'
+import {savedCuts} from './record.js'
 import {surfaceDepth,sweepCut,sweepDuration} from './slice.js'
 
 const sameCut=(a?:Cut,b?:Cut)=>a===b||!!a&&!!b&&a.tilt===b.tilt&&a.rotation===b.rotation&&a.depth===b.depth
 
 // The flower and fruit share one history. Treely continues to own the
 // shoot, camera, breeze and dispersal while inspecting a cut surface.
-export async function closeup(model:Model){
-  const {h}=await treeStudy(model)
+export async function closeup(model:Model,study?:URLSearchParams){
+  const {h}=await (study?studyOnTree(model,study):treeStudy(model))
   // Treely illustrates growth beyond a lost blossom. That example has
   // its own skin and cannot be sectioned or substituted into the study.
   const alternate=h.reason?example(h.v,h.c,h.p.seed+1):null
   const illustration=alternate?develop(h.v,h.c,alternate):undefined
   const textures=new Map<History,Surfaces>()
+  const previousCuts=study?savedCuts(study,h.v):[]
+  const studyCut=previousCuts.pop()
+  // An imported section keeps the earlier cuts fixed. The animated blade
+  // moves only the newest plane, as it does in the Studio.
+  const planes=(last:Cut)=>previousCuts.length?[...previousCuts,last]:last
   const seeded=seedHistory(h)
   const route=seeded&&releaseRoute(seeded.v)
   let releaseBody:Study|undefined,oldRelease:Study|undefined,releaseFrame:Frame|undefined
@@ -73,7 +79,7 @@ export async function closeup(model:Model){
         const to=cut??plane!
         let from=plane
         if(!cut||!from){
-          next??=specimen(frame,maps,to,'shoot')
+          next??=specimen(frame,maps,planes(to),'shoot')
           from={...to,depth:Math.max(to.depth,surfaceDepth(next.root,next.head,frame.width/2,to))}
         }
         sweep={from,to,duration,time:0}
@@ -90,7 +96,7 @@ export async function closeup(model:Model){
     // retraces only the tissues intersected by the blade, including new faces.
     const detail=fullDetail||!!plane
     if(!next||!!next.moveCut!==!!plane||next===body&&detailed!==detail){
-      next=specimen(frame,maps,plane??null,'shoot',detail?1:.52,detail)
+      next=specimen(frame,maps,plane?planes(plane):null,'shoot',detail?1:.52,detail)
     }else if(plane)next.moveCut!(plane)
     next.root.traverseVisible(o=>{
       if(o instanceof Mesh){
@@ -129,7 +135,7 @@ export async function closeup(model:Model){
     for(const maps of textures.values())maps.dispose()
     textures.clear()
   }
-  return {update,hit,afterDraw,dispose,release,route,seeded,substituted:!!seeded&&seeded!==h,note:h.v.note,labels:stageNames(h.v),failed:!!h.reason,
+  return {update,hit,afterDraw,dispose,release,route,seeded,studyCut,substituted:!!seeded&&seeded!==h,note:h.v.note,labels:stageNames(h.v),failed:!!h.reason,
     hasPetals:h.v.profile?.petals!==0,
     get animating(){return !!sweep},get illustrative(){return illustrative},
     get frame(){return frame},get textures(){return frame&&textures.get(frame.h)}}

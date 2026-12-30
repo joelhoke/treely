@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {clamp,mix,randomSource} from '../../engine/tree.js'
-import {ramp,type Frame,type History} from '../../engine/fruitly/index.js'
+import {ramp,type Frame,type History,type Variety} from '../../engine/fruitly/index.js'
 import type {Surfaces} from './surfaces.js'
 import {grid,radialVariation,type XYZ} from './geometry.js'
 
@@ -17,6 +17,19 @@ const profiles:Record<string,Profile>={
   valencia:sweet,
   navel:{pulp:.826,axis:.11,wall:.0045,navel:true},
   moro:{pulp:.852,axis:.084,wall:.0042,pigment:true},
+  'orange-cara-cara':{pulp:.824,axis:.112,wall:.0047,navel:true},
+  'orange-tarocco':{pulp:.859,axis:.093,wall:.0041,pigment:true},
+  citrusLimon:{pulp:.782,axis:.088,wall:.0043},
+  citrusMaxima:{pulp:.707,axis:.111,wall:.0065},
+  citrusReticulata:{pulp:.881,axis:.134,wall:.0046},
+  citrusMedica:{pulp:.418,axis:.098,wall:.006},
+  citrusAurantiifolia:{pulp:.847,axis:.078,wall:.0038},
+  citrusAustralasica:{pulp:.782,axis:.078,wall:.0032},
+}
+export const isCitrus=(v:Variety)=>v.kind==='orange'||v.profile?.anatomy==='citrus'
+export const hasNavel=(v:Variety)=>!!profiles[v.key]?.navel
+const citrusProfile=(v:Variety)=>{
+  return profiles[v.key]??profiles[v.kind]??sweet
 }
 
 // All boundaries live in the same unit fruit. Adjacent carpels use exactly
@@ -197,7 +210,7 @@ const plans=new WeakMap<History,{main:Plan;secondary?:Plan}>()
 
 export function citrusInterior(f:Frame,inside:T.MeshStandardMaterial,add:Add,detail:boolean,shape:Surfaces['shape'],seedsOnly=false){
   const {h,width,height,progress:t}=f
-  const profile=profiles[h.v.key]??sweet
+  const profile=citrusProfile(h.v)
   let data=plans.get(h)
   if(!data){
     data={main:plan(h,profile),secondary:profile.navel?plan(h,{...sweet,axis:.125,wall:.014},true):undefined}
@@ -207,7 +220,7 @@ export function citrusInterior(f:Frame,inside:T.MeshStandardMaterial,add:Add,det
   const expand=ramp(t,0,.68)
   const color=new T.Color('#e8edb0').lerp(new T.Color(h.v.flesh),ramp(t,.10,.94))
   // Leave room for the luminous folds and reflections in ripe orange flesh.
-  if(!profile.pigment)color.g*=1-.39*ramp(t,.39,.94)
+  if(h.v.kind==='orange'&&!profile.pigment&&h.v.key!=='orange-cara-cara')color.g*=1-.39*ramp(t,.39,.94)
   const sphere=shape('vesicle',()=>new T.SphereGeometry(1,16,12))
   function place(name:string,shape:T.BufferGeometry,c:T.Color|string,layer:number,x:number,y:number,z:number,rx:number,ry:number,rz:number){
     const mesh=new T.Mesh(shape,inside)
@@ -240,6 +253,15 @@ export function citrusInterior(f:Frame,inside:T.MeshStandardMaterial,add:Add,det
         const a=batch.instanceMatrix.array
         for(let j=0;j<unit.length;j+=16){
           for(let k=0;k<16;k+=4){
+            // Finger lime vesicles are rounded pearls. Express their
+            // axes in millimetres so elongating the fruit cannot stretch them.
+            if(h.v.kind==='citrusAustralasica'&&k!==12){
+              const d=.037*r*filled
+              a[j+k]=k===0?d:0
+              a[j+k+1]=k===4?d:0
+              a[j+k+2]=k===8?d:0
+              continue
+            }
             const scale=k===12?1:filled
             a[j+k]=unit[j+k]*r*scale
             a[j+k+1]=unit[j+k+1]*b*scale+(k===12?y0:0)
@@ -258,8 +280,8 @@ export function citrusInterior(f:Frame,inside:T.MeshStandardMaterial,add:Add,det
       const angle=(g.boundary(i,y,.16)+g.boundary(i+1,y,.16))*.5
       for(const core of [false,true]){
         const d=size*(core?.77:1)
-        const m=place(core?'Orange kernel':'Orange seed',sphere,core?'#ebedbc':'#d6b076',core?7:6,
-          x*r,y*b,z*r,.088*r*d,.149*b*d,.066*r*d)
+        const m=place(h.v.profile?(core?'Citrus kernel':'Citrus seed'):(core?'Orange kernel':'Orange seed'),sphere,core?'#ebedbc':'#d6b076',core?7:6,
+          x*r,y*b,z*r,.088*r*d,.149*(h.v.kind==='citrusAustralasica'?r:b)*d,.066*r*d)
         m.rotation.order='YXZ';m.rotation.y=-angle;m.rotation.z=-.24+.13*cos(j+g.phase)
       }
     }

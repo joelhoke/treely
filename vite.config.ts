@@ -21,15 +21,17 @@ export default defineConfig({
     }
   }],
   build:{
+    // Habitat images load only when a tree enters that setting.
+    assetsInlineLimit:file=>file.includes('/bakes/habitat/')?false:undefined,
     rollupOptions:{
       output:{
         manualChunks(id){
           // The species records are a shared, data-heavy dependency of the
           // engine, search and narrative. Cache them separately from the UI.
-          if(/\/src\/engine\/(additions|allometry|facts|places|registry|traits)\.ts$/.test(id))return 'species'
+          if(/\/src\/engine\/(additions|allometry|catalog|cultivars|facts|fruitly\/collection|places|registry|traits)\.ts$/.test(id))return 'species'
           if(id.endsWith('/src/engine/fruitly/records.ts'))return 'fruitly-stations'
           if(id.endsWith('/three/build/three.core.js'))return 'three-core'
-          if(id.endsWith('/three/build/three.module.js'))return 'three-webgl'
+          if(id.endsWith('/three/build/three.module.js')||id.endsWith('/three/examples/jsm/controls/OrbitControls.js'))return 'three-webgl'
         }
       }
     }

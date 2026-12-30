@@ -24,7 +24,7 @@ function nutShape(threeSided:boolean){
 // Sweep down the outside and back up the cavity, around a thick rim.
 export function gumCup(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,ball:(n?:number)=>T.BufferGeometry){
   const {width:w,height:l,h}=f,kind=h.v.kind
-  const n=kind==='gum'||kind==='mountainAsh'?4:3
+  const n=h.v.profile?.valves??(kind==='gum'||kind==='mountainAsh'?4:3)
   const paint=new T.Color('#7e9b54').lerp(new T.Color(h.v.skin),ramp(f.progress,.36,.98))
   const wall=shape('woody cup'+close,()=>grid(close?64:28,close?48:22,(u,q)=>{
     const a=-tau*u,s=sin(PI*(q-.5)),t=1-Math.abs(s)
@@ -56,12 +56,12 @@ export function gumCup(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,bal
 // Each segment has a back, a rim, and an inside sweep. The lining is
 // another thin solid that follows the very same hinge as its outer wall.
 export function valves(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape){
-  const {v,phase,skinSeed,aspect}=f.h,{width:w,height:l,opening}=f,p=v.profile!,kind=v.kind
+  const {v,phase,skinSeed,aspect}=f.h,{width:w,height:l,opening}=f,p=v.profile!,kind=p.structure??v.kind
   const lenga=kind==='lenga',beech=kind==='beech',burr=kind==='chestnut'
   const cup=p.anatomy==='husk',mace=kind==='nutmeg',bottle=kind==='bottle'||kind==='flame'
   const pod=p.anatomy==='pods',money=kind==='money',floss=['kapok','silkFloss','aspen','euphrates','willow'].includes(kind)
-  const n=kind==='jellyfish'?12:pod||lenga||mace||kind==='jacaranda'||kind==='spathodea'||kind==='phantom'||kind==='willow'?2:
-    cup?4:['goldenRain','traveler','hevea','frankincense','queens','aspen','euphrates'].includes(kind)?3:5
+  const n=p.valves??(kind==='jellyfish'?12:pod||lenga||mace||kind==='jacaranda'||kind==='spathodea'||kind==='phantom'||kind==='willow'?2:
+    cup?4:['goldenRain','traveler','hevea','frankincense','queens','aspen','euphrates'].includes(kind)?3:5)
   const thickness=mace?.295:cup?.161:money?.189:bottle?.142:pod?.087:.123
   const line=cup&&!lenga||bottle||money||floss
   const ripe=ramp(f.progress,.36,.98)
@@ -190,7 +190,7 @@ export function valves(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape){
 export function nuts(f:Frame,cut:boolean,add:Add,shape:Shape){
   const {width:w,height:l,h}=f,{phase,v}=h
   if(!h.seeds||f.day<h.set)return
-  const triangular=v.kind!=='chestnut',single=v.kind==='lenga'
+  const triangular=(v.profile?.structure??v.kind)!=='chestnut',single=v.kind==='lenga'
   // The attachment bed spans the hinges. It stays with the empty cup.
   add('Seed bed',shape('cup bed',()=>new T.SphereGeometry(.5,24,14)),0,.377*l,0,
     w*(single?.35:.526),l*.204,w*(single?.35:.526),'#dcb679',1,'inside')

@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
-import { bakeWood,bladeAt,palette,pigmentAt,type Plant } from './plants.js'
+import { bakeWood,bladeAt,palette,pigmentAt,woodProfile,type Plant } from './plants.js'
 import {leafTile} from './textures.js'
+import {leafForm} from '../engine/expansion/forms.js'
 import {bakeGrain,grainStrength} from './bark.js'
 import { specimenAttribution, type Specimen } from '../engine/index.js'
 import type { DrawOptions } from './index.js'
@@ -45,9 +46,10 @@ function expandInstances(mesh:T.InstancedMesh<T.BufferGeometry,T.MeshStandardMat
 }
 export async function glb(source:Plant,s:Specimen,settings:DrawOptions,instanced=false,crop?:T.Group) {
   const group=new T.Group()
-  const colors=palette(s.model.species.form)
+  const colors=palette(leafForm(s.model.species.form),s.model.species.habit?.autumn)
   group.name=s.model.species.scientific
   group.userData={seed:s.model.seed,season:s.season,version:s.model.version,maturity:s.maturity,units:'m',
+    ...(s.model.treeVariety?{species:s.model.species.id,treeVariety:s.model.treeVariety}:{}),
     lifecycle:s.origin===s.model.species.rootOrigin?'root':undefined,
     attribution:specimenAttribution(s.model.species)}
   const release:Array<{dispose:()=>void}>=[]
@@ -126,7 +128,7 @@ export async function glb(source:Plant,s:Specimen,settings:DrawOptions,instanced
         const canvas=document.createElement('canvas')
         canvas.width=mat.map.image.width;canvas.height=mat.map.image.height
         canvas.getContext('2d')!.drawImage(mat.map.image,0,0)
-        bakeGrain(canvas,s.model.species,s.phase)
+        bakeGrain(canvas,woodProfile(s.model.species),s.phase)
         const map=new T.CanvasTexture(canvas)
         map.wrapS=map.wrapT=T.RepeatWrapping
         map.colorSpace=T.SRGBColorSpace
@@ -180,6 +182,16 @@ export async function glb(source:Plant,s:Specimen,settings:DrawOptions,instanced
   try {
     if(!group.children.length)throw Error('No visible axes at this growth stage')
     const data=await new GLTFExporter().parseAsync(group,{binary:true,onlyVisible:true})
-    return new Blob([data as ArrayBuffer],{type:'model/gltf-binary'})
+    return binaryModel(data)
   } finally {release.forEach(r=>r.dispose())}
+}
+
+// A failed FileReader can resolve the exporter with null. Blob would
+// silently encode that as four characters and offer a corrupt download.
+export function binaryModel(data:unknown){
+  if(!(data instanceof ArrayBuffer)||data.byteLength<20)throw Error('Incomplete GLB output')
+  const header=new DataView(data)
+  if(header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2||header.getUint32(8,true)!==data.byteLength)
+    throw Error('Invalid GLB header or length')
+  return new Blob([data],{type:'model/gltf-binary'})
 }

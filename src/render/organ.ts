@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {fruitTraits} from '../engine/fruitly/collection.js'
 import {reproductiveAttachment} from '../engine/dispersal.js'
 import {hasFlight,smooth,fruitDevelopment,type BloomRenewal,type Specimen} from '../engine/index.js'
 import {fruitGeometry,dressFruit,organTextures,thinSurface,type OrganTextures} from './fruit.js'
@@ -24,12 +25,12 @@ export interface ShootFruit {
 /** The tree owns this node throughout growth, inspection and replay. */
 export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurface|null,s:Specimen,bark:T.Texture|null=null,shared?:OrganTextures){
   const p=s.model.species,o=p.origin,L=o.mm/1000,form:string=p.form
-  const assets=shared??organTextures(form)
+  const assets=shared??organTextures(form,p.treeVariety)
   const seed=s.model.sample({maturity:0,season:s.season})
   const timing=reproductiveAttachment(s)
   const {site,size,carrier,wing,clearance,releaseHeight}=timing
   const base=new V(...site.point)
-  const prop=form==='mangrove',pine=form==='pine'
+  const prop=o.route==='propagule',pine=form==='pine'
   const group=new T.Group(),borne=new T.Group(),unit=new T.Group()
   group.add(borne,unit)
   sprout.update(seed,true)
@@ -60,7 +61,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     const item=new T.Mesh(g,new T.MeshStandardMaterial({color,roughness:.73}))
     parent.add(item);items.push(item);return item
   }
-  const fruit=carrier?part(group,fruitGeometry(carrier.kind,true,form),carrier.fruitColor):null
+  const fruit=carrier?part(group,fruitGeometry(carrier.kind,true,form,false,p.treeVariety),carrier.fruitColor):null
 
   if(fruit){
     fruit.name='Falling fruit'
@@ -79,7 +80,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   const insertion=form==='orange'?.478*size:carrier?.kind==='round'?.385*size:form==='cherry'?.408*size:carrier?.47*size:.445*L
   const joint=start.clone().add(new V(0,insertion,0))
   const d=p.display
-  const holder=d&&!carrier?part(borne,fruitGeometry(d.kind,true,form),d.fruitColor):null
+  const holder=d&&!carrier?part(borne,fruitGeometry(d.kind,true,form,false,p.treeVariety),d.fruitColor):null
   let vessel:T.Object3D|null=holder
   if(holder){
     holder.name=d?.kind==='none'?'Flower base':d?.bloom==='cone'?'Cone':'Dry fruit'
@@ -103,7 +104,10 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   if(form==='traveler'&&dry)attachment.addScaledVector(travelerSeat,-dry.fruitLength)
   const blossom=d?flowerStudy(p,d,attachment,(fruit??holder)!,insertionLength,assets):undefined
   if(blossom)borne.add(blossom.group)
-  const coating=fruit?pericarp(fruit,p,s.model.seed):undefined
+  // Keep a textured, reversible rind when the full sectionable study
+  // has not loaded yet. On the tree only the covering is consumed.
+  const wall=fruit??(fruitTraits[p.form]?.fate==='tree'?holder:null)
+  const coating=wall?pericarp(wall,p,s.model.seed):undefined
   // Build wood up to a short fruit stalk. The endpoints are shared in
   // tree coordinates, so neither resizing nor wind can open a gap.
   const leafy=!!(carrier||prop||o.kind==='acorn'||d)

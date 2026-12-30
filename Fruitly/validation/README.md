@@ -2,7 +2,17 @@
 
 Fruitly is an illustrative model of flower and fruit development. An individual’s history is simulated, even when its weather comes from a recorded year. It is unsuitable for predicting an orchard’s yield, frost losses or harvest date.
 
-The structure and texture review covers the whole library. The historical checks below document the ten original orchard studies. See the [expanded library](../LIBRARY.md) and [per-species coverage](library.json) for the regional weather archive and model details.
+The [current study inventory](library.json) covers 495 studies on 405 trees. Regenerate it with `node --import tsx scripts/coverage.mjs` from Fruitly. It lists 398 species studies and 97 cultivars with the parent ID, model structure, fruit fact and citation, source links, tree habit overrides and complete weather windows. Each current study has at least three historical starts at every supported location. The historical checks below record earlier versions of the library. See the [expanded library](../LIBRARY.md) and [per-species coverage](library.json) for the regional weather archive and model details.
+
+## Comparing the expanded collection
+
+![Nine original studies paired with their new counterparts](expansion.jpg)
+
+The 248 new trees and 80 new cultivars have 328 new picker images captured from the mature WebGL specimens. The [plate check](../scripts/verify-plates.mjs) verified the 495 files, their 288 × 288 dimensions, visible bounds and uniqueness. The comparison above places each specimen at picker scale. Relative fruit sizes differ in nature.
+
+The [geometry tests](../tests/library.test.mjs) compare shader settings and mesh resolution within these nine families. They also check separate shell and kernel layers, the openings in pecan and walnut coverings, juice sacs in citrus and seed placement in loquat, pawpaw, star apple and persimmon. The [canopy comparison](../scripts/texture-parity.mjs) verifies that Studio and Treely use the same detailed skin pixels and expose the same section tissues for each of the 495 studies. The dimensions, surface relief and representative seed counts remain illustrations.
+
+For berries with a few large seeds, the geometry tests also compare seed length to the parent profile and check that each seed fits inside the skin without overlapping its neighbors. The [release tests](../tests/release.test.mjs) compare wing outlines, veins and proportions with Treely’s germinating seed. Try [moringa](http://127.0.0.1:5177/?variety=moringaOleifera&growth=8) to see three wings, then compare them with the paired wings of [rosy trumpet tree](http://127.0.0.1:5177/?variety=tabebuiaRosea&growth=8).
 
 ## Pomegranate and shared surfaces
 
@@ -10,19 +20,19 @@ The [interactive Pluck example](https://pluck-pomegranate.semichenko-4261.chatgp
 
 The [pomegranate comparison](pomegranate.jpg) uses individual 42 in 2024 at 1350 × 940 with Studio light. Each before and after pair shares one scale. The left and center views are at maturity. The right view is at 7.52 on the release timeline. The updated rind measures about 98 mm wide and 92 mm high. The calyx projects another 16 mm and overlaps the body by 4 mm. These are measurements of the model.
 
-The [split rind close-up](rind.jpg) compares the same opening at 7.52 before and after the renderer began cutting through triangles along the tear. A thin red lip curls back from the porous pith. The renderer samples the grain using the closed fruit’s coordinates so the texture moves with the rind. The [split tests](../tests/release.test.mjs) check that no triangle spans the opening in any of the seven fruits and pods that split.
+The [split rind close-up](rind.jpg) compares the same opening at 7.52 before and after the renderer began cutting through triangles along the tear. A thin red lip curls back from the porous pith. The renderer samples the grain using the closed fruit’s coordinates so the texture moves with the rind. The [split tests](../tests/release.test.mjs) check that no triangle spans the opening in any of the 15 studies that split after landing.
 
 The central planes with zero rotation intersect 47 arils lengthwise and 58 across. The blade follows the actual triangles. A highlight simulates juice curving toward the edge while the cut geometry stays flat. The [tests](../tests/pomegranate.test.mjs) check that the arils fit within the pith, reappear in the same positions on replay and stay aligned with successive cuts. Uncut trees skip the internal meshes.
 
-For 151 studies that supply one ripe skin color, the renderer varies the tint over broad patches and keeps smaller marks in place through ripening. [Material tests](../tests/materials.test.mjs) check the variation at low resolution on pear, cassia and pine, then rewind and compare the same skin. The [review commands](../LIBRARY.md#reproducing-the-checks) use the same studio controls as the app.
+For 412 studies that supply one ripe skin color, the renderer varies the tint over broad patches and keeps smaller marks in place through ripening. [Material tests](../tests/materials.test.mjs) check the variation at low resolution on pear, cassia and pine, then rewind and compare the same skin. The [review commands](../LIBRARY.md#reproducing-the-checks) use the same studio controls as the app.
 
 The [pomegranate timing sample](pomegranate-performance.json) used the development build in desktop Chrome at 1440 × 900 and 390 × 844. During a depth sweep the 95th percentile input time was 8.7 ms and 8.3 ms respectively, with a 16.7 ms frame interval at both widths. These measurements cover a phone-sized viewport on desktop hardware. To repeat the benchmark, prefix the `texture-bench` command with `ONLY=pomegranate`.
 
 ## Structure and texture review
 
-The before and after captures cover all 167 studies. Each pair uses the same individual, Studio lighting, stage, camera controls and 1152 × 810 viewport. Each image is cropped to fit the visible specimen. Every study has a whole view and two central sections. The 157 studies with a release stage also have a view at 6.8, giving 658 comparisons. The [exterior sheet](structures.jpg) and [interior sheet](interiors.jpg) show selected pairs. The [review commands](../LIBRARY.md#reproducing-the-checks) produce a searchable local gallery of all pairs.
+These historical before and after captures cover the original 167 studies. Each pair uses the same individual, Studio lighting, stage, camera controls and 1152 × 810 viewport. Each image is cropped to fit the visible specimen. Every study has a whole view and two central sections. The 157 studies with a release stage also have a view at 6.8, giving 658 comparisons. The [exterior sheet](structures.jpg) and [interior sheet](interiors.jpg) show selected pairs. The [review commands](../LIBRARY.md#reproducing-the-checks) produce a searchable local gallery of all pairs.
 
-The [inventory](library.json) records the opening method, what remains after release and representative seed counts for the expanded studies. In 46 studies the walls separate and in 19 the scales or paired bracts open. The other studies include whole fruit, capsules that burst, structures that break apart and the ten historical orchard varieties. The point at which the model holds an opening and the length of time a case persists are illustrative choices.
+The [inventory](library.json) records the opening method, what remains after release and representative seed counts for the expanded studies. In 111 studies the walls separate and in 43 the scales or paired bracts open. The other studies include whole fruit, capsules that burst, structures that break apart and the station-based orchard varieties. The point at which the model holds an opening and the length of time a case persists are illustrative choices.
 
 The [lifecycle browser check](../scripts/library-review.mjs) follows sweet chestnut at desktop width and Queensland bottle tree at phone width. It jumps to a fully open specimen, applies two cuts, plays to release, clears the cuts, rewinds and reopens the saved cut. It compares the rendered images and checks that the intact GLB includes the attached strands. The [geometry tests](../tests/library.test.mjs) check the seed count at every opening shortcut, movement with the wall, discarded roots and the length of fray on successive cuts.
 
@@ -62,7 +72,7 @@ The bundled [daily records](../../src/engine/fruitly/records.ts) include 45 comp
 
 [NOAA GHCN-Daily v3](https://doi.org/10.7289/V5D21VHZ) supplies daily minimum and maximum air temperature in tenths of °C and precipitation in tenths of a millimeter. The importer follows the [station file specification](https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt), requiring a blank quality flag. [NASA POWER](https://power.larc.nasa.gov/docs/services/api/temporal/daily/) supplies modeled SYN1DEG surface shortwave radiation in MJ/m²/day, stored to hundredths. The daily temperature display averages the two observed extremes.
 
-The importer matches calendar dates, including leap days. Station observation intervals and POWER’s local solar day can differ. None of these stations measures the environment of a particular flower. An incomplete or flagged series excludes the whole year. A recorded orange start requires a complete following year. The year menu and field notes identify generated weather. New crops beyond the archive use it automatically.
+The importer matches calendar dates, including leap days. Station observation intervals and POWER’s local solar day can differ. None of these stations measures the environment of a particular flower. An incomplete or flagged series excludes the whole year. A recorded orange start requires a complete following year. The year menu and Inspect identify generated weather. New crops beyond the archive use it automatically.
 
 To reproduce the bundle, save the NOAA files as `<station ID>.dly` and the POWER responses as `yakima.json`, `wenatchee.json`, `fresno.json` and `riverside.json` using the links in the records. From Fruitly run `node scripts/weather.mjs <archive-folder> <output.ts>`. Compare the result to the bundled file before replacing it. Provider corrections may affect a future download. See [credits and provider terms](../../THIRD_PARTY_NOTICES.md#fruitly-growing-seasons).
 

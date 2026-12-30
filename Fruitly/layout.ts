@@ -64,7 +64,7 @@ export function layout(embedded:boolean){
         <button id="season" class="glass" aria-label="Growing season" aria-expanded="false"><i></i><span id="seasonName"></span>${icon('down',14)}</button>
         <span id="mobileSize" class="mono"></span>
       </div>
-      <div id="names" aria-live="polite"><h1 id="name"></h1><div class="sub"><em id="latin"></em><span id="region">${icon('pin',15)}<span id="placeName"></span></span></div></div>
+      <div id="names" aria-live="polite"><h1 id="name"></h1><div class="sub"><em id="latin"></em>${btn('viewTree','leaf','View on tree','View on tree','pill glass')}<span id="region">${icon('pin',15)}<span id="placeName"></span></span></div></div>
     </div>
     <div id="stats"><div id="dimensions" class="measurements">
       <div id="sizeMetric"><small id="sizeLabel">Diameter</small><strong id="size"></strong></div>
@@ -83,7 +83,7 @@ export function layout(embedded:boolean){
         <div class="separator"></div>
       </div>
       ${btn('section','cross','Section (S)','Section','action')}
-      ${btn('notes','sources','Field notes','Field notes','action')}
+      <button type="button" id="notes" class="action" aria-label="Inspect" aria-expanded="false" aria-controls="panel" aria-keyshortcuts="I" title="Inspect (I)">${icon('inspect')}<span>Inspect</span></button>
     </div>
   </footer>
   <aside id="slice" class="sheet" aria-label="Section plane" hidden>
@@ -112,12 +112,14 @@ export function layout(embedded:boolean){
   </aside>
   <div id="cover" hidden></div>
   <aside id="panel" role="dialog" aria-labelledby="panelName" hidden>
-    <div class="panel-head"><h2 id="panelName"></h2>${btn('dismiss','close','Close panel')}</div>
-    <div id="collection" hidden>
-      <div class="libraryBar"><input id="librarySearch" type="search" placeholder="Search by fruit, cone, species or variety" aria-label="Search by common, scientific or variety name">
+    <div class="panel-head"><div id="panelIdentity"><h2 id="panelName"></h2><em id="panelTaxon" hidden></em></div>
+      <div class="libraryBar"><input id="librarySearch" type="search" placeholder="Search fruit or variety" aria-label="Search by common, scientific or variety name">
       <div id="libraryKinds" role="group" aria-label="Specimen type">
         <button data-library="all" aria-pressed="true">All</button><button data-library="fruit" aria-pressed="false">Fruit</button><button data-library="cone" aria-pressed="false">Cones</button>
-      </div><span id="found" role="status"></span></div><div id="cards"></div></div>
+      </div><span id="found" role="status"></span></div>
+      ${btn('dismiss','close','Close panel')}
+    </div>
+    <div id="collection" hidden><div id="cards"></div></div>
     <div id="seedOptions" hidden>
       <p>Use the same seed to follow this individual through different seasons.</p>
       <form id="seedForm"><div class="entry"><input type="number" id="seed" min="0" max="4294967295" step="1" aria-label="Specimen seed" required></div><button id="applySeed" type="submit" class="primary pill">Apply</button></form>

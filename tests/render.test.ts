@@ -144,3 +144,19 @@ test('Inspect keeps its study, maps and full canopy for export through a season 
     else Reflect.deleteProperty(globalThis,'document')
   }
 })
+
+test('binary downloads reject failed reads and truncated GLBs before a file is offered',async()=>{
+  const {binaryModel}=await import('../src/render/export.js')
+  assert.throws(()=>binaryModel(null),/Incomplete/)
+  assert.throws(()=>binaryModel(new ArrayBuffer(12)),/Incomplete/)
+  const json=new TextEncoder().encode('{"asset":{"version":"2.0"}} ')
+  const file=new ArrayBuffer(20+json.length),view=new DataView(file)
+  for(const [i,value] of [0x46546c67,2,file.byteLength,json.length,0x4e4f534a].entries())view.setUint32(4*i,value,true)
+  new Uint8Array(file,20).set(json)
+  const glb=binaryModel(file)
+  assert.equal(glb.type,'model/gltf-binary')
+  assert.deepEqual(await glb.arrayBuffer(),file)
+  assert.throws(()=>binaryModel(file.slice(0,-4)),/Invalid GLB/)
+  view.setUint32(0,0,true)
+  assert.throws(()=>binaryModel(file),/Invalid GLB/)
+})

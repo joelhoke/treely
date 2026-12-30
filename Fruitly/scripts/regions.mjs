@@ -31,7 +31,7 @@ const results=[]
 async function run(){
   while(queue.length){
     const {form,location:{latitude,longitude}}=queue.shift()
-    const start=form==='coco'?2009:form==='pine'||form==='sequoia'?2017:2019
+    const start=form==='coco'?2009:form==='pine'||form==='sequoia'||form.startsWith('pinus')||form.startsWith('araucaria')?2017:2019
     const url='https://power.larc.nasa.gov/api/temporal/daily/point?parameters='+keys.join(',')+
       '&community=AG&longitude='+longitude+'&latitude='+latitude+'&start='+start+'0101&end=20241231&format=JSON'
     const file=cache+'/'+form+'.json'

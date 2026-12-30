@@ -2,7 +2,7 @@
 import {copyFileSync,existsSync} from 'node:fs'
 import {catalog,shedsLeaves,phenology} from '../src/engine/index.ts'
 
-const from=process.argv.includes('--expansion')?80:0
+const from=process.argv.includes('--505')?160:process.argv.includes('--expansion')?80:0
 const jobs=[]
 for(const [i,p] of catalog.entries()){
   if(i<from)continue

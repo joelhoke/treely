@@ -1,3 +1,4 @@
+import {fruitTraits} from '../engine/fruitly/collection.js'
 import * as T from 'three'
 import {supportSurface} from './impact.js'
 import {clamp,mix,randomSource,smooth,type Species} from '../engine/index.js'
@@ -49,8 +50,9 @@ function bindHairs(fruit:Body,skin:T.BufferAttribute){
  * part in sections instead of following the soft-fruit collapse. */
 export function pericarp(fruit:Body,p:Species,seed:number){
   const f=p.form
-  const hard=['durian','tamarind','lychee','macadamia','grandidier','cannonball','horse','cacao','brazil','pomegranate'].includes(f)
-  const stone=['peach','cherry','olive','mango','dogwood'].includes(f)
+  const feeding=fruitTraits[f]?.fate==='tree'
+  const hard=fruitTraits[f]?.anatomy==='husk'||['durian','tamarind','lychee','macadamia','grandidier','cannonball','horse','cacao','brazil','pomegranate'].includes(f)
+  const stone=fruitTraits[f]?.anatomy==='stone'||['peach','cherry','olive','mango','dogwood'].includes(f)
   const sectors=f==='durian'?5:f==='cannonball'?4:f==='horse'?3:f==='pomegranate'?5:2
   const rnd=randomSource(seed+9801)
   const calyx=fruit.getObjectByName('Calyx')
@@ -66,7 +68,7 @@ export function pericarp(fruit:Body,p:Species,seed:number){
   const lining=g.clone()
   const tissue=new T.Mesh(lining,new T.MeshStandardMaterial({side:T.DoubleSide,
     vertexColors:true,roughness:.83,alphaTest:.48,color:
-      f==='cannonball'?'#cbe0cd':hard?'#d5b37c':f==='avocado'?'#c6d779':stone||f==='orange'?'#ffb754':'#edd59e'}))
+      feeding?fruitTraits[f]!.flesh:f==='cannonball'?'#cbe0cd':hard?'#d5b37c':f==='avocado'?'#c6d779':stone||f==='orange'?'#ffb754':'#edd59e'}))
   tissue.name='Inner fruit wall';tissue.frustumCulled=false;fruit.add(tissue)
   // Three's standard depth material tests texture alpha only. The holes
   // in both walls come from the fourth vertex-colour component.
@@ -81,7 +83,7 @@ export function pericarp(fruit:Body,p:Species,seed:number){
   const inside=lining.getAttribute('position'),flesh=lining.getAttribute('color')
   const companions=new T.Group()
   companions.name='Companion seeds'
-  fruit.add(companions)
+  if(!feeding)fruit.add(companions)
   const many=f==='grandidier'||f==='cannonball'||f==='pomegranate'||f==='cacao',pod=f==='brazil'
   const n=f==='breadfruit'?14:f==='durian'?7:f==='tamarind'||f==='starfruit'||f==='persimmon'?4:many?56:pod?8:f==='coffee'?1:f==='apple'||f==='pear'?5:f==='orange'?4:0
   const kernel=new T.SphereGeometry(1,16,12)
@@ -102,7 +104,7 @@ export function pericarp(fruit:Body,p:Species,seed:number){
   const floorOf=[kernel,flake].map(g=>supportSurface(new T.Mesh(g,coat)))
   companions.matrixAutoUpdate=false
   const surface=new T.Vector3()
-  const scatter=Array.from({length:n+(hard?7:11)},(_,i)=>{
+  const scatter=Array.from({length:feeding?0:n+(hard?7:11)},(_,i)=>{
     const chip=i>=n,angle=i*2.39996+.23*rnd()
     const item=new T.Mesh(chip?flake:kernel,chip?rind:coat)
     item.name=chip?'Fruit wall fragment':'Companion seed'
@@ -206,6 +208,19 @@ export function pericarp(fruit:Body,p:Species,seed:number){
     const cap=fruit.getObjectByName('Persistent calyx')
     if(cap)cap.visible=e<.29
     tissue.visible=e>0&&e<.93
+    if(feeding){
+      // Remove successive patches without pulling a hanging fruit down
+      // to the ground. The inner wall follows the skin a little later.
+      for(let i=0;i<count;i++){
+        const {x,y,z,time}=baked[i]
+        inside.setXYZ(i,x*cavity,y*cavity,z*cavity)
+        const start=clamp((time-.08)*.96)*.83
+        skin.setW(i,1-ramp(e,start,start+.14))
+        flesh.setW(i,1-ramp(e,start+.07,start+.21))
+      }
+      skin.needsUpdate=flesh.needsUpdate=inside.needsUpdate=true
+      return
+    }
     const center=spot?fruit.position.y:.5
     const deform=collapse(e,fruit.quaternion,center,damage,spot)
     for(let i=0;i<count;i++){

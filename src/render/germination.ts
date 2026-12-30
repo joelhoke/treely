@@ -3,15 +3,16 @@ import {shootRadius,woodPoint} from './attachment.js'
 import {supportSurface} from './impact.js'
 import {restingShell} from '../engine/dispersal.js'
 import {blueAril} from './traveler.js'
+import {seedFinish,shapeCoat,surfaceMarks,seedWings} from './seedCoats.js'
 import * as T from 'three'
 import {randomSource,clamp,mix,smooth,type Specimen,type Species} from '../engine/index.js'
 const {cos,sin,PI}=Math
 const V=T.Vector3
 const attr=(a:number[],n:number)=>new T.Float32BufferAttribute(a,n)
-function grainTexture(seed:number,fibers:boolean) {
+function grainTexture(seed:number,fibers:boolean,finish:ReturnType<typeof seedFinish>) {
   const c=document.createElement('canvas')
   c.width=512;c.height=256
-  const ctx=c.getContext('2d')!,rand=randomSource(seed)
+  const ctx=c.getContext('2d')!,rand=randomSource(seed+(finish?.hash??0))
   ctx.fillStyle='#e8d7bc';ctx.fillRect(0,0,512,256)
   for(let i=0;i<24000;i++){
     const x=rand()*512,y=rand()*256
@@ -20,6 +21,7 @@ function grainTexture(seed:number,fibers:boolean) {
     ctx.lineWidth=rand()*1.8+.12
     ctx.quadraticCurveTo(x+rand()*4,y+rand()*4,x+rand()*3,y+(fibers?46:11)*rand());ctx.stroke()
   }
+  if(finish)surfaceMarks(ctx,finish,seed)
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
 }
 function blade(slender:boolean) {
@@ -44,11 +46,12 @@ export function germination(p:Species,seed:number,bark?:ParentBark,timber?:T.Buf
   const group=new T.Group(),shell=new T.Group()
   const o=p.origin,acorn=o.kind==='acorn',palm=o.route==='palm',prop=o.route==='propagule'
   const rest=restingShell(p)
-  const pit=['peach','cherry','olive','mango','dogwood','avocado','oak'].includes(p.form)
+  const pit=p.display?.kind==='drupe'||p.origin.kind==='acorn'||['peach','cherry','olive','mango','dogwood','avocado','oak'].includes(p.form)
   const lift=o.route==='lift'&&!pit,L=o.mm/1000
   group.scale.setScalar(L)
   group.add(shell)
-  const map=grainTexture(seed,palm)
+  const finish=seedFinish(p)
+  const map=grainTexture(seed,palm,finish)
   const floater=o.kind==='float'
   const coats:Record<string,string>={
     locust:'#542c1c',ironwood:'#b66934',khejri:'#b7824b',tamarind:'#491e10',paloVerde:'#64402a',
@@ -56,8 +59,14 @@ export function germination(p:Species,seed:number,bark?:ParentBark,timber?:T.Buf
     silkFloss:'#281916',yulan:'#bc4027',goldenRain:'#2a211a',coral:'#ba190d',rimu:'#352b1e',
     flame:'#efad28',bottle:'#efad28',kowhai:'#efad28'
   }
-  const seedColor=coats[p.form]??(floater?p.display!.fruitColor:prop?'#526629':palm?'#905224':acorn?'#8c4a1f':p.form==='ginkgo'?'#cdb888':p.form==='pine'?'#62402c':'#785338')
+  const seedColor=finish?.color??coats[p.form]??(floater?p.display!.fruitColor:prop?'#526629':palm?'#905224':acorn?'#8c4a1f':p.form==='ginkgo'?'#cdb888':p.form==='pine'?'#62402c':'#785338')
   const skin=new T.MeshStandardMaterial({color:seedColor,map,bumpMap:map,bumpScale:.09,roughness:acorn?.46:.74})
+  if(finish){
+    skin.vertexColors=true
+    if(!floater)skin.color.set(0xffffff)
+    skin.roughness=finish.roughness
+    skin.bumpScale=finish.relief
+  }
   if(['lychee','tamarind','hevea','locust','macadamia','persimmon'].includes(p.form)){
     skin.roughness=.29
     skin.bumpScale=.028
@@ -68,16 +77,18 @@ export function germination(p:Species,seed:number,bark?:ParentBark,timber?:T.Buf
     const v=new T.Mesh(g,m);v.castShadow=v.receiveShadow=true;parent.add(v);return v
   }
   const profile:T.Vector2[]=[]
-  for(let i=0;i<=34;i++){
-    const v=i/34
+  const rings=finish?.rings??34
+  for(let i=0;i<=rings;i++){
+    const v=i/rings
     const r=o.width*.5*(acorn?Math.pow(sin(PI*v),.32)*(1.21-.42*v):prop?Math.pow(sin(PI*v),.24):
       Math.pow(sin(PI*v),palm?.49:.54)*(1.14-.28*v))
     profile.push(new T.Vector2(r,v-1))
   }
-  const slices=p.form==='peach'?96:42
+  const slices=finish?.slices??(p.form==='peach'?96:42)
   const coat=new T.LatheGeometry(profile,slices)
   const a=coat.getAttribute('position')
-  for(let i=0;i<a.count;i++){
+  if(finish)shapeCoat(coat,p,finish,seed)
+  else for(let i=0;i<a.count;i++){
     const x=a.getX(i),y=a.getY(i),z=a.getZ(i),ph=Math.atan2(z,x)
     const furrow=p.form==='peach'?.054*sin(ph*17+4*sin(11*y+2*ph))+.04*cos(27*ph+22*y)-.15*Math.exp(-Math.abs(x)*115):0
     const riffle=1+furrow+(palm?.063* cos(ph*3):p.form==='ginkgo'?.057*cos(ph*2):.012*cos(7*ph))+.009*sin(13*ph+7*y)
@@ -96,7 +107,7 @@ export function germination(p:Species,seed:number,bark?:ParentBark,timber?:T.Buf
       a.setXYZ(i,x*riffle,y+.17*groove*Math.max(0,-2*y-1),z*(.77-.39*groove))
     }else a.setXYZ(i,x*riffle,y,z*riffle*(o.kind==='double'?.64:.99))
   }
-  coat.computeVertexNormals()
+  if(!finish)coat.computeVertexNormals()
   const body=mesh(shell,coat,skin)
   let upper:T.Mesh|undefined,inside:T.Mesh|undefined
   if(pit||lift||palm||o.route==='retained'&&!floater){
@@ -141,9 +152,10 @@ export function germination(p:Species,seed:number,bark?:ParentBark,timber?:T.Buf
     shell.add(aril)
   }
   body.rotation.z=-PI/2
-  if(acorn||palm||o.kind==='nut'&&p.form!=='traveler'){
+  if(acorn||palm||o.kind==='nut'&&p.form!=='traveler'&&!finish){
     const cap=mesh(shell,new T.SphereGeometry(1,24,12),scar)
-    cap.position.x=-.974;cap.scale.set(.035,o.width*(acorn?.369:.18),o.width*(acorn?.369:.18))
+    const radius=o.width*(acorn?.369:.18)*(finish?.breadth??1)
+    cap.position.x=-.974;cap.scale.set(.035,radius,radius)
   }
   if(p.form==='elm'){
     const disc=mesh(shell,new T.SphereGeometry(1,28,12),membrane)
@@ -158,9 +170,11 @@ export function germination(p:Species,seed:number,bark?:ParentBark,timber?:T.Buf
       wing.position.set(-.83,side*.12,0);wing.scale.set(1.87,4.35,2.45)
     }
   }
-  if(o.kind==='samara'||o.kind==='wing'||o.kind==='double'&&p.form!=='elm'){
+  if(finish)seedWings(shell,p,finish,membrane)
+  else if(o.kind==='samara'||o.kind==='wing'||o.kind==='double'&&p.form!=='elm'){
     const bilateral=o.kind==='double',bract=p.form==='hornbeam'
     if(bract||p.form==='lime')membrane.color.set('#bea556')
+    if(p.treeVariety==='japanese-bloodgood')membrane.color.set(p.display!.fruitColor)
     for(const side of bract?[-1,0,1]:bilateral?[-1,1]:[1]){
       const g=blade(false)
       const wing=mesh(shell,g,membrane)

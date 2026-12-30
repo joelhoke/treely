@@ -1,11 +1,25 @@
 // From Fruitly use node --import tsx scripts/coverage.mjs
 import {writeFileSync} from 'node:fs'
 import {lastPosition,releaseRoute} from '../../src/engine/fruitly/release.ts'
+import {fruitFact} from '../facts/index.ts'
 import {catalog} from '../../src/engine/catalog.ts'
+import {cultivars} from '../../src/engine/cultivars.ts'
 import {availableYears,climate,cohorts,dateAt,labels,locations,prepareWeather,speciesId,stationVersion,taxonomy,varieties,version,weatherAt,weatherVersion} from '../../src/engine/fruitly/index.ts'
 import {yearsNeeded} from '../../src/engine/fruitly/regional.ts'
 const regions={},entries=[]
+const selected=new Map(cultivars.map(c=>[c.key,c]))
 const routes={
+  juglansRegia:'https://ucanr.edu/sites/default/files/2020-09/335706.pdf#page=6',
+  juglansNigra:'https://www.aces.edu/blog/topics/forestry/nuts-of-alabama-walnuts/',
+  caryaIllinoinensis:'https://ask.ifas.ufl.edu/publication/HS229',
+  caryaLaciniosa:'https://bioimages.vanderbilt.edu/pages/carya-fruits.htm',
+  caryaOvata:'https://bioimages.vanderbilt.edu/pages/carya-fruits.htm',
+  prunusAmygdalus:'https://www.almonds.com/sites/default/files/2021-06/Almond%20Lifecycle%20Infographic_Web.pdf#page=2',
+  pistaciaVera:'https://postharvest.ucdavis.edu/produce-facts-sheets/pistachio',
+  citrusAustralasica:'https://citrusvariety.ucr.edu/crc3665',
+  asiminaTriloba:'https://hgic.clemson.edu/factsheet/pawpaw/',
+  eriobotryaJaponica:'https://landscapeplants.oregonstate.edu/plants/eriobotrya-japonica',
+  phoenixDactylifera:'https://ucanr.edu/sites/HodelPalmsTrees/files/362060.pdf#page=5',
   maga:'https://nfsl.contentdm.oclc.org/digital/api/collection/p17053coll2/id/47194/download#page=2',
   apple:'https://inspection.canada.ca/en/plant-varieties/plants-novel-traits/applicants/directive-94-08/biology-documents/malus-domestica',
   cherry:'https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/wild-cherry',
@@ -28,7 +42,8 @@ function monthly(v,place,years,generated){
 for(const v of varieties){
   await prepareWeather(v)
   const p=catalog.find(p=>p.form===v.kind),profile=v.profile
-  const sites=locations(v.kind)
+  const sites=locations(v.kind),selection=selected.get(v.key)
+  if((v.studyKind==='cultivar')!==!!selection||selection&&selection.kind!==v.kind)throw Error('Unexpected study parent '+v.key)
   for(const key of sites){
     if(regions[key])continue
     const s=weatherAt(key)
@@ -40,17 +55,20 @@ for(const v of varieties){
     regions[key]={name:s.name,coordinates:[s.lat,s.lon],years,source:s.id,weather:s.noaa||s.power,solar:s.power,
       validation:{starts,history,generated,temperatureMAE:meanError(0),rainMAE:meanError(1)}}
   }
-  entries.push({key:v.key,species:speciesId[v.kind],name:labels[v.kind],scientific:taxonomy[v.kind],study:v.name,
+  entries.push({key:v.key,studyKind:v.studyKind,species:speciesId[v.kind],name:labels[v.kind],scientific:taxonomy[v.kind],study:v.name,
+    ...(selection?{treeVariety:selection.key,habit:selection.habit??null}:{}),
     type:profile?.cone?'cone':'fruit',entry:p.display?'Inspect':'Establishment',
     widthMm:v.width,lengthMm:+(v.width*v.aspect).toFixed(1),anatomy:profile?.anatomy??({apple:'pome',cherry:'stone',orange:'citrus'})[v.kind],
-    surface:profile?.surface??v.key,site:profile?.site??p.display.site,traits:v.note,
+    surface:profile?.surface??v.key,site:profile?.site??p.display.site,traits:v.note,funFact:fruitFact(v),
     ...(profile?{opening:profile.opening,remnant:profile.remnant,representativeSeeds:profile.seeds}:{}),
     release:{...releaseRoute(v),position:lastPosition(v)},
-    references:[...new Set([v.source,...p.refs.slice(0,3).map(r=>r[1]),routes[v.kind]].filter(Boolean))],
+    references:[...new Set([v.source,selection?.habit?.source,...p.refs.slice(0,3).map(r=>r[1]),routes[v.kind]].filter(Boolean))],
     yearsNeeded:yearsNeeded(v),cohorts:cohorts(v),completeStarts:Object.fromEntries(sites.map(site=>[site,availableYears(v,site)]))})
 }
 const report={model:version,regionalArchive:weatherVersion,stationArchive:stationVersion,
   units:'Monthly pairs are daily mean temperature in °C and total precipitation in mm per month, averaged over starting years. Simulation dimensions, release routes and durations are illustrative.',
+  counts:{trees:catalog.length,cultivars:selected.size,combined:catalog.length+selected.size,
+    studies:entries.length,representedTrees:new Set(entries.map(v=>v.species)).size},
   regions,entries}
 writeFileSync(new URL('../validation/library.json',import.meta.url),JSON.stringify(report,null,2)+'\n')
 const series=Object.values(regions).filter(r=>r.source==='NASA POWER')

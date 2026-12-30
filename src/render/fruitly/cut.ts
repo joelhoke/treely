@@ -364,7 +364,7 @@ const tissueKinds:Record<string,number>={
   Pith:5,'Navel pith':5,'Citrus axis':11,'Navel axis':11,Rind:7,
   'Juice sacs':3,'Navel juice sacs':3,
   Skin:8,Endocarp:9,'Seed coat':9,'Seed chamber':9,
-  Kernel:10,'Orange seed':10,'Orange kernel':10,'Core column':10,
+  Kernel:10,'Orange seed':10,'Orange kernel':10,'Citrus seed':10,'Citrus kernel':10,'Core column':10,
 }
 type Detail={cells:T.Data3DTexture;halfHeight:number;swell:number;stain?:number;pomegranate?:boolean}
 export function section(head:T.Group,all:Tissue[],radius:number,phase:number,cuts:readonly Cut[],detail?:Detail){

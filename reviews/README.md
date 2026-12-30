@@ -40,9 +40,9 @@ Rebuilding the four shoot sheets requires `cwebp` on the executable path. The Bl
 
 ## Refresh browser references
 
-Run `npm run snapshots` and open the displayed loopback URL. Choose **Record** and wait for all 996 views. The server writes only to `.cache`. After review, run `npm run plates` to promote the full set into the atlas, regression gallery and habitat bakes. The script verifies every input before copying. Only species with seasonal foliage contribute winter habitat textures.
+Run `npm run snapshots` and open the displayed loopback URL. Choose **Record** and wait for all 2,650 views. The server writes only to `.cache`. After review, run `npm run plates` to promote the full set into the atlas, regression gallery and habitat bakes. The script verifies every input before copying. Only species with seasonal foliage contribute winter habitat textures.
 
-Stop the recording server and use **Compare frames** on the regular [verification page](http://127.0.0.1:5173/tests/visual.html). The gallery covers all 160 species at 25%, 65% and 100%, 127 opening views, two extra seasonal states for 134 species and 121 bloom views. The test checks bounding coverage and mean absolute pixel-channel difference at 96 × 86. The tolerance is 4 on a scale of 0 to 255. Baseline checks detect code regressions. A passing result says nothing about botanical accuracy.
+Stop the recording server and use **Compare frames** on the regular [verification page](http://127.0.0.1:5173/tests/visual.html). The gallery covers all 408 species at 25%, 65% and 100%, 375 opening views, two extra seasonal states for 355 species and 341 bloom views. The test checks bounding coverage and mean absolute pixel-channel difference at 96 × 86. The tolerance is 4 on a scale of 0 to 255. Baseline checks detect code regressions. A passing result says nothing about botanical accuracy.
 
 ### Root lifecycles
 
@@ -65,6 +65,24 @@ On 14 December 2026 the local browser matched all 205 reference views. The expor
 
 The compact WebGL benchmark measured 60 FPS rounded to the nearest frame for the same eight seed-42 trees in both 1280 × 720 and 390 × 844 canvases. Each result uses 45 growth frames from 80% to 100% and 45 mature frames at the default season. This is a local browser measurement. It excludes initialization, close-up shots, peak bloom, export, user-interface costs and physical phone testing.
 
+## Trees 161–408 and named varieties
+
+The [expansion inventory](expansion-505.md) links each profile to its tree, fruit or cone and sources. See the [cultivar guide](cultivars.md) and the [Studio checks](../Fruitly/validation/README.md) for the branch, material, cross-section and variety tests.
+
+For a partial run, append repeated `only` parameters with the tree IDs to the visual test URL. The gallery, export and performance checks also accept this filter. For example, `?only=prunus-cerasus&only=juglans-regia` records sour cherry and English walnut. Review the 31 groups of eight in catalog order. Check growth, opening, adult foliage, bloom and applicable seasonal images. After a complete fresh capture of the 1,654 views, use `npm run plates -- --505` to copy only the new references. This keeps the first 160 trees’ images intact. The promotion script checks for missing inputs. Check for stale captures before using it.
+
+For the close-ups, use `TREELY_START=160 TREELY_END=168 node scripts/inspect.mjs atlas505 expansion` and advance by eight. The end index is exclusive. Regenerate the inventory after updating Fruitly’s coverage file. Run `node --import tsx scripts/expansion.mjs --check` to check it against the current catalog.
+
+### Rendering checks for the 505 collection
+
+Use `node scripts/inspect.mjs atlas505 gallery` to compare 2,650 images with the saved references and `node scripts/inspect.mjs atlas505 exports` to reopen the exported models. The export review runs the original growth and season examples together, then checks every tree from 81 onward in groups of up to 24. Each group opens a fresh page so that Chrome can release large geometry buffers between groups. To repeat a single export, open the [black oak check](http://127.0.0.1:5173/tests/visual.html?only=quercus-velutina) and select **Test exports**.
+
+With Treely running locally, open the [six-tree benchmark](http://127.0.0.1:5173/tests/visual.html?only=rhizophora-mangle&only=prunus-avium&only=prunus-cerasus&only=juglans-regia&only=bruguiera-gymnorhiza&only=fouquieria-columnaris) and select **Benchmark**. It pairs red mangrove and sweet cherry from the original library with large-leaf mangrove, sour cherry, English walnut and boojum tree. Chrome reported 60 frames per second for each tree during growth and wind at both 1280 × 720 and 390 × 844 on the development computer. The narrow canvas uses the compact renderer. This test does not measure performance on a physical phone.
+
+Compare the [large-leaf mangrove](http://127.0.0.1:5173/?species=bruguiera-gymnorhiza&view=propagule&seed=179) with the [red mangrove](http://127.0.0.1:5173/?species=rhizophora-mangle&view=propagule&seed=179). Follow **Drift**, **Anchor** and **Leaves**, then check the different adult roots. Large-leaf mangrove grows low loops along its cable roots and buttresses at the trunk base. Red mangrove grows branching stilts. See the [Australian Institute of Marine Science field guide](https://www.aims.gov.au/sites/default/files/field-guide-tothe-mangroves-of-qld.pdf#page=27) for the large-leaf species. Loop dimensions and water levels are illustrative.
+
+The compatibility check against `c25940e` matched centreline coordinates and CSV output for all 160 original species at seeds 42 and 179 and maturity 25%, 65% and 100%. The 167 original fruit studies also reproduced their earlier harvest outcomes for individual 42 in the first available year at the first listed location. Run `node --import tsx Fruitly/scripts/texture-parity.mjs` to compare the detailed skin, cut surfaces and canopy attachments in both apps for all 495 studies.
+
 ## Trees 81–160
 
 See the [review record and ten sheets](beginnings.md) and [botanical accounts](botany-160.md). With Playwright available on `NODE_PATH`, run the following from the repository root. The first two commands use an existing development server. The remaining commands start their own temporary server.
@@ -78,7 +96,7 @@ node scripts/inspect.mjs atlas160 performance
 node scripts/inspect.mjs atlas160 bench
 ```
 
-The sheet writer defaults to trees 81 through 160. Use `TREELY_START=80 TREELY_END=88` for the first eight and advance both offsets by eight for each subsequent group. It writes only to `.cache/inspect-review/atlas160`. Check opening and establishment, the four growth poses, shoot, reproductive detail and bark before copying a sheet to `reviews/beginnings`. Run `npm run plates -- --expansion` only after recording and reviewing all 523 new views. It leaves the first 80 trees’ plates untouched.
+The sheet writer defaults to tree 81 through the end of the current catalog. Use `TREELY_START=80 TREELY_END=88` for the first eight and advance both offsets by eight for each subsequent group. It writes only to `.cache/inspect-review/atlas160`. Check opening and establishment, the four growth poses, shoot, reproductive detail and bark before copying a sheet to `reviews/beginnings`. The historical 523 views cover trees 81–160. The `--expansion` switch to `npm run plates` now includes every species after tree 80. Use it only after reviewing all those views.
 
 ## Bark review
 
@@ -113,7 +131,7 @@ node scripts/inspect.mjs current botany
 node scripts/atlas.mjs http://127.0.0.1:5173
 ```
 
-The first command after setup captures 16 full-size PNGs and times both canvas sizes. Use `views` or `bench` in place of `all` for a single stage. An optional third argument points at a comparison checkout containing the same benchmark page. The `checks` mode verifies deferred sheet loading on a pear-to-pine switch, renders all 160 shoot studies, and runs the complete gallery and export suite. Use `assets` or `shoots` to isolate the first two checks. Each run writes to `.cache/inspect-review/<label>`.
+The first command after setup captures 16 full-size PNGs and times both canvas sizes. Use `views` or `bench` in place of `all` for a single stage. An optional third argument points at a comparison checkout containing the same benchmark page. The `checks` mode verifies deferred sheet loading on a pear-to-pine switch, renders all 408 shoot studies, and runs the complete gallery and export suite. Use `assets` or `shoots` to isolate the first two checks. Each run writes to `.cache/inspect-review/<label>`.
 
 The `performance` mode measures the growth and wind benchmark at two canvas sizes. The `botany` mode captures a sheet per wave with isolated shoots, flowers or young cones, mature fruit or cones, bark and dispersal at seed 42. For the final command, start the dev server separately or supply the production preview URL. The [expansion review](expansion.md) records the checks and limitations.
 

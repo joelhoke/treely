@@ -321,7 +321,9 @@ try{
     // Capture in the same frame as draw() because WebGL clears the back buffer.
     const page=await open(960,720)
     await page.goto('/tests/inspect.html')
-    for(let start=40;start<80;start+=8){
+    const first=Number(process.env.TREELY_START??40)
+    const total=Number(process.env.TREELY_END??await page.evaluate(async()=>(await import('/src/engine/index.ts')).catalog.length))
+    for(let start=first;start<total;start+=8){
       const url=await page.evaluate(async start=>{
         const {catalog,generateTree}=await import('/src/engine/index.ts')
         const {createTreeRenderer}=await import('/src/render/index.ts')
@@ -382,26 +384,54 @@ try{
     assert.match(await page.locator('#state').innerText(),/^Passed/)
     await page.close()
   }
-  if(['checks','gallery','exports'].includes(mode)){
-    for(const id of mode==='gallery'?['compare']:mode==='exports'?['exports']:['compare','exports']){
-      // Release the entire gallery and its renderer before parsing large GLBs.
+  if(mode==='checks'||mode==='gallery'){
+    const page=await open(1280,800)
+    await page.goto('/tests/visual.html')
+    await page.click('#compare')
+    await page.waitForFunction(()=>/Passed|Failed/.test(document.querySelector('#state').innerText)&&!document.querySelector('#compare').disabled,null,{timeout:1200000})
+    const status=await page.locator('#state').innerText()
+    const frames=await page.locator('#grid img').count()
+    const log=await page.locator('pre').innerText()
+    console.log('compare',status,frames,log.slice(0,500))
+    writeFileSync(output+'/compare.json',JSON.stringify({status,frames,log},null,2))
+    assert(status.startsWith('Passed'))
+    assert.equal(frames,await page.evaluate(async()=>{
+      const {catalog,phenology}=await import('/src/engine/index.ts')
+      return catalog.reduce((n,p,i)=>n+3+Number(i>=40||['pine','oak','ginkgo','sequoia','palm','maple','mangrove'].includes(p.form))+
+        Number(!!p.display&&p.display.bloom!=='cone')+2*Number(phenology(p.form)!=='evergreen'),0)
+    }))
+    await page.close()
+  }
+  if(mode==='checks'||mode==='exports'){
+    // Keep the original growth-stage fixtures together, then check every
+    // later species. Close each page to release decoded maps and GLB buffers.
+    const index=await open(1280,800)
+    await index.goto('/tests/visual.html')
+    const ids=await index.evaluate(async()=>(await import('/src/engine/index.ts')).catalog.map(p=>p.id))
+    await index.close()
+    const groups=[ids.slice(0,80)]
+    for(let i=80;i<ids.length;i+=24)groups.push(ids.slice(i,i+24))
+    let log='',status='',exports=0,species=0
+    for(const [i,group] of groups.entries()){
       const page=await open(1280,800)
-      await page.goto('/tests/visual.html')
-      await page.click('#'+id)
-      await page.waitForFunction(()=>/Passed|Failed/.test(document.querySelector('#state').innerText)&&!document.querySelector('#compare').disabled,null,{timeout:1200000})
-      const status=await page.locator('#state').innerText()
-      const frames=await page.locator('#grid img').count()
-      const log=await page.locator('pre').innerText()
-      console.log(id,status,frames,log.slice(0,500))
-      writeFileSync(output+'/'+id+'.json',JSON.stringify({status,frames,log},null,2))
-      assert(status.startsWith('Passed'))
-      if(id==='compare')assert.equal(frames,await page.evaluate(async()=>{
-        const {catalog,phenology}=await import('/src/engine/index.ts')
-        return catalog.reduce((n,p,i)=>n+3+Number(i>=40||['pine','oak','ginkgo','sequoia','palm','maple','mangrove'].includes(p.form))+
-          Number(!!p.display&&p.display.bloom!=='cone')+2*Number(phenology(p.form)!=='evergreen'),0)
-      }))
-      await page.close()
+      try{
+        const params=new URLSearchParams(group.map(id=>['only',id]))
+        await page.goto('/tests/visual.html?'+params)
+        await page.click('#exports')
+        await page.waitForFunction(()=>/Passed|Failed/.test(document.querySelector('#state').innerText)&&!document.querySelector('#exports').disabled,null,{timeout:1200000})
+        status=await page.locator('#state').innerText()
+        const part=await page.locator('pre').innerText()
+        const counts=part.match(/(\d+) exports across (\d+) species\s*$/)
+        log+=part+'\n'
+        writeFileSync(output+'/exports.json',JSON.stringify({status,frames:0,log},null,2))
+        console.log('exports',i+1,'of',groups.length,status,counts?.[0].trim())
+        assert(status.startsWith('Passed')&&counts,status)
+        if(i)assert.equal(Number(counts[2]),group.length)
+        exports+=Number(counts[1]);species+=Number(counts[2])
+      }finally{await page.close()}
     }
+    console.log(exports,'exports across',species,'species')
+    writeFileSync(output+'/exports.json',JSON.stringify({status,frames:0,exports,species,log},null,2))
   }
   assert.deepEqual(errors,[])
 }finally{await browser.close();await vite.close()}

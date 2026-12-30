@@ -51,7 +51,7 @@ const maps={body:{color:null,bump:null,update(){}},petal:null,leaf:null}
 test('The style remains anchored across the last petal in every individual flower',async()=>{
   let studied=0
   for(const v of varieties){
-    if(v.profile&&!v.profile.petals||['sycamore','banksia'].includes(v.kind))continue
+    if(v.profile&&!v.profile.petals||['sycamore','banksia'].includes(v.profile?.structure??v.kind))continue
     await prepareWeather(v)
     const place=locations(v.kind)[0],c=climate(v,defaultSeason(availableYears(v,place),place))
     const h=develop(v,c,example(v,c))
@@ -65,15 +65,15 @@ test('The style remains anchored across the last petal in every individual flowe
     }
     assert.ok(before.head.children.every(o=>!o.name.startsWith('Petal ')),v.key)
     const set=pose(h.set)
-    if(v.kind==='apple'||v.kind==='pear'){
+    if(v.kind==='apple'||v.profile?.anatomy==='pome'){
       assert.equal(set.head.getObjectsByProperty('name','Style').length,5)
       const bloom=pose(h.bloom)
       const length=body=>body.head.getObjectByName('Style').geometry.parameters.path.getLength()
       assert.ok(length(set)<length(bloom)*.5)
       bloom.dispose()
     }else{
-      assert.equal(set.head.getObjectByName('Style'),undefined,v.key)
-      if(v.kind==='orange'||v.kind==='cherry'||v.profile?.anatomy==='stone'){
+      assert.ok(!set.head.getObjectByName('Style'),v.key)
+      if(v.kind==='orange'||v.kind==='cherry'||['citrus','stone'].includes(v.profile?.anatomy)){
         const falling=pose(h.fall+2.8)
         const scar=falling.head.getObjectByName('Style scar')
         const style=falling.head.getObjectByName('Style')
@@ -88,7 +88,7 @@ test('The style remains anchored across the last petal in every individual flowe
     before.dispose();after.dispose();set.dispose()
     studied++
   }
-  assert.equal(studied,129)
+  assert.equal(studied,375)
 })
 
 function shot(key,cut=null,bloom=false){

@@ -23,7 +23,7 @@ const study=(key,seed,year)=>{
 const at=(h,t)=>playbackFrame(h,dayForStage(h,t),t)
 const maps={body:{color:null,pigment:null,bump:null,update(){}},petal:null,leaf:null}
 const cut={tilt:0,rotation:0,depth:0}
-test('all 167 studies end at real seed seats, intact carriers or an explained absence',async()=>{
+test('all studies end at real seed seats, intact carriers or an explained absence',async()=>{
   const kinds=new Set()
   for(const v of varieties){
     if(!kinds.has(v.kind)){
@@ -61,8 +61,8 @@ test('all 167 studies end at real seed seats, intact carriers or an explained ab
     }
     body.dispose()
   }
-  assert.equal(varieties.length,167)
-  assert.equal(kinds.size,157)
+  assert.equal(varieties.length,495)
+  assert.equal(kinds.size,405)
 })
 
 test('a failed crop stops at its loss in Studio, even if it had provisional seeds',async()=>{
@@ -119,7 +119,7 @@ test('Every feeding and gnawing study cuts a shared rim through the peel triangl
     fruit.dispose()
     count++
   }
-  assert.equal(count,61)
+  assert.equal(count,229)
 })
 
 test('a splitting rind leaves an open gap between its halves',async()=>{
@@ -143,7 +143,7 @@ test('a splitting rind leaves an open gap between its halves',async()=>{
 test('split fruit and pod faces never bridge the two moving halves at shoot resolution',async()=>{
   const surfaces={...maps,cells:new T.Data3DTexture()}
   const split=varieties.filter(v=>releaseRoute(v).action==='split')
-  assert.equal(split.length,7)
+  assert.equal(split.length,15)
   for(const v of split){
     await prepareWeather(v)
     const place=locations(v.kind)[0],c=climate(v,defaultSeason(availableYears(v,place),place))
@@ -293,4 +293,60 @@ test('one seed leaves the focal shoot, replays in both directions and joins grow
     assert.equal(releaseState(preview.seeded,1).free,1)
     film.dispose();preview.dispose();organ.dispose();sprout.dispose()
   }
+})
+
+test('Released wings match the seedling membranes, stay attached and expose a closed cut edge',async()=>{
+  const {seedFinish,seedWings}=await import('../../src/render/seedCoats.ts')
+  const detail={...maps,cells:new T.Data3DTexture()}
+  const studyKeys=['moringaOleifera','catalpaSpeciosa','handroanthusChrysotrichus','tabebuiaRosea','chilopsisLinearis',
+    'alnusRubra','chamaecyparisObtusa','paulowniaTomentosa','araucariaCunninghamii','pinusStrobus','lovoaTrichilioides']
+  for(const key of studyKeys){
+    const p=catalog.find(p=>p.form===key),finish=seedFinish(p)
+    const source=new T.Group(),material=new T.MeshStandardMaterial()
+    seedWings(source,p,finish,material)
+    const v=varieties.find(v=>v.key===key)
+    await prepareWeather(v)
+    const place=locations(v.kind)[0],c=climate(v,defaultSeason(availableYears(v,place),place))
+    const h=develop(v,c,example(v,c)),end=lastPosition(v)
+    const model=specimen(at(h,end),detail,cut,true),seed=model.freed.chosen.mesh
+    const wings=model.tissues.filter(t=>t.mesh.name==='Wing').map(t=>t.mesh)
+    const expected=finish.wing==='paired'?2:finish.wing==='three'?3:1
+    assert.equal(wings.length,expected,key)
+    assert.equal(source.children.length,expected,key)
+    const span=Math.max(seed.scale.x,seed.scale.y,seed.scale.z)
+    for(const [i,wing] of wings.entries()){
+      const ref=source.children[i],g=wing.geometry
+      assert.ok(model.freed.active.has(wing)&&wing.visible,key)
+      assert.ok(wing.position.distanceTo(seed.position)<.77*span,key)
+      assert.ok(wing.scale.distanceTo(ref.scale.clone().multiplyScalar(span))<1e-6,key)
+      assert.match(wing.material.customProgramCacheKey(),/SKIN_SILK/,key)
+      assert.ok(wing.material.color.equals(material.color),key)
+      for(const name of ['position','color','uv']){
+        const original=ref.geometry.attributes[name].array,actual=g.attributes[name].array
+        assert.equal(actual.length,2*original.length,key)
+        assert.ok(original.every((n,j)=>n===actual[j]),key)
+      }
+      assert.ok(g.index.count>ref.geometry.index.count*2,key+' membrane rim')
+      assert.ok(g.attributes.normal.array.every(Number.isFinite),key)
+      // Pass the knife through the middle of this membrane, perpendicular
+      // to its length, even on specimens whose axes point away from us.
+      const normal=new T.Vector3(0,1,0).applyQuaternion(wing.quaternion)
+      const depth=(normal.dot(wing.position)+.48*wing.scale.y)/model.cutRadius
+      model.moveCut({tilt:Math.asin(normal.y)*180/Math.PI,rotation:Math.atan2(normal.x,normal.z)*180/Math.PI,depth})
+      const face=model.head.getObjectByName('Wing · section')
+      assert.ok(face&&face.geometry.index.count>=6,key+' cut wing')
+      assert.ok(face.geometry.attributes.position.array.every(Number.isFinite),key)
+      ref.geometry.dispose()
+    }
+    const next=specimen(at(h,end-.25),maps,null,true,.5,false)
+    const moving=next.freed.selected.filter(t=>t.mesh.name==='Wing')
+    assert.equal(moving.length,expected,key)
+    for(const [i,t] of moving.entries()){
+      const delta=t.mesh.position.clone().sub(next.freed.chosen.mesh.position)
+      const local=wings[i].position.clone().sub(seed.position)
+      assert.ok(delta.distanceTo(local)<1e-6,key+' release transform')
+    }
+    material.dispose();next.dispose();model.dispose()
+  }
+  detail.cells.dispose()
 })

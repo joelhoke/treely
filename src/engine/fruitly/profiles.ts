@@ -1,5 +1,7 @@
+import {originalSelections,studyFor} from '../cultivars.js'
 import {catalog,type Form,type Species as Tree} from '../catalog.js'
 import type {Variety} from './index.js'
+import {fruitTraits,studyNote} from './collection.js'
 import {supportsStudy} from './eligible.js'
 
 // Reuse the measured/estimated envelope, bearing site, flower and provenance
@@ -12,15 +14,18 @@ const carriers:Partial<Record<Form,[number,number,string]>>={
   banyan:[12,14,'#b34532'],mangrove:[44,82,'#795730']
 }
 export type Surface='wax'|'velvet'|'grain'|'pebbles'|'wood'|'silk'|'scales'|'fibre'|'spines'
-type Anatomy='stone'|'pome'|'berry'|'seed'|'aril'|'beans'|'fig'|'multiple'|'aggregate'|'coffee'|'pods'|'capsule'|'husk'|'nut'|'wing'|'cone'|'fleshyCone'|'empty'|'propagule'|'cashew'|'coconut'|'pomegranate'
+type Anatomy='stone'|'pome'|'berry'|'seed'|'aril'|'beans'|'fig'|'multiple'|'aggregate'|'coffee'|'pods'|'capsule'|'husk'|'nut'|'wing'|'cone'|'fleshyCone'|'empty'|'propagule'|'cashew'|'coconut'|'pomegranate'|'syncarp'|'citrus'
 type Shape='round'|'pear'|'seam'|'ribbed'|'star'|'oval'|'plate'|'beaded'|'tube'|'taper'|'spindle'|'lobed'|'heart'|'nut'|'wing'|'cone'|'flat'|'hook'
 export interface Profile {
+  structure?:Form,valves?:number,
   anatomy:Anatomy,surface:Surface,shape:Shape,seeds:number,days:number,retain:number,
   // Separating scales, exposing seeds and shedding the carrier are different events.
   opening:'none'|'valves'|'scales'|'burst'|'breakup',remnant:'whole'|'cup'|'case'|'axis'|'shed',
   cone:boolean,releaseSeeds:boolean,site:'stem'|'limb'|'terminal'|'crown',
   petals:number,flowerSize:number,cluster:number,latitude:number,biome:string,
-  seedLength:number,wings:number,depth:number,density:number,sources:string[][]
+  // Millimetres at the reference fruit size. A known breadth lets a
+  // chamber accommodate one large seed or a ring of narrower ones.
+  seedLength:number,seedWidth?:number,wings:number,depth:number,density:number,sources:string[][]
 }
 // Days from set, retention and visible seed counts are simulation parameters.
 // Dense structures show representative units. No inferred count is a yield.
@@ -123,44 +128,8 @@ group(trait('cone','round','scales',55,518,24),'norfolk kauri wollemi parana')
 group(trait('fleshyCone','round','wax',2,421,68,'#b8af7e'),'bermuda azores')
 group(trait('fleshyCone','oval','wax',1,474,37,'#be4829'),'rimu')
 
-const cues:Record<Anatomy,string>={
-  stone:'A hardening stone encloses a kernel.',pome:'A narrow neck leads to five chambers around a central column.',
-  seed:'Two large seed halves sit inside a thin brown coat.',aril:'Flesh wraps the seed beneath a distinct outer wall.',
-  berry:'Seeds develop in the soft tissue beneath the skin.',beans:'Five rows of beans nest in pale pulp inside a ribbed wall.',
-  fig:'Flowers face inward along the hollow receptacle.',multiple:'Many flowers contribute to the flesh around a common axis.',
-  aggregate:'Individual units surround the central axis.',coffee:'Two seeds develop with their flat faces together.',
-  pods:'A seam runs along the seed-bearing wall.',capsule:'A dry outer wall protects the developing seeds.',
-  husk:'A protective outer layer surrounds the hard shell and kernel.',nut:'A textured cup holds the nut at its attachment.',
-  wing:'A light outer structure helps carry the seed.',cone:'Scales develop in a spiral around a woody axis.',
-  fleshyCone:'A fleshy structure develops around the seed.',empty:'A small sterile fruit develops without viable seeds.',
-  propagule:'A living embryo develops while still attached to the tree.',cashew:'A single curved nut hangs below the fleshy stalk.',
-  coconut:'Fibres surround a hard shell, white endosperm and inner cavity.',pomegranate:'Pale partitions divide groups of red arils.'
-}
-// Follow the structures illustrated by Treely's close-ups and dispersal view.
-const features:Partial<Record<Form,string>>={
-  maga:'Brown seeds sit in a soft white matrix. Birds and bats can carry the fruit away and drop seeds after feeding.',
-  beech:'Four bristly valves part around two triangular nuts. The empty cup can hang on the twig.',
-  lenga:'Two smooth, twisting valves cradle a single narrow, three-sided nut.',
-  chestnut:'Dense branching spines surround a soft lining. The burr opens around a cluster of glossy nuts.',
-  horse:'Widely spaced stout spines cover a green case around one glossy conker.',
-  bottle:'The dark follicle opens along one seam. Fine hairs line the pockets around the yellow seeds.',
-  money:'Five woody valves peel back to expose rows of brown seeds.',
-  sausage:'This heavy fruit falls whole. A section reveals seeds embedded in fibrous pulp inside a thick wall.',
-  nutmeg:'Two fleshy valves part around a dark seed wrapped in the red strands of mace.',
-  mango:'Fibers fan out from the flattened stone into the flesh.',
-  jackfruit:'Adjoining raised cells cover the rind. Yellow bulbs and fibrous strands surround a stout core.',
-  rambutan:'Long, flexible hairs taper to pale curled tips above a thin rind and pale aril.',
-  rimu:'A single exposed seed develops at the tip of a red fleshy receptacle.',
-  silkFloss:'Five valves part around dark seeds packed in white floss.',
-  kapok:'Silky fibers surround the seeds inside the dry capsule.',
-  sandbox:'Each chamber in the ring encloses one flat seed. The chambers separate at release.',
-  banksia:'Pairs of woody valves swell among the spent flowers. Each pair opens to expose two winged seeds, one on each side of a divider.',
-  sycamore:'A pendant green ball dries to tawny brown. Each tiny fruit carries one seed and a tuft of hairs that spreads as the head breaks apart.',
-  sheoak:'Pairs of woody bracts open around winged nuts.',
-  traveler:'The capsule opens around dark seeds with bright blue arils.'
-}
-function fromTree(p:Tree):Variety[]{
-  const kind=p.form,d=p.display,t=traits[kind]
+function fromTree(p:Tree):Variety{
+  const kind=p.form,d=p.display,entry=fruitTraits[kind],t=entry??traits[kind]
   if(!t)throw Error('Missing Fruitly anatomy for '+kind)
   const [width,length,skin]=d?[d.fruitWidth*1000,d.fruitLength*1000,d.fruitColor]:carriers[kind]!
   const cone=t.anatomy==='cone'||t.anatomy==='fleshyCone'
@@ -168,50 +137,39 @@ function fromTree(p:Tree):Variety[]{
   const petals=cone||t.anatomy==='fig'?0:d?.petals??(['birch','maple','oak','willow'].includes(kind)?0:5)
   const dryCarrier=t.anatomy==='cone'||['pods','capsule','aggregate'].includes(t.anatomy)&&!['maga','tamarind','cassia','sausage','baobab','grandidier','guanacaste'].includes(kind)
   const carrier=dryCarrier&&!['mopane','fernTree','khejri','winterThorn','kowhai'].includes(kind)
-  const releaseSeeds=carrier||['beech','chestnut','lenga','nutmeg'].includes(kind)
-  const axis=['lebanon','norfolk','parana','kauri','wollemi','sycamore','tulip','birch','paperBirch'].includes(kind)
-  const burst=['sandbox','hevea'].includes(kind)
+  const releaseSeeds=entry?['valves','burst','axis','scales'].includes(entry.fate):carrier||['beech','chestnut','lenga','nutmeg'].includes(kind)
+  const axis=entry?entry.fate==='axis':['lebanon','norfolk','parana','kauri','wollemi','sycamore','tulip','birch','paperBirch'].includes(kind)
+  const burst=entry?entry.fate==='burst':['sandbox','hevea'].includes(kind)
   const opening=kind==='sycamore'?'breakup':!releaseSeeds||axis||kind==='whitebark'?'none':burst?'burst':
     ['aggregate','cone'].includes(t.anatomy)?'scales':'valves'
   const remnant=t.anatomy==='nut'?'cup':!releaseSeeds?'whole':axis?'axis':burst?'shed':'case'
   const depth=t.shape==='plate'?.42:t.shape==='flat'?.23:t.shape==='wing'?.4:kind==='mango'?.78:1
   // Keep two independently identified flowers on a cacao cushion. The
   // trunk angle and local slot both participate in the saved address.
-  const paired=['maple','japanese','bigleaf','plumeria','cacao'].includes(kind)
+  const paired=entry?.structure==='maple'||['maple','japanese','bigleaf','plumeria','cacao'].includes(kind)
   const cluster=paired?2:site==='stem'||width>105||length>240?1:width<24?4:2
   const profile:Profile={...t,site,cone,petals,releaseSeeds,opening,remnant,depth,latitude:p.location.latitude,biome:p.origin.biome,
     density:cone?.42:t.anatomy==='wing'?.21:dryCarrier?.53:t.anatomy==='coconut'?.69:1,
     cluster,
     flowerSize:Math.min((d?.diameter??width*.001)*500,Math.max(3,width*.7),54),
-    seedLength:p.origin.mm,wings:p.origin.kind==='wing'?1:p.origin.kind==='double'?2:0,sources:p.refs.slice(0,3)}
-  const base:Variety={kind,key:kind,name:p.name,skin,ground:skin,flesh:t.flesh,flower:d?.color??'#ffebbc',width,
+    seedLength:p.origin.mm,seedWidth:entry?.anatomy==='berry'?p.origin.mm*p.origin.width:undefined,
+    wings:p.origin.kind==='wing'?1:p.origin.kind==='double'?2:0,sources:p.refs.slice(0,3)}
+  const base:Variety={studyKind:'species',kind,key:kind,name:p.name,skin,ground:skin,flesh:t.flesh,flower:d?.color??'#ffebbc',width,
     aspect:length/width,bloom:0,heat:t.days,fertility:kind==='zelkova'?'sterile':kind==='peach'||kind==='coffee'?'self':'cross',
-    note:features[kind]??cues[t.anatomy],source:p.refs[0][1],profile}
-  if(kind==='pomegranate')return [{...base,ground:'#ffbb78',skin:'#b30e24',
-    note:'Trace the thin folds of pith between two tiers of chambers. Each juicy aril surrounds one seed.'}]
-  if(kind==='peach')return [
-    {...base,key:'redhaven',name:'Redhaven peach',ground:'#ffd04e',skin:'#d43e2e',source:'https://fps.ucdavis.edu/treedetails.cfm?v=1259',
-      note:'A fine coat of down covers the red blush. Yellow flesh deepens to red near the stone.'},
-    {...base,key:'fantasia',name:'Fantasia nectarine',ground:'#ffbc36',skin:'#ad1825',flesh:'#ffb932',heat:141,
-      profile:{...profile,surface:'wax',days:141},source:'https://fps.ucdavis.edu/treedetails.cfm?v=624',
-      note:'A glossy, smooth skin and firm yellow flesh surround a single stone.'}]
-  if(kind==='avocado')return [
-    {...base,key:'hass',name:'Hass',aspect:1.43,skin:'#362535',ground:'#423635',source:'https://californiaavocado.com/avocado101/avocado-varieties/',
-      note:'Pebbled skin darkens as it ripens. The ripe study illustrates the color after picking.'},
-    {...base,key:'fuerte',name:'Fuerte',skin:'#678530',ground:'#a2b441',profile:{...profile,surface:'wax'},
-      source:'https://californiaavocado.com/wp-content/uploads/2023/01/2023-A-Primer-for-Fresh-California-Avocados-Lessons-1-5-Lab-Sessions-6-10-1-19-23.pdf#page=10',
-      note:'A slender neck and thin green skin surround creamy pale flesh.'}]
-  if(kind==='persimmon'){
-    const source='https://ucanr.edu/site/mg-sonoma/persimmons'
-    return [{...base,key:'fuyu',name:'Fuyu',source,note:'Firm flesh under a glossy, flattened orange surface.'},
-      {...base,key:'hachiya',name:'Hachiya',source,aspect:1.23,skin:'#ea5926',profile:{...profile,shape:'heart'},
-        note:'Broad shoulders narrow to a pointed tip. The orange flesh softens at maturity.'}]
-  }
-  if(kind==='breadfruit')return [{...base,key:'forari',name:'Forari',note:'A seeded breadfruit. Numerous flower units merge around a central core.'}]
-  return [base]
+    note:studyNote(kind,t.anatomy),source:p.refs[0][1],profile}
+  if(kind==='pomegranate')return {...base,ground:'#ffbb78',skin:'#b30e24',
+    note:'Trace the thin folds of pith between two tiers of chambers. Each juicy aril surrounds one seed.'}
+  return base
 }
 export const studies=catalog.filter(p=>supportsStudy(p.form))
-export const expanded=studies.filter(p=>!['apple','cherry','orange'].includes(p.form)).flatMap(fromTree)
+// Use the actual parent as the source of inherited traits. The original
+// selection-only trees keep their historical ordering and still omit the
+// generic row from Fruitly's study list.
+export const parentProfiles=studies.filter(p=>!['apple','cherry','orange'].includes(p.form)).map(fromTree)
+export const expanded=parentProfiles.flatMap(base=>{
+  const selections=originalSelections.filter(c=>c.kind===base.kind)
+  return selections.length?selections.map(c=>studyFor(base,c)):[base]
+})
 export const speciesId=Object.fromEntries(studies.map(p=>[p.form,p.id]))
 export const taxonomy=Object.fromEntries(studies.map(p=>[p.form,p.scientific]))
 export const labels=Object.fromEntries(studies.map(p=>[p.form,p.name]))

@@ -57,8 +57,8 @@ export function mace(f:Frame,cut:boolean,add:Add,shape:Shape,ball:Ball){
 // Dense pulp in baobab dries into separate, irregular chalky pieces.
 export function pulp(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,ball:Ball){
   const {h,width:w,height:l}=f,{v,phase,seeds:n}=h
-  const dry=v.kind==='baobab'||v.kind==='grandidier'
-  const multiple=v.profile!.anatomy==='multiple'
+  const dry=(v.profile?.structure??v.kind)==='baobab'||v.kind==='grandidier'
+  const multiple=v.profile!.anatomy==='multiple'||v.profile!.anatomy==='syncarp'
   if(!cut||!(dry||multiple||v.kind==='sausage'))return false
   const s=.11+.89*ramp(f.progress,.04,.69)
   if(dry)add('Chamber cavity',ball(42),0,0,0,w*.839,l*.839,w*.839,'#92633d',2,'hole')
