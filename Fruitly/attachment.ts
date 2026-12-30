@@ -1,7 +1,7 @@
 import {hasSeeds} from '../src/engine/fruitly/release.js'
-import type {Model} from '../src/engine/tree.js'
+import {generateTree,type Model} from '../src/engine/tree.js'
 import {availableYears,climate,cohortOffset,cohorts,develop,individual,locations,prepareWeather,varieties,type History,type Variety} from '../src/engine/fruitly/index.js'
-import {focusedMember,orchardSites,siteIndividual,type Member} from '../src/engine/fruitly/crop.js'
+import {focusedMember,orchardSites,pairedSamara,siteIndividual,type Member} from '../src/engine/fruitly/crop.js'
 import {replayQuery,restoreMember,savedTree,type StudyRecord} from './record.js'
 import {defaultSeason,latestHarvest} from './season.js'
 
@@ -32,7 +32,16 @@ export async function treeStudy(model:Model,position=6,v:Variety|undefined=selec
   // Keep one season (and its skin) through every scrub where possible.
   const season=latestHarvest(v,place,site.individual)??(position<6?latestHarvest(v,place,site.individual,position):undefined)
     ??defaultSeason(availableYears(v,place),place)
-  return {h:develop(v,climate(v,season),site.individual),tree:attachment(model,site,member)}
+  return {h:pairedSamara(develop(v,climate(v,season),site.individual),sites,member),tree:attachment(model,site,member)}
+}
+
+// Resolve the companion from the original node even for an imported
+// Studio link. Its fruit set and date of separation remain independent.
+export function studyPair(h:History,tree?:StudyRecord['tree'],host?:Model){
+  if(h.v.kind!=='acerRubrum'||!tree)return pairedSamara(h)
+  const model=host??generateTree({species:tree.species,seed:tree.seed,treeVariety:tree.treeVariety})
+  const sites=orchardSites(model,h.v,h.p.cycle)
+  return pairedSamara(h,sites,restoreMember(sites,tree.member,0,tree)%sites.length)
 }
 
 // A reverse trip from Studio may carry a chosen weather year, an edited
@@ -54,7 +63,7 @@ export async function studyOnTree(model:Model,q:URLSearchParams){
   replayQuery([record])
   await prepareWeather(v)
   const c=climate(v,season)
-  return {h:develop(v,c,p,cohortOffset(c,cohort)),tree}
+  return {h:studyPair(develop(v,c,p,cohortOffset(c,cohort)),tree,model),tree}
 }
 
 // Playback alone needs a viable next generation. Keep Inspect and Studio

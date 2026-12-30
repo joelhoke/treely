@@ -23,17 +23,20 @@ function withCanvas(fn:()=>void){
   }
 }
 
-test('the first 80 retain 480 original center buffers and complete CSV files',()=>{
-  // Generated once from the unmodified 80-species engine. Order matters.
-  const hash=createHash('sha256')
+test('the first 80 retain 474 legacy and six open-grown pomegranate center buffers and complete CSV files',()=>{
+  // Split at the crown revision. The legacy fixture comes from the original
+  // engine, omitting only Punica granatum. Keep catalog and sample order.
+  const legacy=createHash('sha256'),pomegranate=createHash('sha256')
   for(const p of catalog.slice(0,80))for(const seed of [42,179]){
+    const hash=p.form==='pomegranate'?pomegranate:legacy
     const model=generateTree({species:p.id,seed})
     for(const maturity of [.23,.65,1]){
       const s=model.sample({maturity})
       hash.update(Buffer.from(s.centers.buffer)).update(toCSV(s))
     }
   }
-  assert.equal(hash.digest('hex'),'0a6a7ed524f07c936bc69d383d43c4ad0f537adab39b053328e1fb98ada063fb')
+  assert.equal(legacy.digest('hex'),'42ef997e2de6d272700a6a257e91f4ebf458e0ab9a48d15dcc8f21cf96c62ecb')
+  assert.equal(pomegranate.digest('hex'),'2bdc4c6d7b01b7f5b36aa0e0cb77f58bd503397bf0b9420466af160f0c1490dc')
 })
 
 test('only two species grow from roots and two more begin after animal transport',()=>{

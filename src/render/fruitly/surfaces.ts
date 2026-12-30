@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {clamp,randomSource,mix} from '../../engine/tree.js'
 import type {Frame,History} from '../../engine/fruitly/index.js'
+import {apricotSeam} from './morphology.js'
 import {microstructure} from './microstructure.js'
 const tau=Math.PI*2
 function canvas(w:number,h:number){
@@ -29,6 +30,7 @@ function field(r:()=>number,n:number,m:number){
 }
 export function skin(h:History){
   const r=randomSource(h.skinSeed),v=h.v,orange=v.kind==='orange'||v.profile?.anatomy==='citrus',apple=v.kind==='apple'
+  const persimmon=v.kind==='diospyrosVirginiana',apricot=v.kind==='prunusArmeniaca'
   const speckled=apple||v.kind==='pyrusPyrifolia'
   const redStone=v.kind==='peach'||v.kind==='prunusArmeniaca'||v.kind==='prunusSalicina'
   // Modulate the cultivar palette with light and water during coloring.
@@ -52,6 +54,18 @@ export function skin(h:History){
     ground[c]=mix(value,[254,203,109][c],woody?.154:.217)
     blush[c]=value*(woody?.74:.816)
   }
+  if(v.kind==='eriobotryaJaponica')for(let c=0;c<3;c++){
+    ground[c]=[253,186,56][c]
+    blush[c]=[225,116,30][c]
+  }
+  if(persimmon)for(let c=0;c<3;c++){
+    ground[c]=mix(ground[c],[255,175,100][c],.83)
+    blush[c]=mix(blush[c],[194,43,20][c],.91)
+  }
+  if(apricot)for(let c=0;c<3;c++){
+    ground[c]=mix(ground[c],[255,167,18][c],.87)
+    blush[c]=mix(blush[c],[246,71,29][c],.85)
+  }
   const coarse=field(r,18,10),medium=field(r,44,26),stripe=field(r,138+Math.floor(r()*60),7),fine=field(r,350,135)
   for(let j=0,k=0;j<b;j++)for(let i=0;i<w;i++,k+=4){
     const u=i/w,y=j/b,t=u+.002*Math.sin(y*14+u*6.28)+.005*coarse(u,y)
@@ -68,10 +82,15 @@ export function skin(h:History){
     const cloud=patches(t,y)
     if(plain)blushLevel=.68-.39*sunny+.69*cloud+.47*a+.19*m+.12*l+.13*(y-.5)+tint
     if(pomegranate)blushLevel=.674+.388*sunny+.58*cloud+.49*a+.26*m+.22*l+.14*grain+.23*(y-.5)+tint
+    if(apricot)blushLevel=.045+.57*sunny**2-.22*y+.17*cloud+.099*a+.09*m+tint
+    if(v.kind==='eriobotryaJaponica')blushLevel=.2+.32*sunny+.43*cloud+.16*a+.22*m+.12*l
+    if(persimmon)blushLevel=1.74*y-.36+.25*sunny+.33*cloud+.19*a+.12*m+tint
     const pore=(v.profile?.surface==='fibre'||v.profile?.surface==='wood'?s*37:0)+grain*(orange?24:speckled?17:7)+m*8+s*6+a*18+l*13
-    const shade=(1-.37*Math.pow(Math.abs(y-.5)*2,7))*(1+.085*cloud+.048*a+.035*m)
+    const cleft=apricot?apricotSeam(tau*u,Math.cos(y*Math.PI),h.phase):0
+    const shade=(1-.37*Math.pow(Math.abs(y-.5)*2,7))*(1+.085*cloud+.048*a+.035*m)*(1-.21*cleft**3)
     for(let c=0;c<3;c++){
-      pixels.data[k+c]=(mix(ground[c],blush[c],clamp(blushLevel)) + pore)*shade
+      const color=(mix(ground[c],blush[c],clamp(blushLevel)) + pore)*shade
+      pixels.data[k+c]=persimmon?mix(color,[54,20,11][c],clamp((y+.038*a-.86)*13)):color
       relief.data[k+c]=122+grain*(orange?120:45)+m*13+l*(v.key==='russet'?88:42)
     }
     pixels.data[k+3]=relief.data[k+3]=255
@@ -87,6 +106,17 @@ export function skin(h:History){
       ctx.fillStyle=ctx===height?'rgba(18,18,18,.43)':orange?'rgba(255,211,89,.3)':
         pomegranate&&i%4?'rgba(83,16,13,.52)':'rgba(255,233,166,.57)'
       ctx.beginPath();ctx.ellipse(x,y,size,size*.76,0,0,tau);ctx.fill()
+    }
+  }
+  if(persimmon){
+    // Pepper-like spots cluster on the lower cheek. Bake them into the
+    // pigment too so they stay fixed in a cut, at canopy scale and in GLB.
+    const dots=randomSource(h.skinSeed+775)
+    for(let i=0;i<490;i++){
+      const x=w*dots(),y=b*(.22+.69*Math.sqrt(dots()))
+      const d=.43+1.93*dots()**3
+      ripe.fillStyle='rgba(72,19,12,'+(.23+.68*dots())+')'
+      ripe.beginPath();ripe.ellipse(x,y,d,d*.82,dots()*tau,0,tau);ripe.fill()
     }
   }
   const marks=canvas(w,b)
@@ -135,12 +165,13 @@ function stroke(ctx:CanvasRenderingContext2D,color:string,width:number,points:nu
   ctx.quadraticCurveTo(points[2],points[3],points[4],points[5]);ctx.stroke()
 }
 function blade(h:History,petal:boolean){
-  const ctx=canvas(512,512),r=randomSource(h.seed+1)
+  const ctx=canvas(512,512),r=randomSource(h.seed+1),apricot=petal&&h.v.kind==='prunusArmeniaca'
   const grad=ctx.createLinearGradient(0,512,0,0)
-  grad.addColorStop(0,petal?'#edcd88':'#88973d')
-  grad.addColorStop(.3,petal?'#fff4e9':'#597c2b')
-  grad.addColorStop(.75,petal?'#fff8f4':'#3c6628')
-  grad.addColorStop(1,petal?h.v.flower:'#748b3a')
+  grad.addColorStop(0,apricot?'#911e38':petal?'#edcd88':'#88973d')
+  if(apricot)grad.addColorStop(.128,'#f6bdcc')
+  grad.addColorStop(.3,apricot?'#f7f2f9':petal?'#fff4e9':'#597c2b')
+  grad.addColorStop(.75,apricot?'#fffbff':petal?'#fff8f4':'#3c6628')
+  grad.addColorStop(1,apricot?'#ffe8f2':petal?h.v.flower:'#748b3a')
   ctx.fillStyle=grad;ctx.fillRect(0,0,512,512)
   if(petal){
     for(let i=0;i<79;i++){

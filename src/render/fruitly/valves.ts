@@ -58,6 +58,7 @@ export function gumCup(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,bal
 export function valves(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape){
   const {v,phase,skinSeed,aspect}=f.h,{width:w,height:l,opening}=f,p=v.profile!,kind=p.structure??v.kind
   const lenga=kind==='lenga',beech=kind==='beech',burr=kind==='chestnut'
+  const chinese=v.kind==='castaneaMollissima'
   const cup=p.anatomy==='husk',mace=kind==='nutmeg',bottle=kind==='bottle'||kind==='flame'
   const pod=p.anatomy==='pods',money=kind==='money',floss=['kapok','silkFloss','aspen','euphrates','willow'].includes(kind)
   const n=p.valves??(kind==='jellyfish'?12:pod||lenga||mace||kind==='jacaranda'||kind==='spathodea'||kind==='phantom'||kind==='willow'?2:
@@ -66,6 +67,8 @@ export function valves(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape){
   const line=cup&&!lenga||bottle||money||floss
   const ripe=ramp(f.progress,.36,.98)
   const paint=new T.Color('#93b54a').lerp(new T.Color(burr?'#b0742c':bottle?'#38241f':v.skin),ripe)
+  const dryBurr=chinese?ramp(f.progress,.71,1):0
+  if(chinese)paint.set('#577426').lerp(new T.Color('#915423'),dryBurr)
   type Seat={point:T.Vector3,inward:T.Vector3,transform:T.Matrix4}
   const hinges:{seat:(u:number,y:number,radius:number,halfHeight:number)=>Seat}[]=[]
   // The broad faces of flattened pods lie in the XY plane. Their seam
@@ -148,13 +151,41 @@ export function valves(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape){
     // Roots on a panel never straddle its seam. Fan several stiff
     // branches from one socket in a chestnut, one hooked bristle in beech.
     if(burr||beech)attach(burr?'Burr needles':'Cup bristles',shape(key+'burr',()=>{
-      const rng=randomSource(skinSeed+31*i),hair=new Fibers(beech?7:4)
-      const count=burr?174:74
+      const rng=randomSource(skinSeed+31*i),hair=new Fibers(beech?7:4,chinese?4:3)
+      const count=chinese?190:burr?174:74
       for(let j=0;j<count;j++){
-        const y=2*(j+.1+.8*rng())/count-1,a=angle((rng()-.5)*1.98,y)
+        const y=2*(j+.1+.8*rng())/count-1
+        const u=chinese?(.618034*j+.10*rng()+i*.29)%1:rng()
+        const a=angle((u-.5)*1.98,y)
         const rad=sqrt(1-y*y),normal=vec(rad*cos(a),y/aspect,rad*sin(a)).normalize()
         const o=root(a,y),len=(burr?.197:.141)*(.57+.76*rng())
         const trunk=vec(-sin(a),0,cos(a)).applyAxisAngle(normal,tau*rng())
+        if(chinese){
+          // Branching tufts from one stout socket. Neighboring tufts comb
+          // in the same direction, with a few longer guard spines.
+          const lift=vec(-y*cos(a),rad,-y*sin(a))
+          const tangent=vec(-sin(a),0,cos(a))
+          const lead=.41*sin(3*a+phase+5*y)+.22*sin(7*a+9*y)
+          const sweep=normal.clone().addScaledVector(lift,.27+.31*cos(4*a-4*y))
+            .addScaledVector(tangent,lead).normalize()
+          const base=new T.Color('#58761d').multiplyScalar(.77+.46*rng())
+          const socket=.022+.011*rng()
+          for(let k=0;k<7;k++){
+            const side=trunk.clone().applyAxisAngle(normal,k*2.4)
+            const reach=len*(k?.61+.52*rng():1.15)
+            const spread=k?.45+.39*rng():.12
+            const shade=(.57+.54*rng())*(.92+.31*y)
+            const tip=new T.Color('#fdff93').multiplyScalar(shade)
+            hair.strand(t=>{
+              const pt=sweep.clone().multiplyScalar(t*reach-.015)
+              pt.addScaledVector(side,reach*spread*max(0,t-.13)**1.25)
+              pt.addScaledVector(lift,.039*t*t)
+              pt.y/=aspect
+              return pt.add(o)
+            },k?socket*(.69+.23*rng()):socket,base,tip,.85)
+          }
+          continue
+        }
         for(let k=0;k<(burr?6:1);k++){
           const side=trunk.clone().applyAxisAngle(normal,k*2.4)
           const reach=len*(.73+.5*rng()),spread=.22+.38*rng()
@@ -169,7 +200,7 @@ export function valves(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape){
         }
       }
       return hair.geometry()
-    }),new T.Color('#a6db54').lerp(new T.Color('#ffffff'),ripe),0,'fiber')
+    }),chinese?new T.Color('#ffffea').lerp(new T.Color('#fb962c'),dryBurr):new T.Color('#a6db54').lerp(new T.Color('#ffffff'),ripe),0,'fiber')
     if(line&&!money)attach(bottle?'Follicle hairs':'Lining down',cache(key+'down',()=>{
       const rng=randomSource(skinSeed+19*i),down=new Fibers(3)
       for(let j=0;j<(bottle?850:300);j++){

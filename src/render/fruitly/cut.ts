@@ -366,7 +366,7 @@ const tissueKinds:Record<string,number>={
   Skin:8,Endocarp:9,'Seed coat':9,'Seed chamber':9,
   Kernel:10,'Orange seed':10,'Orange kernel':10,'Citrus seed':10,'Citrus kernel':10,'Core column':10,
 }
-type Detail={cells:T.Data3DTexture;halfHeight:number;swell:number;stain?:number;pomegranate?:boolean}
+type Detail={cells:T.Data3DTexture;halfHeight:number;swell:number;stain?:number;pomegranate?:boolean;pinkNavel?:boolean;pawpaw?:boolean}
 export function section(head:T.Group,all:Tissue[],radius:number,phase:number,cuts:readonly Cut[],detail?:Detail){
   // The exterior is clipped by every plane. Each section fills one plane
   // and is itself clipped by the others, including faces from earlier cuts.
@@ -451,6 +451,7 @@ function sectionFace(head:T.Group,all:Tissue[],radius:number,phase:number,caviti
       }else if(slice){
         const kind=tissueKinds[mesh.name]??(layer===6?6:0)
         const m=new T.ShaderMaterial({defines:{...(juice?{JUICE:1}:{}),...(detail?{DETAIL:1}:{}),
+          ...(detail?.pinkNavel?{PINK_NAVEL:1}:detail?.pawpaw?{PAWPAW:1}:{}),
           ...(ruby?{RUBY:1}:detail?.pomegranate?{POMEGRANATE:1}:{})},
           lights:!!detail,vertexShader,fragmentShader,clipping:true,clippingPlanes:others,
           uniforms:{...uniforms,hollow:{value:cavities.length===1&&layer<hollowLayer},tissue:{value:color},kind:{value:kind},

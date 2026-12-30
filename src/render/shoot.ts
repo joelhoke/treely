@@ -42,6 +42,9 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,s
   let disposeSpur:(()=>void)|undefined
   if(!fan)stick(new V(),new V(0,stemH,0),f==='alerce'?.052:scales?.14:needles?.037:.021)
   const coords:number[]=[],uv:number[]=[],idx:number[]=[],colors:number[]=[]
+  const loquat=p.form==='eriobotryaJaponica',bur=p.form==='quercusMacrocarpa'
+  const coral=f==='japanese'&&p.habit?.leafLobes===7
+  if(loquat)blade.roughness=.39
   const shade=new T.Color(juvenile&&pine?'#507264':p.colors[1]),lit=new T.Color(p.colors[2])
   const width=f==='mountainAsh'&&juvenile?.41:f==='euphrates'&&juvenile?.164:f==='bottle'&&juvenile?.85:f==='blackwood'&&juvenile?.56:f==='horoeka'&&juvenile?.029:flat||scales?p.leafWidth/p.leafLength:needles?f==='larch'?.038:pine&&!juvenile?.013:.062:juvenile&&f==='gum'?.91:p.leafWidth/p.leafLength
   function lamina(origin:T.Vector3,az:number,elevation:number,len:number,roll:number) {
@@ -54,6 +57,9 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,s
     if(i<limit)springs.blades.set(i,spring)
     blades.push(spring)
     const green=shade.clone().lerp(lit,.16+.78*rng())
+    if(loquat)green.set(i<4?'#406338':'#abbe58').lerp(lit,.12*(i%4))
+    if(bur)green.lerp(new T.Color('#9cb749'),.28)
+    if(coral)green.lerp(new T.Color('#c3d94c'),.38)
     const curve=rng()*.14-.07
     const warp=needles||palm?0:.029*len
     for(let j=0;j<=16;j++){
@@ -66,6 +72,10 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,s
         const point=pivot.clone().addScaledVector(side,width*len*u).addScaledVector(normal,width*len*(u*u*.32+.14*t*u))
         point.addScaledVector(normal,warp*(u*Math.sin(7*t+az)+u*u*Math.sin(22*t+az))*t)
         point.addScaledVector(side,warp*Math.sin(4*t)*t)
+        if(loquat){
+          const rib=(t-.105-Math.abs(u)*(.1+.19*Math.sin(Math.PI*t)))/.06
+          point.addScaledVector(normal,.014*len*Math.sin(2*Math.PI*rib)*Math.abs(u)*t)
+        }
         coords.push(...point.toArray());uv.push(u+.5,t)
         const v=(.64+.42*t-.12*Math.abs(u))*(1-.32*Math.exp(-22*t))
         colors.push(green.r*v,green.g*v,green.b*v)
@@ -125,6 +135,17 @@ export function shootStudy(canvas:HTMLCanvasElement,p:Species,juvenile:boolean,s
           lamina(end,az+sign*.099,elevation+sign*.038,.73+rng()*.27,.47)
       }else lamina(origin,az,.34+j/n*.95,.62+.31*rng(),.34)
     }
+  }else if(!juvenile&&(loquat||bur)){
+    // Alternating nodes crowd together at the end of the extension.
+    const count=loquat?9:7
+    for(let j=0;j<count;j++){
+      const t=j/(count-1),az=2.4*j+.18*Math.sin(j)
+      const at=stemH*(.56+.44*(1-(1-t)**1.7))
+      lamina(new V(0,at,0),az,.06+t*(loquat?1.13:.93),(1.08+.33*rng())*(1-.29*t*t),.84+.59*rng())
+    }
+  }else if(coral&&!juvenile){
+    for(let j=0;j<3;j++)for(let k=0;k<2;k++)
+      lamina(new V(0,(.26+.35*j)*stemH,0),k*Math.PI+j*1.61-.57,.16+.33*j,.91-.09*j+.17*rng(),1.05+.52*rng())
   }else if(fan){
     canvas.className='ginkgo-study'
     disposeSpur=ginkgoSpur(group,p,()=>render())

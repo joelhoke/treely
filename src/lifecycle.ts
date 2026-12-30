@@ -1,13 +1,14 @@
+import {fruitSeason} from './engine/traits.js'
 import { enclosedFlowers,fullLeaf, fruitDevelopment, mix, seasonStops, smooth, type ReplayTiming, type Species } from './engine/index.js'
 
 // Invert studyStage for the attached, scrub-able part of a Fruitly study.
 // Cones and establishment-only organs have a single mature view in Treely.
 export function seasonForStudy(p:Species,position:number){
-  if(!p.display||p.display.bloom==='cone'||!Number.isFinite(position)||position>=6)return seasonStops[2]
+  if(!p.display||p.display.bloom==='cone'||!Number.isFinite(position)||position>=6)return fruitSeason(p.display,seasonStops[2])
   const at=Math.max(0,position)
   const stops=[.04,.155,.18,.255,fruitDevelopment(p,.39).drupe?.346:.353,.451,.624]
   const i=Math.floor(at)
-  return mix(stops[i],stops[i+1],at-i)
+  return fruitSeason(p.display,mix(stops[i],stops[i+1],at-i))
 }
 
 // Give a small kernel time to clear its capsule, paying back the delay
@@ -82,8 +83,8 @@ export function floweringStage(tree:Species,maturity:number){
   if(tree.display.kind==='none')return {season:mix(bloom,set,ramp(.8,.96)),label:maturity<.89?'Flower fall':undefined}
   if(maturity<.91){
     const season=mix(bloom,set,ramp(.8,.91))
-    return {season,label:season<.184?'Bloom':season<.277?(pollination?'Pollination':'Petal fall'):'Fruit set'}
+    return {season:fruitSeason(tree.display,season),label:season<.184?'Bloom':season<.277?(pollination?'Pollination':'Petal fall'):'Fruit set'}
   }
   const season=mix(set,ripe,ramp(.91,.99))
-  return {season,label:maturity===1?undefined:season<.45?'Fruit set':season<.624?'Ripening':'Ripe fruit'}
+  return {season:fruitSeason(tree.display,season),label:maturity===1?undefined:season<.45?'Fruit set':season<.624?'Ripening':'Ripe fruit'}
 }

@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {createCanvas} from '@napi-rs/canvas'
 import * as T from 'three'
-import {catalog,cultivarsFor,enclosedFlowers,fruitDevelopment,generateTree,phenology,releaseAt,replayParent,shedsLeaves} from '../src/engine/index.js'
+import {catalog,measurements,cultivarsFor,enclosedFlowers,fruitDevelopment,generateTree,phenology,releaseAt,replayParent,shedsLeaves} from '../src/engine/index.js'
 import {expansion} from '../src/engine/expansion/index.js'
 import {varieties} from '../src/engine/fruitly/index.js'
 import {forms,template} from '../src/engine/expansion/forms.js'
@@ -43,7 +43,7 @@ test('stage captions describe distinct profiles and share ripe anatomy with Stud
     if(!p.display!.petals&&p.display!.bloom!=='cone')
       assert.equal(fruitDevelopment(p,.2).phase,'Pollination',p.id)
     if(!enclosedFlowers(p.form))
-      assert.equal(fruitDevelopment(p,.656).note,example.note,p.id)
+      assert.equal(fruitDevelopment(p,p.display!.ripeSeason??.656).note,example.note,p.id)
   }
   const walnut=additions.find(p=>p.form==='juglansRegia')!
   assert.match(fruitDevelopment(walnut,.656).note,/kernel/)
@@ -164,6 +164,22 @@ test('large-leaf mangrove roots rise from the mud and return below the water bet
       const rises=y.filter((h,i)=>h>seedling.water&&y[i-1]<=seedling.water)
       assert.ok(rises.length>=2,'separate knees clear the water')
       assert.ok(y[0]<=0&&y[y.length-1]<=0,'both ends in mud')
+    }
+  }
+})
+
+test('Turkish hazel primaries start near horizontal and turn upward',()=>{
+  for(const seed of [1,7,17,31,42,57,91,123,179,256,613,1024]){
+    const model=generateTree({species:'corylus-colurna',seed})
+    const tree=model.sample({maturity:1,season:.39})
+    const limbs=measurements(tree).filter(b=>b.kind==='branch'&&b.order===1)
+    assert.equal(limbs.length,21)
+    const angles=limbs.map(b=>b.angle_deg!).sort((a,b)=>a-b)
+    const median=angles[10]
+    assert.ok(median>=75&&median<=105,'seed '+seed+' median '+median)
+    for(const {id} of limbs){
+      const path=model.axes[id].path
+      assert.ok(path.at(-1)![1]>path[Math.floor(path.length/2)][1])
     }
   }
 })

@@ -504,7 +504,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     }
     if(amount<=.002&&!fade){gpu.render(scene,camera);return}
     background?.defocus(true)
-    try{lens.render(gpu,scene,camera,distance,amount,focus)}
+    try{lens.render(gpu,scene,camera,distance,amount,focus,1,options.transparent)}
     finally{background?.defocus(false)}
     // Unlike a material opacity change, a second pass removes the opening
     // and its shadows together, preserving the real shoot at the same pixel.

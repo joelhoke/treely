@@ -7,7 +7,7 @@ export function macroLens(compact:boolean) {
   const buffer=new T.WebGLRenderTarget(1,1,{depthTexture:depth,samples:compact?0:2,colorSpace:T.SRGBColorSpace})
   const soft=new T.WebGLRenderTarget(1,1,{depthBuffer:false,colorSpace:T.SRGBColorSpace})
   const u={picture:{value:buffer.texture},distanceMap:{value:depth},blurred:{value:soft.texture},
-    focus:{value:new T.Vector2()},opacity:{value:1},ratio:{value:1},near:{value:1},far:{value:1},amount:{value:1}}
+    cutout:{value:false},focus:{value:new T.Vector2()},opacity:{value:1},ratio:{value:1},near:{value:1},far:{value:1},amount:{value:1}}
   const vertexShader=`
     varying vec2 coord;
     void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}
@@ -15,6 +15,7 @@ export function macroLens(compact:boolean) {
   const lens=`
     uniform sampler2D picture,distanceMap;
     uniform vec2 focus;
+    uniform bool cutout;
     uniform float opacity,ratio,near,far,amount;
     varying vec2 coord;
     float blur(vec2 p){
@@ -32,22 +33,26 @@ export function macroLens(compact:boolean) {
         float theta=6.283185*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
         vec2 spin=vec2(cos(theta),sin(theta));
         vec2 radius=vec2(1./ratio,1.)*circle*amount;
-        vec3 rgb=texture2D(picture,coord).rgb;
+        vec4 sampleColor=texture2D(picture,coord);
         float weight=1.;
         const int N=`+(compact?10:18)+`;
         for(int i=1;i<=N;i++){
           spin=mat2(-.737368,.67549,-.67549,-.737368)*spin;
           vec2 p=coord+radius*spin*sqrt(float(i)/float(N));
           float w=smoothstep(.14*circle,.8*circle,blur(p));
-          rgb+=w*texture2D(picture,p).rgb;weight+=w;
+          sampleColor+=w*texture2D(picture,p);weight+=w;
         }
-        gl_FragColor=vec4(rgb/weight,1.);
+        gl_FragColor=vec4(sampleColor.rgb/weight,cutout?sampleColor.a/weight:1.);
       }`})
   const resolve=new T.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,uniforms:u,vertexShader,
     fragmentShader:lens+`
       uniform sampler2D blurred;
       void main(){
-        vec3 rgb=texture2D(picture,coord).rgb;
+        // The clear part of a transparent study must stay clear through
+        // both passes. Average coverage with the same taps as colour.
+        vec4 sharp=texture2D(picture,coord);
+        float coverage=cutout?sharp.a:1.;
+        vec3 rgb=sharp.rgb;
         if(amount>.00026){
           float circle=blur(coord);
           if(circle*amount>.00026){
@@ -56,7 +61,11 @@ export function macroLens(compact:boolean) {
             vec2 e=vec2(d.x,-d.y);
             vec4 disk=.25*(texture2D(blurred,coord+d)+texture2D(blurred,coord-d)
                          +texture2D(blurred,coord+e)+texture2D(blurred,coord-e));
-            if(disk.a>.01){
+            if(cutout){
+              float w=smoothstep(.00026,.0016,circle*amount);
+              coverage=mix(coverage,disk.a,w);
+              rgb=mix(rgb,disk.rgb,w);
+            }else if(disk.a>.01){
               vec3 background=disk.rgb/disk.a;
               float luma=dot(background,vec3(.2126,.7152,.0722));
               background=mix(background,vec3(luma),.057*circle);
@@ -64,7 +73,7 @@ export function macroLens(compact:boolean) {
             }
           }
         }
-        gl_FragColor=vec4(rgb,opacity);
+        gl_FragColor=vec4(rgb/max(.001,coverage),opacity*coverage);
         #include <colorspace_fragment>
       }`})
   const plane=new T.Mesh(new T.PlaneGeometry(2,2),resolve)
@@ -72,11 +81,12 @@ export function macroLens(compact:boolean) {
   const screen=new T.Scene(),view=new T.OrthographicCamera(-1,1,1,-1,0,1)
   screen.add(plane)
   return {
-    render(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,distance:number,amount:number,focus?:T.Vector2,opacity=1){
+    render(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,distance:number,amount:number,focus?:T.Vector2,opacity=1,cutout=false){
       const {width,height}=renderer.domElement
       buffer.setSize(width,height)
       if(focus)u.focus.value.copy(focus)
       else u.focus.value.set(distance,distance)
+      u.cutout.value=cutout
       u.opacity.value=opacity
       u.amount.value=(compact?.013:.018)*amount
       u.ratio.value=camera.aspect;u.near.value=camera.near;u.far.value=camera.far

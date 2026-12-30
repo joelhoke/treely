@@ -1,7 +1,7 @@
 import {leafForm} from '../engine/expansion/forms.js'
 import * as T from 'three'
 import {bakedShoot} from './bakes.js'
-import {leafDetail,oakOutline,vein} from './venation.js'
+import {burOakOutline,coralMapleOutline,leafDetail,loquatRibs,oakOutline,vein} from './venation.js'
 import { clamp, randomSource, type Species } from '../engine/index.js'
 const {PI,sin,cos,floor}=Math
 function sheet(n:number) {
@@ -237,7 +237,7 @@ function drawLeaf(c:CanvasRenderingContext2D,p:Species,juvenile:boolean,single:b
     c.beginPath()
     let lobes:number[][]=[]
     if(f==='oak'){
-      lobes=oakOutline(c,stick,variant)
+      lobes=(p.form==='quercusMacrocarpa'?burOakOutline:oakOutline)(c,stick,variant)
     }else if(f==='ginkgo'){
       c.moveTo(0,stick)
       for(let j=-70;j<=70;j++){
@@ -296,6 +296,8 @@ function drawLeaf(c:CanvasRenderingContext2D,p:Species,juvenile:boolean,single:b
         const d=r*((f==='sweetgum'?.52:.73)+(f==='sweetgum'?.48:.27)*notch**1.72)*(1+.05*sin(a*37))
         c.lineTo(d*sin(a),.51+d*cos(a))
       }
+    } else if(f==='japanese'&&p.habit?.leafLobes===7){
+      coralMapleOutline(c,variant)
     } else if(f==='japanese'){
       const five=p.habit?.leafLobes===5,count=five?2:3
       for(let l=-count;l<=count;l++){
@@ -355,6 +357,10 @@ function drawLeaf(c:CanvasRenderingContext2D,p:Species,juvenile:boolean,single:b
           const t0=f==='elm'?t+.076*side*sin(PI*t):t
           w=sin(PI*t0**(f==='lime'?.49:f==='paperBirch'?.76:.92))**.67*(1+(f==='chestnut'?.099:.051)*sin(89*t)+.027*sin(174*t))
         }
+        if(p.form==='eriobotryaJaponica'){
+          const tooth=(t*19+.14*side+variant*.37)%1
+          w=sin(PI*t**1.28)**.53*(.96+(t>.18?.079*tooth:0))
+        }
         if(f==='liveOak')w=sin(PI*t**1.27)**.62
         if(f==='lenga')w=sin(PI*t**1.02)**.61*(1+.071*sin(10*PI*t)+.053*sin(20*PI*t))
         if(f==='beech')w=sin(PI*t**.91)**.68*(1+.052*sin(74*t))
@@ -389,6 +395,8 @@ function drawLeaf(c:CanvasRenderingContext2D,p:Species,juvenile:boolean,single:b
         line(X(.14,a),Y(.14,a),X(.27,b),Y(.27,b),.003,'#edf6c7')
         line(X(.27,b),Y(.27,b),X(.55,d),Y(.55,d),.002,'#ffffe4')
       }
+    }else if(p.form==='eriobotryaJaponica'){
+      loquatRibs(c,stick,variant)
     }else if(f==='cinnamon'){
       for(const i of [-1,0,1]){
         c.beginPath();c.moveTo(0,stick);c.quadraticCurveTo(i*.62,.53,0,.986)

@@ -1,5 +1,7 @@
+import {coneDirection} from '../src/engine/fruitly/collection.js'
 import {canSection} from '../src/engine/fruitly/release.js'
 import * as T from 'three'
+import {fitSpur} from './fitSpur.js'
 import {flexibleLeaf,type LeafSway} from './sway.js'
 import {ModelTurn,type Direction} from './turn.js'
 import {flip,sectionLimit,planeGuide,presetDepth,sliceFromStroke,surfaceDepth,swipeInput,type Slice} from './slice.js'
@@ -338,7 +340,7 @@ export class View {
     const target=new T.Vector3()
     let fit=study.span
     // An upright terminal spike carries its stalk below the seed chambers.
-    const upright=f.h.v.kind==='banksia',vertical=upright?-1:1
+    const upright=coneDirection[f.h.v.kind]==='upright'||f.h.v.kind==='banksia',vertical=upright?-1:1
     study.root.rotation.z=(upright?Math.PI:0)-.12+this.breeze*Math.sin(this.clock)*.024
     if(!study.visible)target.set(.002,0,0)
     else{
@@ -353,7 +355,16 @@ export class View {
       target.x+=vertical*context*study.span*.026
     }
     const span=study.visible?fit*1.61:.086
-    this.length=span/(2*Math.tan(this.camera.fov*Math.PI/360))*Math.max(1,1/this.camera.aspect)
+    const tangent=Math.tan(this.camera.fov*Math.PI/360)
+    this.length=span/(2*tangent)*Math.max(1,1/this.camera.aspect)
+    // A diagonal twig may exceed the fruit's own horizontal span in a
+    // narrow pane. Keep the orbit pivot and user zoom, fading this extra
+    // allowance as the detached specimen leaves its supporting branch.
+    if(study.visible&&study.spurWeight&&this.camera.aspect<1.55){
+      const room=fitSpur(study.root,target,this.pose.direction,tangent*this.camera.aspect)
+      const narrow=1-T.MathUtils.smoothstep(this.camera.aspect,1.32,1.55)
+      this.length+=Math.max(0,room-this.length)*narrow*study.spurWeight*(1-(f.releaseView?.focus??0))
+    }
     this.frameCenter.copy(target)
     this.detailCenter.copy(study.visible?study.center():target)
     this.position();this.draw()

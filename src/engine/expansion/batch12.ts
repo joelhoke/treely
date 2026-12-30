@@ -7,7 +7,7 @@ export const batch12=[
     "Leaves with three to five toothed lobes","Pairs of buds open on opposite sides of the stem.","Ascending branches curve into a rounded canopy. Red flower clusters appear before the leaves unfold.",
     [20,15,0.66,0.19,20,5,49,0.53,0.108,0.099],["#685547","#356034","#a1bf47"],["trident_maple_bark",1.68,0.84],
     origin("deciduous","Virginia · temperate woodland","samara","lift",6,0.78,2,"The samara turns as it descends before two seed leaves unfold."),
-    display("spray",5,"#d44942",0.031,"round","#af3541",0.024,0.009,"terminal",false),
+    {...display("spray",5,"#d44942",0.031,"round","#af3541",0.024,0.009,"terminal",false),ripeSeason:.32},
     "The paired wings of red maple fruits form a V and turn brown as the fruit matures.",
     ["plants.ces.ncsu.edu · Acer rubrum","https://plants.ces.ncsu.edu/plants/acer-rubrum/"]),
   taxon("acerSaccharinum","Acer saccharinum","Silver maple","Sapindaceae","Eastern North America",

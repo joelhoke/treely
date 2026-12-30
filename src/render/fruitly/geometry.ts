@@ -117,6 +117,22 @@ export function pip(){
     return [r*cos(a)+.08*y*y,.5*y,r*sin(a)]
   },true)
 }
+// Bruguiera has a long fluted tube with one free point between each
+// pair of petals. Dimensions are fractions of the open flower diameter.
+// The socket is at the origin and local +Y points away from the twig.
+export function mangroveTube(count:number,close:boolean){
+  return grid(count*(close?8:3),close?16:6,(u,v)=>{
+    const a=2*PI*u,t=1-Math.abs(2*v-1)
+    const r=.065+.142*t+.023*sin(PI*t)+.016*t*cos(count*a)-(v>.5?.026:0)
+    return [r*cos(a),.44*t,r*sin(a)]
+  },true)
+}
+export function mangrovePoint(close:boolean){
+  return grid(close?12:5,close?12:3,(u,t)=>{
+    const a=2*PI*u,b=pow(1-t,.78)
+    return [.166+.197*t+.037*sin(PI*t)+.031*b*cos(a),.343+.582*t,.053*b*sin(a)+.019*t*t]
+  },true)
+}
 export function petal(f:Frame,i:number,length:number,spread:number,compact=false){
   const cherry=f.h.v.kind==='cherry'||f.h.v.kind==='prunusCerasus',orange=f.h.v.kind==='orange'||f.h.v.profile?.anatomy==='citrus',ruffled=f.h.v.kind==='pomegranate'
   const r=Math.sin(i*51+f.h.phase),a=(.035+.49*spread)*PI

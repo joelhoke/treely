@@ -35,12 +35,12 @@ export function crown(f:Frame,close:boolean,add:Add,shape:Shape){
 // Units here are fractions of the fruit dimensions. The same rippled
 // diaphragm and radial folds define both the membranes and the seed beds.
 const cavity=.435
-const divide=(x:number,z:number,p:number)=>.106+.066*x-.13*z+.032*sin(11*x+p)*cos(9*z-p)
-const bearing=(a:number,r:number,y:number)=>a+.114*sin(12*r+6*y+3*a)+.15*y+.032*sin(28*y+5*a)
+const divide=(x:number,z:number,p:number)=>.094+.113*x-.184*z+.053*sin(12*x+p)*cos(11*z-p)
+const bearing=(a:number,r:number,y:number)=>a+.16*sin(11*r+6*y+2*a)+.24*y+.043*sin(28*y+4*a)
 function walls(phase:number,upper:boolean){
   const n=upper?3:6
   // In the six-chamber tier folds sit in the grooves between cheeks.
-  return Array.from({length:n},(_,j)=>phase+(upper?.34:PI/6)+j*tau/n+.104*sin(j*4+phase))
+  return Array.from({length:n},(_,j)=>phase+(upper?.34:PI/6)+j*tau/n+.231*sin(j*4+phase))
 }
 type Seat={pos:T.Vector3,r:number,orientation:T.Euler,shade:number}
 const layouts=new WeakMap<History,Seat[]>()
@@ -52,7 +52,7 @@ function packing(h:History){
   while(seats.length<h.seeds){
     const pos=vec(rng()-.5,rng()-.5,rng()-.5)
     if(pos.length()>.39||Math.hypot(pos.x,pos.z)<.08)continue
-    const r=.047+.012*rng(),tilt=(rng()-.5)*.96,roll=(rng()-.5)*.73
+    const r=.039+.019*rng(),tilt=(rng()-.5)*.96,roll=(rng()-.5)*.73
     seats.push({pos,r,orientation:new T.Euler(roll,0,tilt,'YZX'),shade:rng()})
   }
   // Relax overlapping neighbours once per individual. Unlike latitude
@@ -79,7 +79,7 @@ function packing(h:History){
       for(const wall of tiers[+up]){
         const a=bearing(wall,distance,pos.y),x=cos(a),z=sin(a)
         if(pos.x*x+pos.z*z<0)continue
-        const cross=pos.z*x-pos.x*z,d=Math.sign(cross)*max(0,r*.9*barrier-abs(cross))
+        const cross=pos.z*x-pos.x*z,d=Math.sign(cross)*max(0,r*(.93+.61*distance+.22*sin(wall*3+pos.y*12))*barrier-abs(cross))
         pos.x-=d*z;pos.z+=d*x
       }
       pos.clampLength(0,cavity-r*1.08)
@@ -138,14 +138,14 @@ export function chambers(f:Frame,close:boolean,add:Add,shape:Shape,ball:(n?:numb
       const mid=divide(r*cos(a),r*sin(a),p)
       const limit=sqrt(max(0,cavity*cavity-r*r))*(upper?1:-1)
       const y=mix(mid,limit,v),b=bearing(angle,r,y)
-      const fold=(upper?-1:1)*(.005+.004*sin(19*r+28*y+angle)+.012*t**4)*sin(tau*u)*sin(PI*v)**.25
+      const fold=(upper?-1:1)*(.012+.008*sin(19*r+28*y+angle)+.036*t**3)*sin(tau*u)*sin(PI*v)**.25
       return [r*cos(b)-fold*sin(b),y,r*sin(b)+fold*cos(b)]
     },true))
     add('Partition',g,0,0,0,w,l,w,pith,2,'inside')
   }
   const s=.15+.85*ramp(f.progress,.025,.72),red=ramp(f.progress,.43,.96)
   const g=shape('jewel'+close,()=>grid(close?20:10,close?14:7,jewelPoint,true))
-  const start=new T.Color('#f6e4ac'),ruby=new T.Color('#900c30'),scarlet=new T.Color('#ec2037')
+  const start=new T.Color('#f6e4ac'),ruby=new T.Color('#620918'),scarlet=new T.Color('#ed4124')
   for(const {pos,r,orientation,shade} of packing(h)){
     const d=2*r*s
     const color=start.clone().lerp(ruby.clone().lerp(scarlet,shade**1.5),red)

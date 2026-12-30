@@ -8,13 +8,13 @@ import {Fibers} from './fibers.js'
 
 // Route the crack around the persistent cup instead of through its base.
 function fissure(x:number,y:number,z:number,crowned:boolean){
-  return x+.027*Math.sin(16*y)+.018*Math.sin(4*y+11*z)+(crowned?.204*smooth((-y-.27)/.18):0)
+  return x+(crowned?.016*Math.sin(44*y+8*z)+.009*Math.cos(67*z-33*y):0)+.027*Math.sin(16*y)+.018*Math.sin(4*y+11*z)+(crowned?.204*smooth((-y-.27)/.18):0)
 }
 // Leave a hinge around the recessed pedicel at the opposite pole.
-const aperture=(y:number,crowned:boolean)=>.22*Math.max(0,1-(y+.4)**2)*(crowned?1-smooth((y-.397)/.057):1)
+const aperture=(y:number,crowned:boolean)=>(crowned?.335:.22)*Math.max(0,1-(y+.4)**2)*(crowned?1-smooth((y-.397)/.057):1)
 // Flare the outside of each lip away from the arils. The inner edge
 // follows the original opening and the peel rolls back from it.
-const flare=(seam:number,crowned:boolean)=>1+(crowned?.35:.42)*(1-smooth(Math.abs(seam)/.32))
+const flare=(seam:number,crowned:boolean)=>1+(crowned?.47:.42)*(1-smooth(Math.abs(seam)/.32))
 // Rind and surface spines move together on either side of the seam.
 export function valveOffset(x:number,y:number,z:number,scoop:number,crowned=false){
   const seam=fissure(x,y,z,crowned)

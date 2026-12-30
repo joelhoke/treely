@@ -49,7 +49,7 @@ const surfaces={
   blackSpruce:scale,bigleaf:split,beech:type('smooth',.38,2.1,.005,.15),strangler:smoothSkin,
   barringtonia:fine,sandbox:knobs,apitong:split,blackMangrove:split,banksia:block,whitebark:scale,
   cannonball:scale,dawn:strand,douglas:split,redcedar:strand,bristle:split,lebanon:split,
-  kauri:scale,wollemi:knobs,alerce:strand,sycamore:type('mosaic',.222,1.04,.029,.196),
+  kauri:scale,wollemi:knobs,alerce:strand,sycamore:type('mosaic',.176,1.16,.038,.196),
   sweetgum:split,elm:split,liveOak:block,lime:split,chestnut:split,hornbeam:fine,
   paperBirch:type('paper',.44,.32,.049,.185),dove:scale,sakura:fine,yulan:smoothSkin,
   goldenRain:split,queens:type('mosaic',.26,1.8,.02,.17),silk:fine,parasol:smoothSkin,judas:scale,
@@ -169,6 +169,15 @@ export function barkField(m:Model,b:Branch,g:Grain){
         break
       }
       case 'plates':{
+        if(m.species.form==='diospyrosVirginiana'){
+          const col=x*n+.12*d
+          const row=z+.38*noise(k+234,Math.floor(col)/n,0,n)
+          const gap=Math.max(Math.abs(col-Math.round(col)),Math.abs(row-Math.round(row))*.87)
+          const furrow=smooth((gap-.26+.04*fine)*5)
+          height=.49+.21*d-1.4*furrow
+          light=.96+.18*d+.12*weather-.57*furrow
+          break
+        }
         const crack=(1-smooth(Math.abs(field)*3.8))
         height=.27+.27*a+.38*d-.96*crack
         light=.87+.12*a+.12*d-.35*crack
@@ -178,6 +187,7 @@ export function barkField(m:Model,b:Branch,g:Grain){
         const plane=form==='sycamore'
         const pale=plane?smooth((y+.035*weather+.018*bend-.085)/.264):.55
         mask=field+.21*d+.147*fine+.65-1.14*pale
+        if(plane)mask+=.16*fine+.079*curl-.19
         const old=smooth(mask*5),edge=1-smooth(Math.abs(mask)*6)
         const crack=1-smooth(4.3*Math.abs(.67*a+.39*d+.21*fine))
         const base=(.39*a+.34*d+.22*fine-.91*crack)*(1-pale)
@@ -187,9 +197,11 @@ export function barkField(m:Model,b:Branch,g:Grain){
           const chalk=smooth(.33-mask*2.1)
           const ochre=smooth(.5+weather+.54*curl)
           light=mix(.184+.207*pale+.069*weather+.051*d+.048*fine,.45+.49*pale+.09*weather,chalk)
-          light*=1-.35*crack*(1-pale)-.12*edge
-          green=.765+.165*ochre+.14*chalk
-          blue=.57+.2*ochre+.275*chalk
+          lip*=.43+1.26*smooth(.54+fine+.46*d)
+          light*=1.32-.32*crack*(1-pale)-.38*edge
+          red=.87+.34*chalk+.16*ochre
+          green=.85+.05*ochre+.10*chalk
+          blue=1.16-.18*ochre-.53*chalk
           delay+=.15*chalk+.085*edge
         }else light=.67+.25*smooth(-2*mask)+.14*weather
         break

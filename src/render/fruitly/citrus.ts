@@ -17,7 +17,7 @@ const profiles:Record<string,Profile>={
   valencia:sweet,
   navel:{pulp:.826,axis:.11,wall:.0045,navel:true},
   moro:{pulp:.852,axis:.084,wall:.0042,pigment:true},
-  'orange-cara-cara':{pulp:.824,axis:.112,wall:.0047,navel:true},
+  'orange-cara-cara':{pulp:.899,axis:.139,wall:.0039,navel:true},
   'orange-tarocco':{pulp:.859,axis:.093,wall:.0041,pigment:true},
   citrusLimon:{pulp:.782,axis:.088,wall:.0043},
   citrusMaxima:{pulp:.707,axis:.111,wall:.0065},

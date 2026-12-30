@@ -92,6 +92,7 @@ export function coverAxis(g:Timber,m:Model,b:Branch,grainMap:ReturnType<typeof g
   const p=profiles[m.species.form],N=sides(b,g.stemSides)
   const parent=b.kind==='branch'?m.axes[b.parent]:undefined
   const peel=['mosaic','paper','ribbon'].includes(p.structure)
+  const knee=b.kind==='root'&&b.site===0&&m.species.form==='bruguieraGymnorhiza'
   const pitch=!detail||b.kind==='root'||p.structure==='smooth'?Infinity:Math.max(parent?.31:.042,
     Math.min(p.structure==='fibrous'?.44:Infinity,p.width*p.aspect/(peel?6:4)))
   const rings=subdivide(g,b,parent,pitch),sample=barkField(m,b,grainMap)
@@ -112,6 +113,19 @@ export function coverAxis(g:Timber,m:Model,b:Branch,grainMap:ReturnType<typeof g
       uv[2*(a+i)]=u;uv[2*(a+i)+1]=v
       if(detail){
         const s=sample(i/N,length,y,radius,bud)
+        if(knee){
+          // Irregular cork ridges darken where the knee enters wet mud.
+          const angle=2*Math.PI*i/N
+          const wrinkle=Math.sin(5*angle+18*length)*Math.sin(7*angle-14*length)
+          const grain=.78+.52*wrinkle+.22*Math.cos(angle*8+33*length)
+          const sediment=1-smooth((y*m.species.height+.046*wrinkle-.011)/.122)
+          const light=clamp(grain,.13,1)
+          const cork=.14*smooth((grain-.92)*2.6)
+          s.height=clamp(s.height+.112*wrinkle,-.125,.125)
+          s.r=mix(.21*light+cork,.94*light,sediment)
+          s.g=mix(.17*light+cork,.84*light,sediment)
+          s.b=mix(.165*light+cork,.68*light,sediment)
+        }
         if(parent&&length<limit){
           s.height*=smooth((length/limit-.25)/.72)
           s.lip=0
@@ -120,7 +134,16 @@ export function coverAxis(g:Timber,m:Model,b:Branch,grainMap:ReturnType<typeof g
         layers[a+i]=s
       }
     }
+    // Horizontal foot rims close at the mud surface, including the
+    // underside when lifted out for inspection and portable export.
+    if(knee&&b.path[j][1]<=0){
+      const up=b.path[j+1]?.[1]>0,down=b.path[j-1]?.[1]>0
+      if(up||down)for(let i=2;i<N;i++)indices.push(a,a+i-(up?0:1),a+i-(up?1:0))
+    }
     if(!row)continue
+    // The buried part is still a continuous, growing axis in the model.
+    // Omit only the runs beneath the bed from isolated renders and GLBs.
+    if(knee&&b.path[j][1]<=0&&b.path[j-1][1]<=0)continue
     const prior=rings[row-1]
     const contour=unroll&&(split||layers[prior].lip>0)
     for(let i=1;i<=N;i++){

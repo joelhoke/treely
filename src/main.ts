@@ -1,5 +1,6 @@
 import {factCallout} from './factCallout.js'
 import {revealCurrentCard} from './atlasScroll.js'
+import {fruitTime,fruitSeason} from './engine/traits.js'
 import {releaseAt,releaseProgress} from './engine/dispersal.js'
 import {clamp} from './engine/tree.js'
 import {leafForm} from './engine/expansion/forms.js'
@@ -727,7 +728,7 @@ function fruitPosition(at:number,renewal?:DrawOptions['renewal']){
   if(!model.species.display||coneStudy(model.species))return 6
   if(renewal&&renewal.progress<=.5)at=renewal.from
   const phase=fruitDevelopment(model.species,at)
-  return studyStage(phase.phase,at,phase.drupe)
+  return studyStage(phase.phase,at,phase.drupe,model.species.display)
 }
 function drawRelease(){
   const preview=fruitModels?.preview
@@ -780,7 +781,8 @@ function updateStudy(){
   const phase=fruitDevelopment(model.species,s.season)
   const renewal=transition?.renewal?.(transitionTime)??heldRenewal
   const input=$<HTMLInputElement>('fruitTime')
-  const fraction=renewal?(renewal.from-.155)/.501*(1-renewal.progress):Math.max(0,Math.min(1,(s.season-.155)/.501))
+  const at=fruitTime(model.species.display,renewal?.from??s.season)
+  const fraction=clamp((at-.155)/.501)*(1-(renewal?.progress??0))
   input.value=String(Math.round(fraction*1000))
   input.style.setProperty('--value',fraction*100+'%')
   const position=fruitPosition(s.season,renewal)
@@ -969,7 +971,7 @@ function inspector(initial?:Study,atSeason?:number){
     }
     void prepareFruit()
     followBloom=false
-    const to=at??(study==='bloom'?seasonStops[0]:seasonStops[2])
+    const to=at??(study==='bloom'?seasonStops[0]:seasonForStudy(model.species,6))
     const from=s.season
     transitionTime=0
     if(!reduce.matches&&previous==='fruit'&&study==='bloom'&&from>=.277&&from<=.656){
@@ -1000,7 +1002,7 @@ function inspector(initial?:Study,atSeason?:number){
       travel(1200)
     }
     const n=+$<HTMLInputElement>('fruitTime').value/1000
-    season=.155+n*.501
+    season=fruitSeason(model.species.display,.155+n*.501)
     study=n===0?'bloom':'fruit';tracking=true;dirty=true
   }
   $('metric').hidden=false

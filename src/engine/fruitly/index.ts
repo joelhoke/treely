@@ -1,6 +1,7 @@
 import {clamp, mix, randomSource, smooth} from '../tree.js'
 import {records} from './records.js'
 import {feedsOnTree} from './release.js'
+import {coneDirection} from './collection.js'
 import {expanded,parentProfiles,type Profile} from './profiles.js'
 import type {Form} from '../registry.js'
 import {seasonOpening,synthetic,weatherAt,yearsNeeded} from './regional.js'
@@ -216,7 +217,9 @@ export function develop(v:Variety,c:Climate,p:Individual,offset=0){
     sectors:8+Math.floor(roll('segments')*5),blemish,scarDay,overlap,phase:roll('phase')*Math.PI*2}
 }
 export const openLabel=(v:Variety)=>v.profile?.opening==='breakup'?'Breaking up':v.profile?.anatomy==='husk'?'Open with nuts':'Open with seeds'
-export type History=ReturnType<typeof develop>
+export type History=ReturnType<typeof develop>&{
+  samara?:{slot:number,other:ReturnType<typeof develop>}
+}
 export const ramp=(x:number,a:number,b:number)=>smooth((x-a)/(b-a))
 export function cohortOffset(c:Climate,i:number){
   return dateIndex(c.s.year,new Date(Date.UTC(c.s.year+i,0,1)))
@@ -272,7 +275,9 @@ export type Frame=ReturnType<typeof sample>&{releaseView?:import('./release.js')
 // for both the full model and the small instance in the canopy.
 export function pedicelLength(f:Frame,draw:number){
   const v=f.h.v
-  const length=v.kind==='sycamore'?f.width*.84:v.kind==='prunusCerasus'?29:v.profile?Math.min(63,v.width*.24,Math.max(f.width*.55,v.profile.flowerSize)):
+  const length=coneDirection[v.kind]==='upright'?f.width*.081:
+    v.kind==='prunusArmeniaca'?3.2:v.kind==='diospyrosVirginiana'?4.6:
+    v.kind==='sycamore'?f.width*.84:v.kind==='prunusCerasus'?29:v.profile?Math.min(63,v.width*.24,Math.max(f.width*.55,v.profile.flowerSize)):
     v.kind==='cherry'?39:v.kind==='orange'?10:18
   return length*(.86+draw*.32)*(.67+.33*ramp(f.progress,0,.43))
 }

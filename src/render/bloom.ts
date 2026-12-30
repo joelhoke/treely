@@ -1,3 +1,5 @@
+import {mangrovePoint,mangroveTube} from './fruitly/geometry.js'
+import {coneDirection} from '../engine/fruitly/collection.js'
 import * as T from 'three'
 import {smooth,type Display,type Model,type Specimen} from '../engine/index.js'
 import {woodPoint} from './attachment.js'
@@ -19,7 +21,8 @@ export interface FruitLayer {
 export const petalGrid={steps:12,across:8}
 export function corolla(d:Display,form:string,detail:'study'|'canopy'|'distant'='canopy'){
   const points:number[]=[],colors:number[]=[],tex:number[]=[],indices:number[]=[]
-  const tint=new T.Color(d.color),center=new T.Color(form==='dove'?'#741932':form==='dogwood'?'#9cbe38':'#ffb51f')
+  const bruguiera=form==='bruguieraGymnorhiza'
+  const tint=new T.Color(bruguiera?'#ffdfa2':d.color),center=new T.Color(form==='dove'?'#741932':form==='dogwood'?'#9cbe38':'#ffb51f')
   const tone=new T.Color()
   const brush=['mountainAsh','pohutukawa','silk','money','ohia','bottlebrush','jabuticaba','rainbow'].includes(form)
   const cup=d.bloom==='cup',bell=d.bloom==='trumpet'
@@ -97,6 +100,29 @@ export function corolla(d:Display,form:string,detail:'study'|'canopy'|'distant'=
       }
     }
   }
+  if(bruguiera){
+    // The small corolla sits in the mouth of the projecting red calyx.
+    for(let i=0;i<points.length;i+=3){
+      points[i]*=.42;points[i+1]+=.44;points[i+2]*=.42
+    }
+    if(!close){
+      // Batch the canopy flower into one draw. Inspect keeps the calyx
+      // separate so it remains on the ovary during petal fall.
+      const tube=mangroveTube(d.petals,false),blade=mangrovePoint(false)
+      tone.set(d.color)
+      for(let i=0;i<=d.petals;i++){
+        const part=i?blade:tube,base=points.length/3
+        const a=(i+.5)*2*PI/d.petals,p=part.attributes.position
+        for(let j=0;j<p.count;j++){
+          const x=p.getX(j),z=p.getZ(j)
+          points.push(x*cos(a)-z*sin(a),p.getY(j),z*cos(a)+x*sin(a))
+          colors.push(tone.r,tone.g,tone.b);tex.push(.5,.5)
+        }
+        for(const index of part.index!.array)indices.push(base+index)
+      }
+      blade.dispose();tube.dispose()
+    }
+  }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(points,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(tex,2))
@@ -111,9 +137,10 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
   const group=new T.Group(),{sites,fruitCount}=fruitSites(model,d),f=p.form
   const panicle=d.bloom==='hanging'||d.bloom==='candle'
   const cone=d.bloom==='cone'
+  const upright=coneDirection[f]==='upright'||['wollemi','lebanon','redcedar','yulan','banksia'].includes(f)||f==='spathodea'||f==='magnolia'||f==='tulip'
   const cluster=cone?0:f==='dove'?1:panicle?11:d.bloom==='spray'?6:d.bloom==='cup'||f==='dogwood'?1:d.bloom==='single'?3:4
   const stem=d.site==='stem'
-  const flowerSize=Math.max(d.diameter,p.width*(f==='ipe'?.041:f==='ohia'?.027:f==='plumeria'?.051:panicle?.062:stem?.012:f==='cherry'||f==='peach'?.03:d.bloom==='single'?.023:.037))
+  const flowerSize=Math.max(d.diameter,p.width*(f==='acerRubrum'?.016:f==='ipe'?.041:f==='ohia'?.027:f==='plumeria'?.051:panicle?.062:stem?.012:f==='cherry'||f==='peach'?.03:d.bloom==='single'?.023:.037))
   // Each fruit uses the same dimensions in metres as Inspect and dispersal.
   // Only the flower clusters scale with crown width.
   const {fruitLength:length,fruitWidth:width}=d
@@ -221,12 +248,12 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
         if(d!.bloom==='cup')dir.y+=2
         dir.normalize()
         tip.copy(top).multiplyScalar(panicle?t:1)
-        const spread=panicle?.143*(1-t*.54):cluster>1?.36:0
+        const spread=panicle?.143*(1-t*.54):f==='acerRubrum'?.54+.13*cos(j*4):cluster>1?.36:0
         if(spread){
           store(mid.copy(tip).addScaledVector(dir,spread*.5),dir,.009,spread,stemColor)
           tip.addScaledVector(dir,spread)
         }
-        const diameter=panicle?.257-.055*t:d!.bloom==='spray'?.51:cluster===1?1:.86
+        const diameter=panicle?.257-.055*t:f==='acerRubrum'?.43+.09*sin(j*7):d!.bloom==='spray'?.51:cluster===1?1:.86
         tint.setScalar(.88+.26*rand)
         if(f==='apple'||f==='cherry')tint.g*=.78+.21*t
         store(tip,dir,diameter,diameter,tint)
@@ -302,7 +329,6 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
       if(growth){
         const size=(.77+rand*.42)*growth
         const l=length*size,w=width*size
-        const upright=['wollemi','lebanon','redcedar','yulan','banksia'].includes(f)||f==='spathodea'||f==='magnolia'||f==='tulip'
         const sign=upright?1:-1
         top.copy(root).addScaledVector(radial,stem?w*(f==='jabuticaba'?.05:.32):w*.16)
         if(f==='sausage')top.y-=.68+1.42*rand

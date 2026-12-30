@@ -73,12 +73,29 @@ async function check(v){
       watch(mesh)
       watch(mesh.material)
     })
-    assert.ok(neighboring.some(mesh=>mesh.material.map===layer.skin),'Missing distant skin')
+    if(v.kind==='acerRubrum'){
+      // These samaras keep their ribbed membranes even at the far level.
+      // Pigment is a vertex attribute on the wing, including at low detail.
+      const wings=neighboring.filter(mesh=>mesh.name==='Wing')
+      const wing=selected.tissues.find(t=>t.mesh.name==='Wing').mesh
+      assert.ok(wings.some(mesh=>mesh.geometry===wing.geometry),'Missing shared fine membrane')
+      assert.ok(wings.some(mesh=>mesh.geometry.attributes.position.count<wing.geometry.attributes.position.count),'Missing distant membrane')
+      for(const mesh of wings){
+        const {color,position}=mesh.geometry.attributes
+        assert.ok(mesh.material.vertexColors&&color.count===position.count)
+        assert.ok(color.array.every(Number.isFinite)&&new Set(color.array).size>10,'Missing vein pigment')
+      }
+    }else assert.ok(neighboring.some(mesh=>mesh.material.map===layer.skin),'Missing distant skin')
     assert.ok(neighboring.some(mesh=>mesh.material.customProgramCacheKey().startsWith('fruitly-relief-')),'Missing macro relief shader')
     maps=surfaces(frame.h)
     studio=specimen(frame,maps,cut,true)
     assert.ok(pixels(maps.body.pigment).equals(pixels(textures.body.pigment)),'Pigments differ')
-    const faces=sections(studio,maps).filter(name=>!['Pedicel · section','Stalk scar · section','Leaf · section'].includes(name))
+    // Treely supplies the supporting shoot in the tree. Studio cuts its
+    // own wood and foliage. Check their texture bindings in sections(),
+    // then compare every shared tissue on the flower or fruit itself.
+    const shoot=['Pedicel','Stalk scar','Leaf','Fruiting spur','Axillary bud','Panicle','Needle spray']
+    const support=new Set(shoot.map(name=>name+' · section'))
+    const faces=sections(studio,maps).filter(name=>!support.has(name))
     assert.deepEqual(sections(selected,textures),faces)
     for(const m of [maps,textures])for(const resource of [m.body.color,m.body.bump,m.body.pigment,m.cells])watch(resource)
   }finally{

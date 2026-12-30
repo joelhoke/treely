@@ -6,7 +6,18 @@ type Bloom='single'|'spray'|'candle'|'hanging'|'trumpet'|'cup'|'cone'
 export function display(bloom:Bloom,petals:number,color:string,diameter:number,kind:FruitShape,fruitColor:string,fruitLength:number,fruitWidth:number,site:'terminal'|'limb'|'stem'='terminal',whole=false){
   return {bloom,petals,color,diameter,kind,fruitColor,fruitLength,fruitWidth,site,whole}
 }
-export type Display=ReturnType<typeof display>
+export type Display=ReturnType<typeof display>&{ripeSeason?:number}
+
+// Reproductive stages use a common cycle. Shorten the interval after
+// peak bloom for early fruit, leaving foliage on the annual clock.
+export function fruitTime(d:Display|undefined,season:number){
+  if(!d?.ripeSeason||season<=.155)return season
+  return Math.min(1,.155+(season-.155)*.501/(d.ripeSeason-.155))
+}
+export function fruitSeason(d:Display|undefined,time:number){
+  if(!d?.ripeSeason||time<=.155)return time
+  return .155+(time-.155)*(d.ripeSeason-.155)/.501
+}
 // Each reference scene represents one plausible habitat within the native range.
 // Dimensions in mm describe the structure in view, including the husk for coconut.
 type Route='sucker'|'lift'|'retained'|'palm'|'propagule'|'spear'

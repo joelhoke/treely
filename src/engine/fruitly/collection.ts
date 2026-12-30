@@ -1,6 +1,13 @@
 import type {Form} from '../registry.js'
 import type {Profile} from './profiles.js'
 
+// Attachment follows the species, independent of the scale profile or how
+// the mature cone comes apart.
+export const coneDirection:Partial<Record<Form,'upright'|'pendent'>>={
+  cedrusDeodara:'upright',abiesAlba:'upright',abiesBalsamea:'upright',
+  abiesProcera:'upright',abiesConcolor:'upright',piceaPungens:'pendent',pinusStrobus:'pendent'
+}
+
 // Keep the opening of the fruit separate from the fate of its seed. A dry
 // pod may separate on the twig, travel intact, or be eaten after landing.
 type Dispersal='tree'|'ground'|'whole'|'split'|'gnaw'|'valves'|'burst'|'axis'|'scales'

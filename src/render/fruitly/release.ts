@@ -1,3 +1,4 @@
+import {coneDirection} from '../../engine/fruitly/collection.js'
 import {dressSurface} from './materials.js'
 import * as T from 'three'
 import {smooth} from '../../engine/tree.js'
@@ -15,7 +16,7 @@ const finish=(t:Tissue,f:Frame,cells?:T.Data3DTexture)=>{
   // must also work alone when the lens reaches the individual seed.
   const o=t.mesh
   if(!o.visible||!o.parent){
-    o.material=new T.MeshStandardMaterial({color:t.color,roughness:o.name==='Nut shell'?.32:.62,
+    o.material=new T.MeshStandardMaterial({color:t.color,roughness:o.name==='Nut shell'||f.h.v.kind==='asiminaTriloba'&&o.name==='Seed coat'?.32:.62,
       vertexColors:!!o.geometry.getAttribute('color')})
     if(cells)dressSurface(o.material,f,cells,true,o.name)
     o.visible=true
@@ -26,6 +27,12 @@ const finish=(t:Tissue,f:Frame,cells?:T.Data3DTexture)=>{
 export function freeSeeds(f:Frame,head:T.Group,tissues:Tissue[],studio:boolean,cells?:T.Data3DTexture){
   const {h,width:w,height:l}=f,{v}=h,state=f.releaseView!
   const {free,focus,scoop}=state
+  if(v.kind==='acerRubrum'){
+    const selected=tissues.filter(t=>t.mesh.userData.individual===h.p.seed)
+    const chosen=selected.find(t=>t.mesh.name==='Nutlet')!
+    const active=new Set<T.Object3D>(selected.filter(t=>t.mesh.visible).map(t=>t.mesh))
+    return {active,companions:new Set<T.Object3D>(),chosen,selected,span:l,center:chosen.mesh.position.clone(),index:0,count:1,focus}
+  }
   const skin=tissues.find(t=>t.mesh.name==='Skin')
   if(skin&&scoop)bite(f,skin.mesh,cells)
   const structure=v.profile?.structure??v.kind
@@ -83,7 +90,7 @@ export function freeSeeds(f:Frame,head:T.Group,tissues:Tissue[],studio:boolean,c
   for(const o of head.children){
     if((o.name.endsWith(' group')&&hidden.has(o.name.slice(0,-6))||unit&&o.name==='Scale seed')||o.name==='Ovule'||o.name==='Chamber cavity'&&name!=='Pip')o.visible=false
     if(scoop>.08&&['Down','Recurved hairs','Inner flower group'].includes(o.name))o.visible=false
-    if(v.profile?.remnant==='axis'&&o.name.startsWith('Cone scale'))o.visible=false
+    if(v.profile?.remnant==='axis'&&(o.name.startsWith('Cone scale')||o.name==='Bract'||o.name==='Bract group'))o.visible=false
     if(v.profile?.remnant==='shed'&&['Chamber wall group','Valve','Pod lining'].includes(o.name))o.visible=false
   }
   const active=new Set<T.Object3D>(),companions=new Set<T.Object3D>()
@@ -109,7 +116,7 @@ export function freeSeeds(f:Frame,head:T.Group,tissues:Tissue[],studio:boolean,c
       travel.set(0,-1,0).applyQuaternion(seed.mesh.quaternion).multiplyScalar(w*.64*u)
       travel.y-=l*.46*u*u
     }
-    if(structure==='banksia'||!studio&&structure==='pine')travel.y*=-1
+    if(coneDirection[v.kind]==='upright'||structure==='banksia'||!studio&&structure==='pine')travel.y*=-1
     if(state.action==='burst')travel.multiplyScalar(1.56)
     // Layers of the representative pit/seed remain registered throughout.
     finish(seed,f,lead?cells:undefined)

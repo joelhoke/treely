@@ -81,7 +81,25 @@ function microrelief(a:Uint8ClampedArray,normal:HTMLCanvasElement,form:Form,seed
     const warp=noise(u,v,17,13),fuzz=noise(u,v,139,121)
     const s=u+.024*warp+.004*fuzz,t=v+.009*noise(u,v,26,9)+.002*fuzz
     let tone,h
-    if(paper){
+    if(form==='diospyrosVirginiana'){
+      // Distorted vertical fissures meet shorter, offset cross cracks.
+      // Both axes tile exactly, including the last column's offset.
+      const col=(s+.005*noise(u,v,62,34)+1)*33
+      const iCol=Math.floor(col),dx=Math.abs(col-iCol-.5)
+      const row=(t+.011*noise(u,v,69,34)+1)*26+grid[iCol%33]*1.5
+      const iRow=Math.floor(row),dy=Math.abs(row-iRow-.5)
+      const wear=grid[iCol%33+256*(iRow%26)]
+      const channel=smooth((dx-.302-.035*wear)*8.2)
+      const split=smooth((dy-.368+.022*warp)*10.8)
+      const crack=Math.max(channel,split*(.69+.31*wear))
+      const ridge=smooth((.48-Math.hypot(dx*.74,dy*.72))*4)
+      const moss=smooth((noise(s,t,42,45)+.56*fuzz-.32)*9)*(1-crack)
+      tone=.69+.43*wear+.38*fuzz+.16*ridge-.62*crack
+      h=.64*ridge-2.65*crack+.28*fuzz+.22*warp
+      a[4*i]=a[4*i]*.75+69*moss
+      a[4*i+1]=a[4*i+1]*.82+97*moss
+      a[4*i+2]=a[4*i+2]*.97+89*moss
+    }else if(paper){
       const line=noise(s,t,19,119)+.11*warp+.14*fuzz
       const scar=smooth((line-.338)*11)
       tone=1-.79*scar+.08*fuzz
@@ -90,7 +108,7 @@ function microrelief(a:Uint8ClampedArray,normal:HTMLCanvasElement,form:Form,seed
       const island=noise(s,t,24,23)+.57*noise(s,t,55,49)+.39*fuzz
       const flake=smooth((island-.198)*17)
       const scale=smooth((island+.15)*14)
-      tone=1-.14*flake-.086*scale+.08*fuzz+.1*warp
+      tone=1.04-.16*flake-.065*scale+.13*fuzz+.12*warp
       h=.45*flake+.31*scale+.24*fuzz
     }else{
       const strand=noise(u+.011*noise(u,v,13,3)+.002*warp,v,72,7)
@@ -131,7 +149,7 @@ export function finishBark(canvas:HTMLCanvasElement,p:Species,source:CanvasImage
     const center=base?.[j]??mean*1.055*(1+blend*(ratio[j]-1))
     for(let i=j;i<a.length;i+=4)a[i]=center+(a[i]-mean)*contrast
   }
-  if(['sycamore','paperBirch','birch','sequoia','redwood'].includes(f))microrelief(a,normal,f,seed)
+  if(['sycamore','paperBirch','birch','sequoia','redwood','diospyrosVirginiana'].includes(f))microrelief(a,normal,f,seed)
   c.putImageData(img,0,0)
 }
 

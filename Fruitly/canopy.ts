@@ -36,7 +36,10 @@ function exterior(f:Frame,maps:Surfaces,level:number,capacity:number){
   // Distant flower heads read as one colored mass. A petal-only draw
   // would leave the stalk bare, and individual styles are subpixel here.
   const simple=head&&level<2
-  const model=!simple&&(level||bloom)?specimen(f,maps,null,'shoot',farBloom?.25:.52,level===2):undefined
+  // A single round envelope loses both the identity and the angle of
+  // the two samaras. Keep their low-resolution blades even at a distance.
+  const cup=f.released&&f.h.v.profile?.remnant==='cup'
+  const model=!simple&&(level||bloom||cup||f.h.v.kind==='acerRubrum')?specimen(f,maps,null,'shoot',farBloom?.25:.52,level===2):undefined
   const shell=model?undefined:simple?new Mesh(maps.shape('flower head'+level,()=>new SphereGeometry(.5,level?14:8,8)),
     new MeshStandardMaterial({color:f.h.v.flower,roughness:.85})):new Mesh(maps.shape('canopy',()=>fruitBody(f,14)),
     new MeshStandardMaterial({map:maps.body.color,roughness:.57}))
@@ -65,7 +68,7 @@ function exterior(f:Frame,maps:Surfaces,level:number,capacity:number){
   const exteriorRoot=model?.head??shell!
   exteriorRoot.traverseVisible(part=>{
     if(!(part instanceof Mesh))return
-    if(farBloom&&!head&&part.name!=='Skin'&&part.name!=='Pollen disk'&&!part.name.startsWith('Petal '))return
+    if(farBloom&&!head&&part.name!=='Skin'&&part.name!=='Pollen disk'&&part.name!=='Calyx point'&&part.name!=='Calyx tube'&&!part.name.startsWith('Petal '))return
     // Flatten repeated structures, including cone scales, into the same
     // instanced draw across all visible specimens of this resolution.
     const count=part instanceof InstancedMesh?part.count:1

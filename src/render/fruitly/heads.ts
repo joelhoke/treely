@@ -39,7 +39,7 @@ function fruitlets(n:number,phase:number,seed:number){
     const dir=new T.Vector3(r*cos(a),y+.022*r*cos(11*az-7*y),r*sin(a))
     dir.add(new T.Vector3(rng()-.5,rng()-.5,rng()-.5).multiplyScalar(.044)).normalize()
     const order=-y+.48*dir.x-.39*dir.z+.2*cos(6*a+3*y)*r+.31*(rng()-.5)
-    return {dir,order,reach:.326+.026*rng(),roll:tau*rng(),tone:.55+.87*rng()}
+    return {dir,order,reach:.309+.056*rng()+.009*cos(9*a+y*5),roll:tau*rng(),tone:.55+.87*rng()}
   }).sort((a,b)=>a.order-b.order)
 }
 
@@ -60,7 +60,7 @@ function bristles(units:Fruitlet[],tuft:boolean){
     }else{
       const out=tangent.applyAxisAngle(dir,roll)
       const root=new T.Color('#71901a'),tip=new T.Color('#ffe586').lerp(new T.Color('#e47728'),.5+.5*sin(roll*5))
-      const end=.15+reach+.013+.022*sin(roll)
+      const end=.15+reach+.019+.034*sin(roll)
       hairs.strand(t=>dir.clone().multiplyScalar(.386+(end-.386)*t)
         .addScaledVector(out,.005*t+.03*(.7+.45*cos(roll*3))*t**3),.0079,root,tip,.58)
     }
@@ -90,7 +90,7 @@ function headCore(units:Fruitlet[]){
 export function sycamore(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,ball:Ball){
   const {width:w,height:l,h}=f,dry=ramp(f.progress,.58,.97)
   const flower=(1-f.shed)*f.open
-  const tint=new T.Color('#659422').lerp(new T.Color(h.v.flower),flower).lerp(new T.Color('#b28656'),dry)
+  const tint=new T.Color('#659422').lerp(new T.Color(h.v.flower),flower).lerp(new T.Color('#b7752c'),dry)
   const stem=new T.Color('#76902d').lerp(new T.Color('#826043'),dry)
   const n=close?h.v.profile!.seeds:96
   const units=fruitlets(n,h.phase,h.skinSeed),diameter=1.88/sqrt(n)
@@ -109,7 +109,7 @@ export function sycamore(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,b
     for(const {dir,reach,roll,tone} of patch){
       const axis=new T.Vector3(dir.x*w,dir.y*l,dir.z*w)
       const s=axis.length(),rot=new T.Quaternion().setFromUnitVectors(radial,axis.normalize())
-      const len=reach+.019*flare
+      const len=reach+.037*flare
       const o=add('Fruit unit',g,.15*w*dir.x,.15*l*dir.y,.15*w*dir.z,s*len,w*diameter,w*diameter,
         tint.clone().multiplyScalar(tone),0,'outer')
       o.quaternion.copy(rot);o.rotateX(roll)
@@ -133,11 +133,12 @@ type Socket={angle:number,y:number,width:number,height:number,tilt:number}
 const radius=(y:number)=>.371*pow(max(0,1-4*y*y),.36)
 function sockets(f:Frame){
   const {phase,skinSeed,v}=f.h,n=v.profile!.seeds/2
+  const serrata=v.kind==='banksia'
   const rng=randomSource(skinSeed+112)
   return Array.from({length:n},(_,i)=>{
     const y=.61*((i+.5)/n-.5)+.056*(rng()-.5)
-    return {angle:phase+i*2.399963+.46*(rng()-.5),y,tilt:(rng()-.5)*.44,
-      width:(.356+.106*rng())*(1-y*y*1.51),height:.181+.085*rng()}
+    return {angle:phase+i*2.399963+(serrata?.57:.46)*(rng()-.5),y,tilt:(rng()-.5)*(serrata?.67:.44),
+      width:(serrata?.341+.168*rng():.356+.106*rng())*(1-y*y*1.51),height:serrata?.185+.108*rng():.181+.085*rng()}
   })
 }
 
@@ -181,15 +182,17 @@ function spike(f:Frame,pockets:Socket[],close:boolean){
 // Sweep a closed cross-section from one corner of a follicle to the
 // other. The projecting edge lifts while the heel stays buried in wood.
 // Each row gives radial depth, height, lift and linear color multipliers.
-function valve(close:boolean,opening:number){
+function valve(close:boolean,opening:number,serrata:boolean){
   const section=[
     [-.52,.09,0,.19,.13,.08],[-.30,.32,0,.48,.41,.34],
     [-.07,.47,.04,.62,.61,.6],[.12,.435,.13,.69,.69,.68],
     [.285,.33,.24,.85,.84,.82],[.415,.225,.29,1.23,1.18,1.1],
     [.51,.181,.31,.61,.62,.63],[.56,.131,.32,2.26,2.23,2.11],
     [.56,.077,.32,1.53,1.62,1.65],[.492,.006,.317,.17,.16,.16],
-    [.395,.045,.30,.36,.16,.07],[.195,.108,.242,1.75,.34,.07],
-    [.016,.165,.157,4.46,.93,.14],[-.16,.178,.084,1.91,.35,.07],
+    [.395,.045,.30,.36,.16,.07],
+    serrata?[.195,.108,.242,1.22,.36,.11]:[.195,.108,.242,1.75,.34,.07],
+    serrata?[.016,.165,.157,2.14,.77,.21]:[.016,.165,.157,4.46,.93,.14],
+    serrata?[-.16,.178,.084,1.41,.43,.13]:[-.16,.178,.084,1.91,.35,.07],
     [-.35,.136,.015,.65,.14,.046],[-.47,.045,0,.22,.06,.02]
   ]
   const colors:number[]=[]
@@ -256,8 +259,30 @@ function styles(f:Frame){
   return flowers.geometry()
 }
 
+// The bent remains of the styles persist around the woody follicles.
+// Sample the same recesses as the lining, leaving a margin for each lip.
+// https://plantnet.rbgsyd.nsw.gov.au/cgi-bin/NSWfl.pl?page=nswfl&lvl=sp&name=Banksia~serrata
+function persistentStyles(f:Frame,pockets:Socket[]){
+  const rng=randomSource(f.h.skinSeed+5287)
+  const hairs=new Fibers(6,3)
+  for(let i=0;i<2500;i++){
+    const a=2.39996323*i+f.h.phase+.13*rng(),y=.98*(rng()-.5),r=radius(y)
+    if(hollowAt(pockets,f.h.aspect,a,y,r)>.001)continue
+    const x=cos(a),z=sin(a),length=.089+.116*rng(),bend=.146*(rng()-.5)
+    const curl=.022+.069*rng(),wave=6*rng()
+    const tone=new T.Color('#815e43').lerp(new T.Color('#d9d3c5'),rng()**2).multiplyScalar(.48+.61*rng())
+    hairs.strand(t=>{
+      const reach=r-.031+length*(t-.27*t**4)
+      const twist=bend*t*t+.012*sin(wave+6*t)*t
+      return new T.Vector3(reach*x-z*twist,y+curl*t*t+.011*sin(wave+9*t)*t,reach*z+x*twist)
+    },.004+.005*rng(),new T.Color('#302219'),tone,.29)
+  }
+  return hairs.geometry()
+}
+
 export function banksia(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,ball:Ball){
   const {width:w,height:l,h,opening}=f,pockets=sockets(f)
+  const serrata=h.v.kind==='banksia'
   const age=ramp(f.progress,.12,.99)
   const wood=new T.Color('#92754a').lerp(new T.Color('#58483c'),age).lerp(new T.Color('#3f4043'),opening)
   const axis=shape('spike'+close,()=>spike(f,pockets,close))
@@ -273,12 +298,20 @@ export function banksia(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,ba
     const size=.85+.15*ramp(f.progress,.36,.86)
     add('Floret scars',shape('scars',()=>stubble(f,pockets)),0,0,0,w*size,l,w*size,'#ece8da',0,'fiber')
   }
+  // B. integrifolia loses its perianth and styles before the head ripens.
+  if(serrata&&close&&f.progress>.36){
+    const spread=.65+.35*ramp(f.progress,.36,.82)
+    const tint=new T.Color('#fff4e0').lerp(new T.Color('#9da1ad'),opening)
+    add('Persistent styles',shape('persistent',()=>persistentStyles(f,pockets)),0,0,0,
+      w*spread,l,w*spread,tint,0,'fiber')
+  }
   const growth=ramp(f.progress,0,.53)
   if(!growth)return
-  const build=()=>valve(close,opening)
+  const build=()=>valve(close,serrata?opening*.47:opening,serrata)
   const lip=opening===0||opening===1?shape('valve'+close+opening,build):build()
   const socket=shape('lining'+close,()=>lining(close))
-  const surface=new T.Color('#9b7237').lerp(new T.Color('#604e43'),age).lerp(new T.Color('#595a5b'),opening)
+  const surface=new T.Color('#9b7237').lerp(new T.Color(serrata?'#b7a18d':'#604e43'),age)
+    .lerp(new T.Color(serrata?'#7e7167':'#595a5b'),opening)
   for(const [i,p] of pockets.entries()){
     const {angle:a,y,width,height,tilt}=p
     const r=radius(y),x=cos(a),z=sin(a)
@@ -292,10 +325,14 @@ export function banksia(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape,ba
       part.quaternion.copy(rot)
       return part
     }
-    const shade=surface.clone().multiplyScalar(.89+.22*sin(i*17+h.skinPhase))
+    const shade=surface.clone().multiplyScalar((serrata?.99:.89)+(serrata?.27:.22)*sin(i*17+h.skinPhase))
+    // The two valves pivot in opposite directions. The heels remain
+    // buried at the same coordinates even when adjacent sockets lag.
+    const gap=.234+.171*sin(i*31.7+h.phase)
     for(const sign of [-1,1]){
-      const half=place('Follicle lip',lip,0,0,.247,height*(1-.15*sign*opening),width,shade,0)
+      const half=place('Follicle lip',lip,0,0,serrata?.303:.247,height*(1-.15*sign*opening),width,shade,0)
       if(sign<0)half.rotateX(PI)
+      if(serrata)half.rotateZ(gap*opening*(1+sign*.23*cos(17*i)))
     }
     place('Socket lining',socket,0,0,1,height,width,'#581b07',1)
     if(!h.seeds||f.released||!(close||cut))continue

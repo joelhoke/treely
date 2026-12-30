@@ -1,6 +1,6 @@
 import {afterLanding,feedsOnTree,type ReleaseRoute} from './fruitly/release.js'
 import {clamp,smooth,randomSource,type Model,type Specimen,type Point} from './tree.js'
-import {hasFlight} from './traits.js'
+import {fruitTime,hasFlight} from './traits.js'
 import type {Display} from './reproduction.js'
 import {development} from './development.js'
 import type {Species} from './catalog.js'
@@ -28,7 +28,7 @@ export function fruitSites(model:Model,d:Display){
   // Keep an exposed spur in the sampled fruiting cohort. Ranking only
   // by light can put every ripe fruit behind the outermost foliage.
   if(!stem&&sites.length){
-    const front=sites.reduce((a,b)=>model.axes[a.branch].path[a.site][2]>model.axes[b.branch].path[b.site][2]?a:b)
+    const front=sites.find(b=>b.branch===model.harvest?.front)??sites.reduce((a,b)=>model.axes[a.branch].path[a.site][2]>model.axes[b.branch].path[b.site][2]?a:b)
     front.rank=2
   }
   sites.sort((a,b)=>b.rank-a.rank)
@@ -49,6 +49,7 @@ export function dispersalSite(s:Specimen){
     const {sites,fruitCount}=fruitSites(model,model.species.display)
     for(let j=0;j<fruitCount;j++){
       const a=sites[j],k=a.offset
+      if(s.maturity===1&&j===model.harvest?.focus&&c[k+3]){branch=a.branch;site=a.site;index=j;break}
       if(!c[k+3]||c[k+1]<s.height*(trunk?.22:.28))continue
       const score=trunk?c[k+2]-.1*Math.abs(c[k+1]-.35*s.height)+.09*Math.sin(a.az):c[k+2]
       if(score>best){branch=a.branch;site=a.site;index=j;best=score}
@@ -147,7 +148,8 @@ export function replayTiming(s:Specimen,dispersalPacing:DispersalPacing='physica
     const u=clamp((elapsed-.35)/(airborneSeconds-.35-.65))
     return elapsed+(fall.seconds-airborneSeconds)*u*u*u*(10+u*(6*u-15))
   }
-  const approachSeconds=(p.display&&p.display.bloom!=='cone'&&(s.season<.31||s.season>.705)?5.6:2.45)+(feedsOnTree(p.form)?2.25:0)
+  const clock=fruitTime(p.display,s.season)
+  const approachSeconds=(p.display&&p.display.bloom!=='cone'&&(clock<.31||clock>.705)?5.6:2.45)+(feedsOnTree(p.form)?2.25:0)
   const settleSeconds=carrier?5.8:o.route==='propagule'?2.05:defaultSettle
   const contactSeconds=approachSeconds+airborneSeconds
   const duration=contactSeconds+settleSeconds

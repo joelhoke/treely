@@ -32,10 +32,10 @@ export async function closeup(model:Model,study?:URLSearchParams){
   // Cache one independent release pose. Inspect keeps its own cut, season
   // and outcome, even when a different flower supplies the next generation.
   function release(progress:number){
-    if(!seeded||!route||route.action==='whole')return
+    if(!seeded||!route||route.action==='whole'&&seeded.v.kind!=='acerRubrum')return
     const opening=route.when==='tree'&&route.action!=='feed'
     const position=opening?6+clamp(progress/.61):route.when==='ground'&&seeded.v.profile?7:6
-    const day=dayForStage(seeded,position)
+    const day=route.action==='whole'&&progress>=1?seeded.release:dayForStage(seeded,position)
     const t=opening?clamp((progress-.61)/.39):progress
     const f=sample(seeded,day)
     const frame:Frame=opening&&position<7?f:withRelease(f,t)
@@ -61,7 +61,9 @@ export async function closeup(model:Model,study?:URLSearchParams){
     const day=illustrative&&source?dayForStage(source,position):trackedDay
     const previous=frame
     if(frame?.h!==source||frame?.day!==day)frame=source&&sample(source,day)
-    if(!frame?.attached){
+    // After an acorn drops, its empty cup is still part of the shoot.
+    // Keep the fruit itself detached and massless for flight and replay.
+    if(!frame||!frame.attached&&!(frame.released&&frame.h.v.profile?.remnant==='cup')){
       frame=undefined;sweep=undefined;plane=target=undefined
       return
     }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import * as T from 'three'
 import {smooth,hasFlight,catalog,generateTree,contactAt,releaseAt,replayParent,fruitDevelopment,bloomTransition,seasonStops,dispersalSite} from '../src/engine/index.js'
+import {fruitSeason} from '../src/engine/traits.js'
 import {floweringStage} from '../src/lifecycle.js'
 import {makeDisplay} from '../src/render/bloom.js'
 import {dispersal} from '../src/render/dispersal.js'
@@ -110,14 +111,19 @@ for(const [pacing,seed] of [['physical',42],['cinematic',42],['cinematic',179]] 
           const anchor=woodPoint(new T.Vector3(),stage,offset,time,1)
           const point=(mesh:T.Mesh<T.TubeGeometry>,at:number)=>mesh.localToWorld(mesh.geometry.parameters.path.getPoint(at))
           assert.ok(point(spur,0).distanceTo(anchor)<1e-7,species.id+' tracked spur on live branch')
-          assert.ok(point(spur,1).distanceTo(point(stalk,0))<1e-7,species.id+' stalk on tracked spur')
+          // Apricot bears laterally at knot 3 of five intervals. The last
+          // two intervals continue beyond the fruit on the same twig.
+          const fork=species.form==='prunusArmeniaca'?3/5:1
+          assert.ok(point(spur,fork).distanceTo(point(stalk,0))<1e-7,species.id+' stalk on tracked spur')
+          if(fork<1)assert.ok(point(spur,1).distanceTo(point(stalk,0))>species.display.fruitWidth,
+            species.id+' twig extends beyond the lateral attachment')
           if(fruit){
             const connection=fruit.worldToLocal(point(stalk,1))
             assert.ok(connection.length()<.49,species.id+' tracked stalk enters skin')
             if(species.form==='orange')assert.ok(connection.y>.46&&connection.y<.486,'stalk seated in orange socket')
           }
         }
-        const ripe=model.sample({maturity:1,season:.656})
+        const ripe=model.sample({maturity:1,season:fruitSeason(species.display,.656)})
         organ.update(ripe,true,0,0,-1,false)
         assert.ok(spur.visible&&stalk.visible&&organ.group.visible)
         if(fruit)assert.ok(fruit.visible)
@@ -255,7 +261,7 @@ test('each canopy fruit joins a woody spur on a live branch through wind and sea
         // it after petal drop. Solitary flowers have no side pedicel.
         const single=p.display!.bloom==='cup'||p.form==='dogwood'||p.form==='dove'
         for(const [season,time,wind] of [[.155,0,0],[.227,2.45,1],[.155,4,.5]]){
-          display.update(model.sample({maturity:1,season}),true,time,wind,-1)
+          display.update(model.sample({maturity:1,season:fruitSeason(p.display,season)}),true,time,wind,-1)
           assert.ok(flowers.count>0,p.name)
           stalk.getMatrixAt(single?0:1,m)
           const tip=new T.Vector3(0,.5,0).applyMatrix4(m)
@@ -277,7 +283,7 @@ test('each canopy fruit joins a woody spur on a live branch through wind and sea
         positions=pose
       }
       for(const [season,time,wind] of [[.39,0,0],[.656,1.24,1],[.656,3.61,.51]]){
-        const s=model.sample({maturity:1,season})
+        const s=model.sample({maturity:1,season:fruitSeason(p.display,season)})
         display.update(s,true,time,wind,-1)
         assert.ok(fruit.count>0&&wood.count>0)
         let fruitId=0,woodId=0,stemId=0
@@ -345,8 +351,8 @@ test('canopy fruit keeps species dimensions through ripening, seeking and season
     if(p.display.bloom!=='cone')assert.ok(Math.max(...developing)<Math.min(...ripe),p.name+' fruit growth')
     assert.deepEqual(measure(.88),developing,p.name+' rewind')
     assert.deepEqual(measure(1),ripe,p.name+' replay')
-    measure(1,seasonStops[1])
-    assert.deepEqual(measure(1,seasonStops[2]),ripe,p.name+' ripe season')
+    measure(1,fruitSeason(p.display,seasonStops[1]))
+    assert.deepEqual(measure(1,fruitSeason(p.display,seasonStops[2])),ripe,p.name+' ripe season')
     display.dispose()
   }
 })
@@ -355,7 +361,7 @@ test('a persistent reproductive site keeps its ovary as the petals fall and frui
   for(const p of catalog.filter(p=>p.display&&p.display.kind!=='none'&&p.display.bloom!=='cone')){
     let previous=0
     for(let i=0;i<=100;i++){
-      const state=fruitDevelopment(p,.155+.501*i/100)
+      const state=fruitDevelopment(p,fruitSeason(p.display,.155+.501*i/100))
       assert.equal(state.size,1)
       assert.ok(state.swell>=previous)
       assert.ok(state.shed<1||state.swell>0)
@@ -373,7 +379,7 @@ test('a fruit drops away from the stationary stalk before the next flower opens'
   Object.defineProperty(globalThis,'document',{value:{createElement:()=>createCanvas(512,512)},configurable:true})
   try{
     for(const p of catalog.filter(p=>p.display&&p.display.kind!=='none'&&p.display.bloom!=='cone')){
-      const tree=generateTree({species:p.id}).sample({maturity:1,season:.656})
+      const tree=generateTree({species:p.id}).sample({maturity:1,season:fruitSeason(p.display,.656)})
       const sprout=germination(p,42),organ=makeOrgan(sprout,null,tree)
       const body=['twin','float'].includes(p.origin.kind)?organ.unit:organ.fruit??organ.borne.getObjectByName('Dry fruit')!
       const stem=organ.borne.getObjectByName('Fruit stalk')!

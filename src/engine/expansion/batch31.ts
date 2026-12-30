@@ -31,7 +31,7 @@ export const batch31=[
     "Opposite leathery leaves","The long leathery blades unfold in opposite pairs.","Branches rise from the upper trunk and spread outward. A slender green propagule grows down from each developing fruit.",
     [17,12,0.68,0.31,18,4,51,0.56,0.148,0.063],["#754835","#33542c","#9fb442"],["japanese_hackberry_bark",0.88,0.85],
     origin("tidal","Queensland · tidal forest","pencil","propagule",189,0.078,0,"A long propagule settles in tidal mud before roots anchor the shoot."),
-    display("cup",8,"#c43e35",0.031,"round","#954333",0.063,0.028,"terminal",false),
+    display("cup",12,"#c43e35",0.031,"round","#954333",0.063,0.028,"terminal",false),
     "The roots of a large-leaf mangrove bend up through the mud in knee-shaped loops.",
     ["tropical.theferns.info · Bruguiera gymnorhiza","https://tropical.theferns.info/viewtropical.php?id=Bruguiera+gymnorhiza"]),
   taxon("chilopsisLinearis","Chilopsis linearis","Desert willow","Bignoniaceae","Southwestern USA and Mexico",

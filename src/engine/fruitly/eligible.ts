@@ -1,3 +1,4 @@
+import {fruitTime,type Display} from '../traits.js'
 import type {Form} from '../registry.js'
 
 // Treely also shows carriers during establishment, before Inspect is available.
@@ -7,7 +8,8 @@ export const supportsStudy=(form:Form)=>form!=='ginkgo'&&form!=='araucaria'&&for
 // Illustrative Treely dates are mapped to positions, never calendar dates.
 // At .422 a stone fruit's phase reads “Fruit set” again. Keep moving
 // forward through the expansion interval until ripening starts at .451.
-export function studyStage(phase:string,season:number,drupe=false){
+export function studyStage(phase:string,season:number,drupe=false,display?:Display){
+  season=fruitTime(display,season)
   const fraction=(start:number,end:number)=>Math.max(0,Math.min(.999,(season-start)/(end-start)))
   switch(phase){
     case 'Rest':return 0

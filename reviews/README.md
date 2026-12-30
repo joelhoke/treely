@@ -67,6 +67,10 @@ The compact WebGL benchmark measured 60 FPS rounded to the nearest frame for the
 
 ## Trees 161–408 and named varieties
 
+The [field revision](field-revision.md) covers the 44 model comparisons, the [open-grown crown measurements](open-crowns.md) and the release controls.
+
+The [first fruit and crown review](fruitly-first-release.md) lists the matched tree seeds, branch-angle measurements, maple histories and section checks for the 30 December field audit.
+
 The [expansion inventory](expansion-505.md) links each profile to its tree, fruit or cone and sources. See the [cultivar guide](cultivars.md) and the [Studio checks](../Fruitly/validation/README.md) for the branch, material, cross-section and variety tests.
 
 For a partial run, append repeated `only` parameters with the tree IDs to the visual test URL. The gallery, export and performance checks also accept this filter. For example, `?only=prunus-cerasus&only=juglans-regia` records sour cherry and English walnut. Review the 31 groups of eight in catalog order. Check growth, opening, adult foliage, bloom and applicable seasonal images. After a complete fresh capture of the 1,654 views, use `npm run plates -- --505` to copy only the new references. This keeps the first 160 trees’ images intact. The promotion script checks for missing inputs. Check for stale captures before using it.

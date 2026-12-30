@@ -89,7 +89,7 @@ test('A fractional Studio position returns to the same bloom or fruit phase in I
     for(const position of [1,1.4,2,2.75,3,3.7,4,4.2,5,5.333,6]){
       const season=seasonForStudy(p,position)
       const {phase,drupe}=fruitDevelopment(p,season)
-      assert.ok(Math.abs(studyStage(phase,season,drupe)-position)<1e-6,p.id+' '+position)
+      assert.ok(Math.abs(studyStage(phase,season,drupe,p.display)-position)<1e-6,p.id+' '+position)
     }
   }
 })

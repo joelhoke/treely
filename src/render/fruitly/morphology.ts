@@ -41,6 +41,12 @@ export function calyxPoint(u:number,v:number,phase:number,colors:number[]):[numb
   return [r*cos(angle),y,r*sin(angle)]
 }
 
+// The slightly curved suture divides two unequal apricot cheeks. Both
+// the indentation and its darker pigment use these same coordinates.
+export function apricotSeam(a:number,y:number,phase:number){
+  return Math.max(0,cos(a-phase+.5*PI-.068*sin(3.4*y+phase)))**49
+}
+
 // The two walls meet along a curved axis on a hook or a flattened pod.
 // Measure both the thickness of a valve and its longitude from this axis.
 export function podAxis(f:ContourInput,y:number){
@@ -106,6 +112,18 @@ export function contour(f:ContourInput,a:number,y:number,detail=false):[number,n
   // style bases sample this same contour and stay seated as it grows.
   const upper=Math.max(0,y),lower=Math.max(0,-y)
   switch(v.kind){
+    case 'prunusArmeniaca':{
+      const cleft=apricotSeam(a,y,phase)
+      r=pow(s,.96)*(1+.053*y-.13*cleft-.023*cleft**5+.04*sin(angle))
+      b=.5*y-.12*upper**15+.026*lower**23-.044*cleft*upper**4*s
+      break
+    }
+    case 'diospyrosVirginiana':
+      // Narrow the blossom end, keeping the stalk pole and seed seats fixed.
+      r=pow(s,.88)*(.84+.077*y+.018*cos(4*angle+.21*y))
+      b+=.034*s*s*y-.081*lower**2
+      x+=.016*s*s
+      break
     case 'prunusCerasus':
     case 'prunusSerotina':
       r=pow(s,.86)*(1+.084*y-.049*pow(Math.max(0,cos(angle)),94))
@@ -134,6 +152,10 @@ export function contour(f:ContourInput,a:number,y:number,detail=false):[number,n
       break
     case 'phoenixDactylifera':
       r*=1+.016*cos(18*angle+.65*sin(4*y+angle))+.012*sin(11*angle+5*y)
+      break
+    case 'eriobotryaJaponica':
+      r*=1-.098*y+.022*cos(5*angle+phase)*y*y
+      b+=.045*lower**19
       break
     case 'asiminaTriloba':
       x+=.097*y*y-.034

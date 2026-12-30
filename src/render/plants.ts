@@ -32,12 +32,14 @@ export function skeleton(m:Model) {
     starts.push(pos.length/3)
     const k=b.path.length-1
     let len=0
+    const cable=form==='bruguieraGymnorhiza'&&b.kind==='root'&&b.site===0
     const collar=b.order>0&&b.kind==='branch'&&b.shed>1&&b.order<3
-    const detail=!b.order||(collar||b.kind==='root'&&b.order===1)&&b.radius[0]>=Math.max(.052,.075*m.axes[0].radius[2])
+    const detail=cable||!b.order||(collar||b.kind==='root'&&b.order===1)&&b.radius[0]>=Math.max(.052,.075*m.axes[0].radius[2])
     const mapping=grain(seed,b,surface[1],surface[0]==='jolcham_oak_bark_01')
     for(let j=0;j<=k;j++){
       const prev=b.path[Math.max(0,j-1)],next=b.path[Math.min(k,j+1)]
       tangent.set(next[0]-prev[0],next[1]-prev[1],next[2]-prev[2]).normalize()
+      if(cable&&b.path[j][1]<=0)tangent.set(0,next[1]>prev[1]?1:-1,0)
       if(!j)u.set(Math.abs(tangent.x)<.9?1:0,0,Math.abs(tangent.x)<.9?0:1)
       v.crossVectors(tangent,u).normalize()
       u.crossVectors(v,tangent).normalize()
@@ -45,8 +47,17 @@ export function skeleton(m:Model) {
       for(let i=0;i<=N;i++){
         const a=TAU*i/N
         radial.copy(u).multiplyScalar(cos(a)).addScaledVector(v,sin(a))
-        const scale=1+(.035*sin(5*a+j*.38)+.016*cos(11*a+j*.51)+.008*sin(21*a+j*.84))*(b.order<2?1:.3)
+        let scale=1+(.035*sin(5*a+j*.38)+.016*cos(11*a+j*.51)+.008*sin(21*a+j*.84))*(b.order<2?1:.3)
           +(b.order===0?.23*Math.exp(-.82*j)*cos(a*7):0)
+        if(cable){
+          // Low fluted feet spread into the soft bed. Keep the outer
+          // flange level even on an inclined, asymmetrical knee.
+          const foot=1-smooth(Math.max(0,b.path[j][1])/.102)
+          const phase=1.27*b.id+j*.16
+          const fold=.23*cos(3*a+phase)+.146*sin(5*a-phase)+.093*sin(7*a+phase)
+          scale*=1+fold*.27+foot*(.58+fold*1.12)
+          radial.y*=1-foot
+        }
         const z=pos.length/3
         pos.push(radial.x*scale,radial.y*scale,radial.z*scale)
         unitNormal.copy(radial).addScaledVector(tangent,.07).normalize()
@@ -93,12 +104,24 @@ export function skeleton(m:Model) {
   }
   g.userData.stemSides=stemSides
   packBark(g,wood,m)
-  if(m.species.habit?.twig){
+  if(m.species.habit?.twig||form==='bruguieraGymnorhiza'){
     // The material carries the brighter of mature and juvenile colours.
     // Normalize the mature pigment against that same base after packing.
     const tint=g.getAttribute('barkTint')
     const [red,green,blue]=woodRatio(m.species,m.species.colors[0])
-    for(let i=0;i<tint.count;i++)tint.setXYZ(i,tint.getX(i)*red,tint.getY(i)*green,tint.getZ(i)*blue)
+    for(let i=0;i<tint.count;i++){
+      let silt=0
+      if(form==='bruguieraGymnorhiza'){
+        const axis=m.axes[meta[4*i+1]]
+        if(axis.kind==='root'&&axis.site===0)continue
+        if(axis.kind==='root'||axis.kind==='stem'){
+          const j=meta[4*i]-axis.offset,k=Math.floor(j)
+          const h=mix(axis.path[k][1],axis.path[Math.min(k+1,axis.path.length-1)][1],j-k)
+          silt=(1-smooth((h-.017)/.096))*(.44+.21*sin(23*uv[2*i]))
+        }
+      }
+      tint.setXYZ(i,tint.getX(i)*mix(red,.93,silt),tint.getY(i)*mix(green,.84,silt),tint.getZ(i)*mix(blue,.68,silt))
+    }
   }
   g.setAttribute('parentBark',parentBark)
   g.setAttribute('fork',fork)
@@ -112,6 +135,7 @@ export function skeleton(m:Model) {
 // nearby terminal shoots and a widening cone of cells toward the zenith.
 function canopyLight(m:Model) {
   const grid=new Map<number,number>(),cell=m.species.width/19
+  const absorption=sprayTint[m.treeVariety??m.species.form]?.[3]
   const key=(x:number,y:number,z:number)=>x+128*z+16384*y
   const locations=m.axes.map(b=>{
     const v=b.path[b.path.length-1]
@@ -125,7 +149,7 @@ function canopyLight(m:Model) {
       const n=grid.get(i+key(x,y,z))??0
       exposure+=n/(.53+y*y+x*x+z*z)
     }
-    return Math.max(.46,Math.exp(-.038*exposure))
+    return Math.max(absorption?.22:.46,Math.exp(-(absorption??.038)*exposure))
   })
 }
 // At atlas scale, a card can stand for several adjacent leaves or a
@@ -141,12 +165,31 @@ const spraySpan:Partial<Record<Model['species']['form'],number>>={
   grevilleaRobusta:1.4,araucariaBidwillii:1.25,podocarpusTotara:1.5,
   eucalyptusDiversicolor:1.26,eucalyptusMarginata:1.22,
 }
+// Paired shade and new-growth pigments for atlas sprays. Their local
+// exposure is sampled on the same bent branches used for export.
+const sprayTint:Record<string,[shade:string,sun:string,gain:number,absorption:number]>={
+  cedrusDeodara:['#203e38','#bbce98',1.75,.077],
+  abiesConcolor:['#214940','#bee1ce',1.96,.242],
+  piceaPungens:['#273c58','#adc1d2',1.48,.165],
+  pinusStrobus:['#143125','#91b17b',1.55,.238],
+  corylusColurna:['#244222','#aecf5c',1.57,.163],
+  juglansRegia:['#1a4d37','#c2e583',2.26,.128],
+  castaneaMollissima:['#124538','#a4c98b',1.83,.181],
+  pomegranate:['#244415','#c1dd53',1.8,.212],
+  'japanese-bloodgood':['#711327','#ff3548',2.54,.088]
+}
 function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=false,sky:number[]=[]) {
   const p=m.species,f=leafForm(p.form), rng=randomSource(m.seed+(flush?869:young?200:493))
-  const spanScale=spraySpan[p.form]??1
+  const spanScale=spraySpan[p.form]??1,leader=m.axes[0].path.at(-1)![1]
   const positions:number[]=[],normals:number[]=[],uv:number[]=[],indices:number[]=[]
   const data:number[]=[],dx:number[]=[],dy:number[]=[],colors:number[]=[],meta:number[]=[]
   const shade=new T.Color(young?'#507362':p.colors[1]),sun=new T.Color(young?'#b8cf8d':p.colors[2]), color=new T.Color()
+  const palette=young?undefined:sprayTint[m.treeVariety??p.form]
+  if(palette){shade.set(palette[0]);sun.set(palette[1])}
+  const deodar=p.form==='cedrusDeodara',fir=p.form==='abiesConcolor',spruce=p.form==='piceaPungens'
+  const walnut=p.form==='juglansRegia'&&!m.treeVariety,chestnut=p.form==='castaneaMollissima'
+  const bloodgood=m.treeVariety==='japanese-bloodgood',hazel=p.form==='corylusColurna'
+  const dense=p.form==='pomegranate'||bloodgood
   const needles=['canaryPine','rimu','sheoak','parana','dawn','douglas','redcedar','wollemi','alerce','bristle','lebanon','kauri','whitebark','blackSpruce','norfolk','yakushima','bermuda','azores','pine','spruce','sequoia','larch','cypress','redwood'].includes(f)
   const palm=['palm','kentia','chonta'].includes(f),fan=['coco','traveler'].includes(f)
   const rosette=['marginata','corn','ponytail','joshua','plumeria','cabbage'].includes(f)
@@ -214,6 +257,8 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
       let death=b.shed
       if(young)death=Math.min(death,.637+birth*.39)
       if(inner&&!scale&&!dragon && (j<n||stem))death=Math.min(death,birth+(stem?.235:b.order===1?.31:.47))
+      if(dense&&!juvenile&&inner&&!stem&&b.order>=2&&i%3!==0)death=2
+      if(!juvenile&&inner&&((bloodgood&&b.order===1&&t>.26)||(hazel&&b.order>=2&&i%3===0)))death=2
       if(stem&&needles&&j>n-3&&f!=='pine')death=2
       if(inner&&dragon)death=Math.min(death,birth+.174,.98)
       if(rosette&&inner)death=Math.min(death,birth+(stem?.137:.26))
@@ -246,6 +291,8 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
       } else {
         const hang=f==='pepper'||f==='willow'||f==='weeping'||f==='gum'&&!young
         let elev=dragon?rand(-.06,1.48):needles?rand(-.27,1.19):hang?rand(-1.41,-.3):rand(-.76,.66)
+        if(!juvenile&&deodar&&b.order>=2)elev=-.88+.39*elev-.42*along
+        if(!juvenile&&(chestnut||walnut))elev-=.24+.32*along
         if(f==='horoeka'&&young){elev=rand(-1.32,-.77);len=.51;width=.034}
         if(f==='joshua')elev=-.42+1.97*(i%57)/57
         else if(rosette)elev=stem?rand(.12,1.32):-.27+1.72*i/count
@@ -295,6 +342,19 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
           if(f==='euphrates')width*=.21+.79*smooth((birth-.19)/.39)
         }
       }
+      if(!juvenile&&!stem){
+        if(deodar){len*=1.18;width*=.52}
+        if(fir){len*=1.13;width*=1.16}
+        if(spruce){len*=.98;width*=.81}
+        if(bloodgood){len*=1.19;width*=1.11}
+        if(walnut||chestnut){len*=1.12;width*=1.02}
+        if(p.form==='pomegranate'){len*=.82;width*=.88}
+        if(hazel){len*=1.12;width*=1.14}
+      }
+      if(!juvenile&&(spruce||(fir||deodar)&&b.order<=2)){
+        const taper=1-.54*smooth((loc[1]/leader-.88)/.115)
+        len*=taper;width*=taper
+      }
       // Stagger turnover. Old interior cohorts thin as distal buds break.
       const cohort=.5+.5*sin(i*257.18+b.id*94.43)
       if(juvenile&&!transition){
@@ -334,6 +394,10 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
       air.push(1,(1-.65*p.foliage.stiffness)/(1+mass),1/(1+mass))
       const bright=clamp(baseLight+rand(-.29,.28)+.16*t-.078)
       color.copy(shade).lerp(sun,bright).multiplyScalar(rand(.73,1.18)*(sky[b.id]??1))
+      if(palette&&!juvenile){
+        const exposed=sky[b.id]??1
+        color.multiplyScalar(palette[2]*(.54+.38*exposed+.44*along))
+      }
       if(f==='horoeka'&&young)color.multiply(new T.Color('#ffd89a')).lerp(new T.Color('#bb803d'),.19)
       if((f==='clove'||f==='cinnamon'||f==='lychee')&&i>count*.95&&b.id%3===1)
         color.lerp(new T.Color(f==='clove'?'#db7671':'#b9693b'),.77)
@@ -584,6 +648,8 @@ export function palette(f:string,autumn?:[string,string]){
 // Use the same texture and normalized multipliers for the live material
 // and the GLB. A dark adult bark map alone clips the coral red channel.
 export function woodProfile(p:Model['species']):Model['species']{
+  // The texture also supplies the lighter sediment caught on knee roots.
+  if(p.form==='bruguieraGymnorhiza')return {...p,colors:['#c7b599',p.colors[1],p.colors[2]]}
   if(!p.habit?.twig)return p
   const young=new T.Color(p.habit.twig),old=new T.Color(p.colors[0])
   const base=new T.Color(Math.max(young.r,old.r),Math.max(young.g,old.g),Math.max(young.b,old.b))
@@ -595,6 +661,10 @@ function woodRatio(p:Model['species'],pigment:string):[number,number,number]{
   return [ratio(tint.r,wood.r),ratio(tint.g,wood.g),ratio(tint.b,wood.b)]
 }
 function twigPigment(p:Model['species']):[number,number,number]{
+  if(p.form==='bruguieraGymnorhiza'){
+    const [r,g,b]=woodRatio(p,p.colors[0]),young=youngBark(p.form)
+    return [r*young[0],g*young[1],b*young[2]]
+  }
   return p.habit?.twig?woodRatio(p,p.habit.twig):youngBark(p.form)
 }
 export function plant(m:Model,compact=false){

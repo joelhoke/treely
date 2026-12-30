@@ -1,6 +1,6 @@
 import {additionFields} from './additions.js'
 import type {Form} from './registry.js'
-import {display,type Display,type FruitShape} from './traits.js'
+import {display,fruitTime,type Display,type FruitShape} from './traits.js'
 export {display,type Display,type FruitShape} from './traits.js'
 export const displays:Partial<Record<Form,Display>>= {
   ...additionFields('display'),
@@ -35,7 +35,7 @@ export function reproductiveState(display:Display|undefined,maturity:number,posi
     const t=Math.max(0,Math.min(1,(x-a)/(b-a)))
     return t*t*(3-2*t)
   }
-  const adult=ramp(maturity,.55,.84),t=position%1,cone=display.bloom==='cone'
+  const adult=ramp(maturity,.55,.84),t=fruitTime(display,position%1),cone=display.bloom==='cone'
   const bloom=cone?0:adult*ramp(t,.04,.143)*(1-ramp(t,.184,.301))
   const fruit=display.kind==='none'?0:adult*(cone?.7+.3*ramp(t,.21,.55)*(1-ramp(t,.78,.99)):
     ramp(t,.219,.48)*(1-ramp(t,.705,.866)))

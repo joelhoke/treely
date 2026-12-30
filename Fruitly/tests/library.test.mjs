@@ -10,7 +10,7 @@ import {synthetic,windows,yearsNeeded} from '../../src/engine/fruitly/regional.t
 import {cropHistory,focusedMember,memberHistory,orchardSites,sampleCrop} from '../../src/engine/fruitly/crop.ts'
 import {fruitFacts,fruitFact} from '../facts/index.ts'
 import {withRelease} from '../../src/engine/fruitly/release.ts'
-import {legacySpecimen} from '../attachment.ts'
+import {legacySpecimen,treeStudy,studyOnTree} from '../attachment.ts'
 import {randomSource} from '../../src/engine/tree.ts'
 import {comparison,defaultSeason,latestHarvest,timeline} from '../season.ts'
 import {replayQuery,restoreMember,savedTree} from '../record.ts'
@@ -314,7 +314,7 @@ test('Two pods sharing a trunk node retain distinct addresses on replay',async()
   assert.equal(restoreMember(sites,m.number,0,tree),second.number)
 })
 test('The detached acorn leaves a hollow cup at the attachment',async()=>{
-  for(const key of ['oak','cork','liveOak']){
+  for(const key of ['oak','cork','liveOak','quercusMacrocarpa']){
     const h=await ripe(byKey(key))
     const release=sample(h,h.release)
     const intact=specimen(sample(h,h.ripe),maps,cut,true)
@@ -787,4 +787,96 @@ test('Berry seeds follow the parent dimensions and fit inside distinct sectors',
     }
     o.dispose()
   }
+})
+
+test('A red maple pair shares a stalk and keeps two independent slot histories on rewind',async()=>{
+  for(const seed of [31,42,1]){
+    const m=generateTree({species:'acer-rubrum',seed})
+    const {h,tree}=await treeStudy(m)
+    const sites=orchardSites(m,h.v,0),sibling=sites[tree.member+1]
+    const recipe={version,weatherVersion,variety:h.v.key,individual:h.p,season:h.c.s,position:6,tree,cut,align:'stage',secondCycle:false}
+    const restored=await studyOnTree(m,replayQuery([recipe]))
+    for(const history of [h,restored.h]){
+      const attached=specimen(sample(history,h.ripe),maps,cut,'shoot')
+      const count=seed===42?1:2
+      const wings=attached.tissues.filter(t=>t.mesh.name==='Wing')
+      assert.equal(wings.length,count)
+      assert.equal(attached.tissues.filter(t=>t.mesh.name==='Kernel').length,count)
+      assert.deepEqual(wings.map(t=>t.mesh.userData.individual),[h.p.seed,sibling.individual.seed].slice(0,count))
+      if(count===2)assert.ok(wings[0].mesh.position.x*wings[1].mesh.position.x<0)
+      const free=specimen(withRelease(sample(history,h.release),1),maps,null,true)
+      assert.equal(free.tissues.filter(t=>t.mesh.name==='Wing').length,1)
+      const back=specimen(sample(history,h.ripe),maps,cut,'shoot')
+      assert.deepEqual(back.tissues.map(t=>t.mesh.position),attached.tissues.map(t=>t.mesh.position))
+      attached.dispose();free.dispose();back.dispose()
+    }
+  }
+})
+
+test('Bur oak has projecting, tapered scales on the surviving rim',async()=>{
+  const h=await ripe(byKey('quercusMacrocarpa'))
+  for(const day of [h.ripe,h.release]){
+    const f=sample(h,day),o=specimen(f,maps,cut,false,1,true)
+    const fringe=o.tissues.filter(t=>t.mesh.name==='Rim scale')
+    assert.ok(fringe.length>=24)
+    for(const {mesh} of fringe){
+      mesh.updateMatrix()
+      const bounds=new T.Box3().setFromBufferAttribute(mesh.geometry.attributes.position).applyMatrix4(mesh.matrix)
+      assert.ok(bounds.min.y<.12*f.height)
+      assert.ok(Math.hypot(bounds.max.x-bounds.min.x,bounds.max.z-bounds.min.z)>.1*f.width)
+    }
+    o.dispose()
+  }
+})
+
+test('American persimmon carries four exposed lobes from the socket over the shoulder',async()=>{
+  const h=await ripe(byKey('diospyrosVirginiana'))
+  for(const stage of [3,4.5,6]){
+    const f=sample(h,dayForStage(h,stage)),o=specimen(f,maps,cut,true)
+    const lobes=o.tissues.filter(t=>t.mesh.name==='Calyx lobe')
+    assert.equal(lobes.length,4)
+    for(const {mesh} of lobes){
+      mesh.updateMatrix()
+      const points=mesh.geometry.attributes.position
+      const vertices=Array.from({length:points.count},(_,i)=>new T.Vector3().fromBufferAttribute(points,i).applyMatrix4(mesh.matrix))
+      assert.ok(vertices.some(v=>v.y>=.5*f.height&&Math.hypot(v.x,v.z)<.1*f.width))
+      assert.ok(vertices.some(v=>Math.hypot(v.x,v.z)>.31*f.width&&v.y>.36*f.height))
+    }
+    o.dispose()
+  }
+})
+
+test('Large-leaf mangrove flowers expose a red tube and twelve calyx points around the petals',async()=>{
+  const h=await ripe(byKey('bruguieraGymnorhiza'))
+  const o=specimen(sample(h,h.bloom),maps,null,true)
+  const cup=o.head.getObjectByName('Calyx tube')
+  assert.ok(cup&&cup.material.color.r>cup.material.color.g)
+  assert.equal(o.head.children.filter(x=>x.name==='Calyx point').length,12)
+  assert.equal(o.head.children.filter(x=>x.name.startsWith('Petal ')).length,12)
+  o.dispose()
+  const fruit=specimen(sample(h,h.ripe),maps,cut,true)
+  const sprout=fruit.head.getObjectByName('Propagule')
+  assert.ok(sprout.position.y+sprout.scale.y/2>-.5*sample(h,h.ripe).height)
+  fruit.dispose()
+})
+
+test('Pawpaw seeds are oblong, thin and separated in both rows and after release',async()=>{
+  const h=await ripe(byKey('asiminaTriloba'))
+  const ripeFrame=sample(h,h.ripe)
+  for(const depth of [0,.04]){
+    const o=specimen(ripeFrame,maps,{...cut,depth},true)
+    const seeds=o.tissues.filter(t=>t.mesh.name==='Seed coat').map(t=>t.mesh)
+    for(const [i,s] of seeds.entries()){
+      const [thin,wide,long]=s.scale.toArray().sort((a,b)=>a-b)
+      assert.ok(long>1.65*wide&&thin<.6*wide)
+      if(i>=2)assert.ok(s.position.y-seeds[i-2].position.y>s.scale.y)
+    }
+    assert.equal(seeds.length,h.seeds)
+    assert.equal(o.head.children.filter(m=>m.name==='Seed coat · section').length,h.seeds)
+    o.dispose()
+  }
+  const flight=specimen(withRelease(sample(h,h.release),1),maps,null,true)
+  const coat=flight.freed.chosen.mesh
+  assert.ok(coat.scale.y>1.65*coat.scale.x&&coat.scale.z<.6*coat.scale.x)
+  flight.dispose()
 })

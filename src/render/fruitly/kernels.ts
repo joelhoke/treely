@@ -1,12 +1,13 @@
 import * as T from 'three'
 import type {Form} from '../../engine/registry.js'
 import {ramp,type Frame} from '../../engine/fruitly/index.js'
+import {walnutShell} from './walnut.js'
 import {grid} from './geometry.js'
 import type {Add,Shape} from './anatomy.js'
 
 const {PI,cos,sin,abs,pow,max}=Math
 const kinds:Partial<Record<Form,{shell:string,inside:string,width:number,height:number,depth:number}>>={
-  juglansRegia:{shell:'#bf8745',inside:'#e6b66a',width:.65,height:.68,depth:.62},
+  juglansRegia:{shell:'#e1b888',inside:'#e6b66a',width:.65,height:.68,depth:.62},
   juglansNigra:{shell:'#66391c',inside:'#eed696',width:.63,height:.62,depth:.63},
   caryaIllinoinensis:{shell:'#9b5621',inside:'#dbac74',width:.70,height:.81,depth:.66},
   caryaOvata:{shell:'#d6ae77',inside:'#eed6a6',width:.61,height:.68,depth:.58},
@@ -29,14 +30,15 @@ export function hardShell(f:Frame,cut:boolean,close:boolean,add:Add,shape:Shape)
   const folded=walnut||hickory
   const pistachio=kind==='pistaciaVera'
   const material=new T.Color('#e4d9af').lerp(new T.Color(spec.shell),ramp(f.progress,.32,.92))
+  if(kind==='juglansRegia')material.lerp(new T.Color('#c98657'),ramp(f.progress,.52,.94)*(1-ramp(f.opening,.51,1)))
   const scale=.16+.84*ramp(f.progress,0,.73)
   const w=f.width*scale,l=f.height*scale
   const dx=spec.width*w,dy=spec.height*l,dz=spec.depth*w
-  const shell=shape('ridged shell'+close,()=>grid(close?108:32,close?74:18,(u,q)=>{
+  const shell=shape('ridged shell'+close,()=>kind==='juglansRegia'?walnutShell(f,close):grid(close?108:32,close?74:18,(u,q)=>{
     const a=2*PI*u,b=PI*(q-.5),s=cos(b),y=sin(b)
     const suture=pow(abs(cos(a)),34)*s
     const furrow=cos(13*a+1.5*sin(6*y+phase)+.51*cos(4*a+16*y))
-    const ridges=walnut?(black?.09:.036)*s*(furrow+.49*cos(27*a+7*y+3*furrow)):
+    const ridges=black?.09*s*(furrow+.49*cos(27*a+7*y+3*furrow)):
       hickory?.056*cos(4*a+.09*sin(6*y)):almond?-.07*pow(max(0,sin(28*a+2*cos(9*y))*sin(36*y)),4):0
     const taper=almond?.87+.23*y:pecan?.95+.038*y:1
     const slit=pistachio?.43*pow(max(0,sin(a)),32)*max(0,.56-.44*y):0

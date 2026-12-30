@@ -1,9 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {hasFlight,catalog,generateTree,development,dispersalSite,releaseMotion,releaseStage,releaseAt,contactAt,pointAt,seasonStops,replayTiming,
-  reproductiveState,toJSON,shedsLeaves,leafSeason} from '../src/engine/index.js'
+  reproductiveState,fruitDevelopment,replayParent,toJSON,shedsLeaves,leafSeason} from '../src/engine/index.js'
 import {fallingBody,gravity} from '../src/engine/dispersal.js'
-import {advanceGrowth,floweringStage} from '../src/lifecycle.js'
+import {fruitSeason} from '../src/engine/traits.js'
+import {studyStage} from '../src/engine/fruitly/eligible.js'
+import {advanceGrowth,floweringStage,seasonForStudy} from '../src/lifecycle.js'
 import {growthNote} from '../src/narrative.js'
 
 test('the root opening gives the bud time to emerge and rejoins normal growth without a clock jump',()=>{
@@ -221,7 +223,7 @@ test('flower and fruit phases are repeatable and separate from leaf loss and gro
     assert.ok(p.display&&p.origin&&p.refs.length>0)
     const d=p.display
     const tree=generateTree({species:p.id})
-    const [spring,summer,ripe,rest]=seasonStops.map(season=>tree.sample({maturity:1,season}))
+    const [spring,summer,ripe,rest]=seasonStops.map(time=>tree.sample({maturity:1,season:time===.947?time:fruitSeason(d,time)}))
     for(const season of seasonStops){
       const young=reproductiveState(d,.5,season)!
       assert.equal(young.fruit+young.bloom,0)
@@ -248,5 +250,29 @@ test('flower and fruit phases are repeatable and separate from leaf loss and gro
     if(p.form==='cherry')assert.ok(leafSeason(p,.155)<.07)
     if(p.form==='cacao')assert.equal(d.site,'stem')
     if(['coffee','orange','cacao'].includes(p.form))assert.equal(shedsLeaves(p.form),false)
+  }
+})
+
+test('Red maple flowers before leaf expansion and finishes fruiting before autumn',()=>{
+  const m=generateTree({species:'acer-rubrum',seed:31}),p=m.species
+  const bloom=seasonForStudy(p,1),ripe=seasonForStudy(p,6)
+  assert.ok(leafSeason(p,bloom)<.022)
+  assert.ok(bloom<ripe&&ripe<.39)
+  assert.equal(floweringStage(p,1)!.season,ripe)
+  assert.equal(fruitDevelopment(p,ripe).phase,'Mature fruit')
+  assert.equal(m.sample({maturity:1,season:ripe}).reproduction!.ripe,1)
+  for(const at of [1,1.5,2.25,3.5,4,5.5,6,4,2.25,1]){
+    const season=seasonForStudy(p,at)
+    const {phase,drupe}=fruitDevelopment(p,season)
+    assert.ok(Math.abs(studyStage(phase,season,drupe,p.display)-at)<1e-7)
+  }
+  const fall=m.sample({maturity:1,season:.656})
+  assert.equal(fall.reproduction!.fruit,0)
+  assert.equal(fruitDevelopment(p,.656).size,0)
+  assert.ok(Math.abs(replayParent(fall,releaseAt).season-ripe)<1e-8)
+  for(const key of ['japanese-bloodgood','japanese-sango-kaku']){
+    const control=generateTree({species:'acer-palmatum',treeVariety:key}).species
+    assert.equal(seasonForStudy(control,6),.656)
+    assert.equal(fruitDevelopment(control,.656).phase,'Mature fruit')
   }
 })

@@ -1,3 +1,4 @@
+import {openCrown} from './openCrown.js'
 import {growthForm} from './expansion/forms.js'
 import {selectCultivar} from './cultivars.js'
 import {axisExtension,development,fall,type Debris,type Lifecycle} from './development.js'
@@ -25,6 +26,8 @@ export interface Model {
   species:Species
   treeVariety?:string
   seed:number
+  /** Original fruit-bearing branch and replay slot, before reshaping. */
+  harvest?:{front:number,focus:number}
   axes:Branch[]
   points:number
   sample:(settings:{maturity:number,season?:number,lifecycle?:Lifecycle})=>Specimen
@@ -231,24 +234,36 @@ export function generateTree({species,seed=42,treeVariety}:{species:string,seed?
     }
   }
   if(knees){
-    // Bruguiera has basal buttresses and knee roots (AIMS, Mangroves
-    // of Queensland, p. 27). Keep each raised loop on its own cable.
+    // The cable stays below the sediment between asymmetric knees. The
+    // independent stream adds surface detail without changing bud identity.
+    const detail=randomSource(seed+0x1e45)
     for(let i=0;i<10;i++){
-      const a=i*turn+rand(-.14,.14), path=[trunk[0]]
+      const a=i*turn+rand(-.14,.14), path=[trunk[0]],girth=[1]
       let reach=D*rand(1.2,1.9)
-      path.push(plus(trunk[0],reach,a,-.02))
-      for(let j=0;j<2+i%3;j++){
-        const width=rand(.25,.45), height=rand(.29,.5)
-        reach+=rand(.32,.83)
-        const start=plus(trunk[0],reach,a+rand(-.035,.035),-.02)
-        path.push(start)
-        for(let k=1;k<=6;k++){
-          const u=k*PI/6
-          path.push(plus(start,width*(1-cos(u))*.5,a,height*sin(u)))
+      path.push(plus(trunk[0],reach,a,-.02));girth.push(1)
+      function knee(start:Point,width:number,height:number,size:number){
+        const skew=detail()-.5,turning=detail()-.5,angle=a+turning*1.35
+        const taper=size*(.76+.55*detail()),phase=detail()*PI*2,shape=.85+1.25*detail()
+        for(let k=0;k<=20;k++){
+          const t=k/20,arch=sin(PI*t),knuckle=sin(phase+11*t)
+          const along=width*(.5-.5*cos(PI*t)+arch*(.98*skew+.067*knuckle))
+          const side=arch*(.24*turning+.028*sin(phase+8*t))*size
+          const y=height*arch**shape*(1+.072*knuckle+.48*skew*(2*t-1))
+          path.push(plus(plus(start,along,angle,k===0||k===20?0:Math.max(.033,y)),side,angle+PI/2,0))
+          girth.push(taper*(1.28-.32*arch+.13*knuckle+.14*sin(phase+19*t)))
         }
+      }
+      for(let j=0;j<2+i%3;j++){
+        const width=rand(.25,.67),height=rand(.268,.62),gap=rand(.29,.91)
+        if(gap>.55&&detail()<.54){
+          knee(plus(trunk[0],reach+.12,a-.081,-.014),gap*.53,.094+.116*detail(),.72)
+        }
+        reach+=gap
+        knee(plus(trunk[0],reach,a+rand(-.088,.088),-.014),width,height,1)
         reach+=width
       }
-      axis(stem,0,'root',path,D*rand(.067,.105),rand(.13,.24),.52,1,2,.57)
+      const cable=axis(stem,0,'root',path,D*rand(.077,.109),rand(.13,.24),.52,1,2,.74)
+      cable.radius=cable.radius.map((r,j)=>r*girth[j])
     }
   }
   if(stilt){
@@ -483,6 +498,31 @@ export function generateTree({species,seed=42,treeVariety}:{species:string,seed?
       }
     }
   }
+  // Keep the sampled hornbeam scaffold (including the 47° input for
+  // total rise) and its bud addresses. Turkish hazel reaches out from
+  // the trunk first, then curves up towards the original leader tips.
+  if(p.form==='corylusColurna')for(const b of axes){
+    if(b.kind!=='branch'||b.shed<=1)continue
+    const start=b.path[0],end=b.path[b.path.length-1]
+    if(b.order===1){
+      for(let i=1;i<b.path.length-1;i++){
+        const t=i/(b.path.length-1),reach=t+.85*t*(1-t)
+        b.path[i]=b.path[i].map((v,j)=>{
+          const drift=v-mix(start[j],end[j],t)
+          return mix(start[j],end[j],j===1?t*t:reach)+drift*(.12+.32*t)
+        }) as Point
+      }
+    }else{
+      // Taper the displacement through the remaining orders. Keep every
+      // fruiting tip (and thus the ranking of saved sites) in place.
+      const fork=axes[b.parent].path[b.site],shift=delta(fork,start)
+      const remaining=p.orders+1-b.order
+      b.path=b.path.map((pt,i)=>{
+        const weight=1-i/((b.path.length-1)*remaining)
+        return [pt[0]+shift[0]*weight,pt[1]+shift[1]*weight,pt[2]+shift[2]*weight]
+      })
+    }
+  }
   // Estimate conducting area at each fork from the surviving distal shoots.
   // Blend the pipe rule with the species taper and retain the measured DBH plane.
   if(!palm&&!forked){
@@ -545,5 +585,6 @@ export function generateTree({species,seed=42,treeVariety}:{species:string,seed?
     if(b.shed<1)b.shed/=finish
   }
   const model:Model={version:modelVersion,species:p,...(treeVariety?{treeVariety}:{}),seed,axes,points,sample:({maturity,season,lifecycle})=>sample(model,maturity,season,lifecycle)}
+  openCrown(model)
   return model
 }

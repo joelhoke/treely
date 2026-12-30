@@ -1,7 +1,12 @@
+import {Fibers} from './fibers.js'
+import {apricotCup,apricotPetal} from './apricot.js'
+import {fruitingSpur,hasSpur,loquatSpray} from './spur.js'
 import {valveOffset} from './bite.js'
 import {freeSeeds} from './release.js'
 import {inspection} from '../../engine/fruitly/release.js'
 import {segmented,structures} from './anatomy.js'
+import {coneDirection} from '../../engine/fruitly/collection.js'
+import {needleSpray} from './needleSpray.js'
 import {compoundRind} from './armor.js'
 import {contour} from './morphology.js'
 import * as T from 'three'
@@ -9,7 +14,7 @@ import {clamp,mix,randomSource} from '../../engine/tree.js'
 import {pedicelLength,ramp,type Frame} from '../../engine/fruitly/index.js'
 import {citrusInterior,hasNavel,isCitrus} from './citrus.js'
 import {dressSurface} from './materials.js'
-import {petal,leaf,curve,fruitBody,appleCore,pip,stone as stoneShape,type XYZ} from './geometry.js'
+import {mangrovePoint,mangroveTube,petal,leaf,curve,fruitBody,appleCore,pip,stone as stoneShape,type XYZ} from './geometry.js'
 import {section,type Tissue,type Cut} from './cut.js'
 import type {Surfaces} from './surfaces.js'
 const {sin,cos,PI}=Math
@@ -18,7 +23,7 @@ type Surface=T.MeshStandardMaterial
 type Part=T.Mesh<T.BufferGeometry,Surface>
 // Repeated structures share draw calls. Each has an independent tracing mesh
 // so the free blade can still find air between scales and re-cut a fragment.
-const repeated=new Set(['Wing','Socket lining','Seed separator','Seed coat','Aril','Dry pulp','Spine','Cone scale','Bract','Samara','Fruit unit','Cup scale','Scale seed','Inner flower','Follicle lip','Bract pair','Floss','Chamber wall','Blue aril'])
+const repeated=new Set(['Wing','Socket lining','Seed separator','Seed coat','Aril','Dry pulp','Spine','Cone scale','Bract','Samara','Fruit unit','Cup scale','Rim scale','Scale seed','Inner flower','Follicle lip','Bract pair','Floss','Chamber wall','Blue aril'])
 const ball=(n=24)=>new T.SphereGeometry(.5,n,Math.ceil(n*.72))
 export const flowerRadius=(v:Frame['h']['v'])=>v.profile?.flowerSize??(v.kind==='cherry'?11:v.kind==='orange'?13:17)
 export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placement:boolean|'shoot',quality=1,detailed=placement!==false,batch=true){
@@ -78,7 +83,13 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   const release=studio?Math.max(detach,ramp(wilt,.91,1)):0
   hinge.position.set(.22*stem*wilt,-stem,stem*.27*(1-hang)*(1-.61*wilt))
   hinge.rotation.x=spike||pendant?-.07:-(.62+1.03*open)*(1-hang)*(1-.72*wilt)-.07
+  // A solitary Bruguiera flower hangs below its short pedicel.
+  if(v.kind==='bruguieraGymnorhiza')hinge.rotation.x=-.07-.26*(1-hang)
   hinge.rotation.z=h.skew*.33+.49*wilt
+  if(v.kind==='diospyrosVirginiana'){
+    hinge.rotation.z+=hang*(.82+.085*cos(h.phase))
+    hinge.rotation.x-=hang*.94
+  }
   head.position.y=-(apple?.322:cherry?.36:.475)*l
   head.position.x=-h.skew*.048*w
   // Put the pole of every asymmetric shell directly on the pedicel.
@@ -95,7 +106,8 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   // A single continuous stalk is exposed when a sycamore head breaks up.
   if(pendant)path.push(head.position.clone().add(new T.Vector3(0,l*.08,0)).applyEuler(hinge.rotation).add(hinge.position).toArray())
   const pedicel=curve(path,
-    (spike?w*.108:pendant?w*.018:v.kind==='prunusCerasus'?.43:profile?clamp(Math.min(v.width*.016,w*.096),.022,6):orange?1.7:apple?1.05:.52)*(.75+.25*hang),spike?1.07:.76,true)
+    (coneDirection[v.kind]?w*(coneDirection[v.kind]==='upright'?.072:.039):
+      spike?w*.108:pendant?w*.018:v.kind==='prunusCerasus'?.43:profile?clamp(Math.min(v.width*.016,w*.096),.022,6):orange?1.7:apple?1.05:.52)*(.75+.25*hang),spike?1.07:.76,true)
   if(spike){
     bark.color.set('#5a4a3e')
     const {position,uv}=pedicel.attributes,colors:number[]=[]
@@ -132,7 +144,29 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   twig.scale.set(orange?3.8:2.3,1.3,orange?3.8:2.3)
   if(profile)twig.scale.setScalar(pendant?w*.042:spike?w*.166:Math.min(v.width*.058,w*.32))
   let leafLength=0
-  if(studio&&!spike&&!pendant&&!profile?.cone&&profile?.site!=='stem'&&profile?.site!=='crown'){
+  if(studio&&coneDirection[v.kind]){
+    const spray=part('Needle spray',shape('needle spray',()=>needleSpray(v.kind,h.skinSeed,true)),
+      surface('#ffffff',{vertexColors:true}),root)
+    spray.scale.setScalar(w)
+    if(coneDirection[v.kind]==='upright')spray.rotation.z=PI
+  }
+  const onShoot=studio&&hasSpur(f)
+  if(onShoot){
+    twig.visible=false
+    leafLength=fruitingSpur(f,root,part,surface,sphere,tex.body.bump,tex.leaf)*(1-release)
+    // Keep all downstream flower and surface draws unchanged.
+    if(!pendant){rng();rng()}
+    if(v.kind==='bruguieraGymnorhiza'){
+      stalk.material=surface('#992140',{bumpMap:tex.body.bump,bumpScale:.13})
+      const a=pedicel.attributes.position
+      for(let i=0;i<a.count;i++){
+        const u=pedicel.attributes.uv.getX(i),axis=pedicel.parameters.path.getPointAt(u)
+        const tip=new T.Vector3().fromBufferAttribute(a,i).lerp(axis,-1.2-3.8*u*u)
+        a.setXYZ(i,tip.x,tip.y,tip.z)
+      }
+      pedicel.computeVertexNormals()
+    }
+  }else if(studio&&!spike&&!pendant&&!profile?.cone&&profile?.site!=='stem'&&profile?.site!=='crown'){
     const leafMat=surface('#ffffff',{map:tex.leaf,bumpMap:tex.leaf,bumpScale:.135,side:T.DoubleSide,roughness:.52,emissive:'#142008',emissiveIntensity:.5})
     const len=(cherryStem?26:profile?Math.min(v.width*.66,110):orange?51:48)*(.8+.28*rng())*(.24+.13*open+.63*ramp(t,0,.77))
     leafLength=len*.001*(1-release)
@@ -141,16 +175,6 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     if(orange||cherryStem){
       const second=part('Leaf',leaf(len*.77,len*.171,.19,true),leafMat,root)
       second.rotation.set(-.72,Math.PI+.28,.37)
-    }
-  }
-  if(release){
-    // The camera follows the falling pedicel past its attachment point.
-    // Leave the leaves and the abscission scar behind at the branch.
-    for(const o of [...root.children]){
-      if(o===twig||o.name==='Leaf'){
-        o.position.y=release**2*(stem+leafLength*1000+w)*2
-        if(release===1)o.removeFromParent()
-      }
     }
   }
   const cupOnly=!studio&&!f.releaseView&&profile?.anatomy==='nut'&&f.released
@@ -191,7 +215,19 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     texture.vertexColors=!!body.getAttribute('color')
     const shell=part('Skin',body,texture)
     shell.scale.set(w,l,w)
+    if(studio&&v.kind==='eriobotryaJaponica'&&!cuts.length&&release<1&&f.day>=h.set&&!h.reason)
+      loquatSpray(f,root,part,surface,body,texture)
     solid(shell,texture.color.clone().set(v.skin).lerp(new T.Color('#739543'),1-f.ripe),0)
+  }
+  if(release){
+    // The camera follows the falling pedicel past its attachment point.
+    // Leave the leaves and the abscission scar behind at the branch.
+    for(const o of [...root.children]){
+      if(o===twig||o.name==='Leaf'||onShoot&&o!==hinge&&o!==stalk){
+        o.position.y+=release**2*(stem+leafLength*1000+w)*2
+        if(release===1)o.removeFromParent()
+      }
+    }
   }
   if(profile){
     const finishes=new Map<string,Surface>()
@@ -214,7 +250,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
       let mat=show==='skin'?texture:hidden
       // A neighboring cone can have as many scales as the selected
       // cone. Batch both, unless a portable, non-instanced GLB is requested.
-      const repeat=!!show&&batch&&repeated.has(name)
+      const repeat=!!show&&batch&&v.kind!=='acerRubrum'&&repeated.has(name)
       if(show&&show!=='skin'){
         const k=name+show+(repeat?' batch':tint.getHexString())
         let finish=finishes.get(k)
@@ -233,14 +269,15 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
       o.visible=!!show&&!repeat
       solid(o,color,layer,!show&&g instanceof T.SphereGeometry?g.parameters.radius:undefined)
       if(repeat){
-        const list=batches.get(name)??[]
+        const key=name==='Rim scale'?name+g.id:name
+        const list=batches.get(key)??[]
         list.push(tissues[tissues.length-1])
-        batches.set(name,list)
+        batches.set(key,list)
       }
       return o
     },shape,sphere,cupOnly)
-    for(const [name,items] of batches){
-      const {geometry,material}=items[0].mesh
+    for(const items of batches.values()){
+      const {name,geometry,material}=items[0].mesh
       const copies=new T.InstancedMesh(geometry,material,items.length)
       copies.name=name+' group'
       items.forEach(({mesh,color},i)=>{
@@ -326,10 +363,11 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     }
   }
   const end=-(apple?.387:cherry?.47:navel?.43:.483)*l
-  const crown=surface('#819240',{side:T.DoubleSide})
+  const apricot=v.kind==='prunusArmeniaca'
+  const crown=surface(apricot?'#982036':'#819240',{side:T.DoubleSide})
   crown.color.lerp(new T.Color('#72532d'),Math.max(wilt,ramp(t,.04,.45)))
-  const pollen=surface(orange?'#f4c158':'#ed9e18',{roughness:.89})
-  const filament=surface('#ffedbb')
+  const pollen=surface(apricot?'#e2b746':orange?'#f4c158':'#ed9e18',{roughness:.89})
+  const filament=surface(apricot?'#fff1fb':'#ffedbb')
   const spent=Math.max(wilt,ramp(shed,.23,.87))
   filament.color.lerp(new T.Color('#a17448'),spent)
   pollen.color.lerp(new T.Color('#75401f'),spent)
@@ -344,7 +382,24 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   // no continuous skin across the pole.
   const pole=body&&!composite?new T.Vector3().fromBufferAttribute(body.attributes.position,0).multiply(new T.Vector3(w,l,w)):
     new T.Vector3(0,end,0)
-  if(apple||pome||shed<1&&petals&&!pomegranate){
+  const bruguiera=v.kind==='bruguieraGymnorhiza'
+  if(bruguiera){
+    const red=surface('#b1193d',{side:T.DoubleSide,roughness:.63,bumpMap:tex.body.bump,bumpScale:.11})
+    red.color.lerp(new T.Color('#86422b'),Math.max(wilt,t))
+    const span=mix(2*flowerSize,w*1.52,shed)
+    const tube=shape('mangrove tube'+close,()=>mangroveTube(petals,close))
+    const point=shape('mangrove point'+close,()=>mangrovePoint(close))
+    for(let i=0;i<=petals;i++){
+      const o=part(i?'Calyx point':'Calyx tube',i?point:tube,red,head,0,.5*l,0)
+      o.rotation.order='YXZ';o.rotation.x=PI
+      o.rotation.y=tau*i/petals+h.phase
+      const angle=tau*i/petals+h.phase
+      const size=i?1+.054*sin(7.7*i+angle):1
+      o.scale.set(span*size,mix(2.27*l,span,shed),span)
+      if(i)o.rotation.z=.026*sin(8.2*i)
+      solid(o,red.color,2)
+    }
+  }else if(apple||pome||shed<1&&petals&&!pomegranate){
     for(let i=0;i<5;i++){
       const blade=part('Sepal',shape('sepal'+i,()=>leaf((apple?6:4)*flowerScale*(1+.07*sin(i)),1.15*flowerScale,.22)),crown,head,0,end,0)
       blade.rotation.order='YXZ';blade.rotation.y=tau*(i+.5)/5
@@ -373,40 +428,72 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     }
   }
   if(shed<1&&petals){
+    if(apricot){
+      const cup=part('Floral cup',shape('apricot cup',apricotCup),crown,head,0,end,0)
+      cup.scale.setScalar(flowerSize*(1-shed))
+      solid(cup,crown.color,2)
+    }
     const silk=surface('#fffbfa',{side:T.DoubleSide,map:tex.petal,bumpMap:tex.petal,bumpScale:.026,roughness:.69,emissive:'#5d2d24',emissiveIntensity:.13})
     silk.color.lerp(new T.Color(v.flower),profile?.89:(.77*(1-open))+(v.key==='pearl'?.23:0))
+    if(apricot){
+      silk.color.set('#f5b7cc').lerp(new T.Color('#fffbff'),open)
+      silk.emissive.set('#302444')
+    }
+    if(bruguiera)silk.color.set('#e4a867')
     silk.color.lerp(new T.Color(h.reason==='Cold injury'?'#73452e':'#a96a39'),wilt)
     for(let i=0;i<petals;i++){
-      const a=tau*i/petals+h.phase+.06*sin(i+3)
+      const a=tau*i/petals+h.phase+(apricot?.128:.06)*sin(i+3)
       // Even the last petal of a many-petalled flower finishes its arc.
       const delay=.62*i/Math.max(1,petals-1)
       const lost=dryFlower&&i>=3?0:ramp(shed,.05+delay,.36+delay)
       if(lost>=1)continue
-      const o=part('Petal '+(i+1),petal(f,i,flowerSize*(.94+.10*cos(i*413+h.phase)),clamp(open+.045*sin(a)-wilt*(.42+.16*sin(a))),distantFlower),silk,head,0,end,0)
+      const blade=apricot?apricotPetal:petal
+      const o=part('Petal '+(i+1),blade(f,i,flowerSize*(.94+.10*cos(i*413+h.phase)),clamp(open+.045*sin(a)-wilt*(.42+.16*sin(a))),distantFlower),silk,head,0,end,0)
       o.rotation.order='YXZ';o.rotation.y=a;o.rotation.z=(.125+.036*cos(i))*open+lost*1.72
       o.position.addScaledVector(new T.Vector3(sin(a),-.18,cos(a)),(1.35*flowerScale*open+lost*flowerSize*.89))
       o.position.z+=flowerSize*.4*lost
       o.position.y-=flowerSize*lost*1.2
       o.rotation.x=.48*wilt*sin(a)
       o.scale.setScalar(1-lost**3)
+      if(bruguiera){
+        o.rotation.x+=(1.15+.11*sin(7*i))*open
+        o.scale.multiply(new T.Vector3(.23,.74,.77))
+        if(close){
+          const hairs=new Fibers(4)
+          const tip=new T.Vector3().fromBufferAttribute(o.geometry.attributes.position,o.geometry.attributes.position.count-1)
+          for(const j of [-1,0,1])hairs.strand(q=>tip.clone().add(new T.Vector3(
+            j*.062*q,-.047*q*q,.17*q*(1+.14*sin(i+j)) ).multiplyScalar(flowerSize)),
+            .011*flowerSize,new T.Color('#a16831'),new T.Color('#fff4d6'))
+          const brush=part('Corolla bristles',hairs.geometry(),surface('#ffffff',{vertexColors:true}),head)
+          brush.position.copy(o.position);brush.rotation.copy(o.rotation);brush.scale.copy(o.scale)
+        }
+      }
     }
     // A single pollen disk represents the anthers below screen resolution.
     if(distantFlower){
       const r=flowerSize*open*(1-shed)
       part('Pollen disk',sphere(6),pollen,head,0,end-r*.095,0).scale.set(r*.48,r*.26,r*.48)
     }else{
-      const n=pomegranate?63:profile?Math.max(5,Math.min(25,4*petals)):orange?26:21,budGeo=sphere(9)
+      const n=pomegranate?63:apricot?27:profile?Math.max(5,Math.min(25,4*petals)):orange?26:21,budGeo=sphere(9)
       for(let i=0;i<n;i++){
-        const a=(pomegranate?i*2.4:i*tau/n)+.1*sin(i+2),len=flowerSize*(.33+.14*sin(i*16+h.phase))
+        const a=(pomegranate||apricot?i*2.4:i*tau/n)+.1*sin(i+2)
+        const len=flowerSize*((apricot?.42:.33)+.14*sin(i*16+h.phase))
         const delay=.16*(.5+.5*sin(7*i+h.phase))
         const x=sin(a),z=cos(a),s=1-ramp(shed,.37+delay,.84+delay)
         if(!s)continue
-        const rad=flowerSize*(.12+.15*open+.05*sin(i)+(pomegranate?.112*(i%3-1)*open:0))
+        const rad=apricot?flowerSize*(.12+open*(.11+.28*(i%3)/2+.105*cos(4.53*i+h.phase))):
+          flowerSize*(.12+.15*open+.05*sin(i)+(pomegranate?.112*(i%3-1)*open:0))
         const tip:XYZ=[x*rad,-len,z*rad]
-        const rod=part('Filament',curve([[x*flowerScale,-.25*flowerScale,z*flowerScale],[x*rad*.62,-len*.59,z*rad*.62],tip],.104*flowerScale,.8),filament,head,0,end,0)
+        const base=flowerScale*(apricot?1.46:1),bend=apricot?.11*rad*sin(7*i+h.phase):0
+        const path:XYZ[]=[[x*base,(apricot?.09:-.25)*flowerScale,z*base],[x*rad*.62+z*bend,-len*.59,z*rad*.62-x*bend],tip]
+        const rod=part('Filament',curve(path,(apricot?.128:.104)*flowerScale,.8),filament,head,0,end,0)
         rod.scale.setScalar(s)
         const sac=part('Anther',budGeo,pollen,head,x*rad*s,end-len*s,z*rad*s)
         sac.scale.set(.62*s,1.25*s,.58*s).multiplyScalar(flowerScale);sac.rotation.z=.4*cos(i)
+        if(apricot){
+          sac.scale.multiply(new T.Vector3(.83,.68,.74))
+          sac.rotation.set(.81+.46*cos(i*13),a,.51*sin(i*4))
+        }
         if(pomegranate)sac.scale.multiplyScalar(.69)
       }
     }
@@ -430,7 +517,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
       }
     }
     if(remain>0){
-      const style=surface('#d4b953'),stigma=surface('#86a137')
+      const style=surface(apricot?'#fff5df':'#d4b953'),stigma=surface(apricot?'#e0c576':'#86a137')
       style.color.lerp(new T.Color('#86502a'),dry)
       stigma.color.lerp(new T.Color('#523420'),dry)
       const radius=flowerScale*.16*(1-.48*dry)
@@ -470,7 +557,23 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   }
   // The pedicel and leaves begin in the branch frame. Preserve their world
   // transforms while putting every surface in the same mm space for tracing.
-  const freed=releasing?freeSeeds(f,head,tissues,studio,cells):undefined
+  const maple=v.kind==='acerRubrum'&&separate
+  if(maple&&studio&&detach){
+    // The camera travels with just the selected half. The sibling stays
+    // in the stalk frame until its own abscission, even on reverse seeks.
+    const fixed=new T.Group()
+    fixed.position.copy(hinge.position);fixed.position.y+=detach**2*(l+w+stem)
+    fixed.rotation.set(-.07,0,h.skew*.33)
+    root.add(fixed)
+    for(const {mesh} of tissues)if(mesh.userData.individual!==h.p.seed){
+      fixed.add(mesh)
+      mesh.position.add(head.position)
+      if(detach===1)mesh.visible=false
+    }
+    if(detach===1)for(let i=tissues.length-1;i>=0;i--)
+      if(tissues[i].mesh.userData.individual!==h.p.seed)tissues.splice(i,1)
+  }
+  const freed=releasing||maple&&!studio&&f.releaseView?freeSeeds(f,head,tissues,studio,cells):undefined
   const cutRadius=(freed?.span??w)*.5
   if(studio&&inspection(f)){
     for(const part of root.children)if(part!==hinge)part.visible=false
@@ -479,15 +582,15 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     for(const part of [...root.children]){
       if(!(part instanceof T.Mesh)||!part.visible)continue
       head.attach(part)
-      solid(part,part===stalk?'#d3b270':part===twig?'#b69862':'#b6d065',9)
+      solid(part,part===stalk?'#d3b270':part.name==='Leaf'?'#b6d065':'#b69862',9)
     }
   }
   const clipping=cuts.length?section(head,tissues,cutRadius,h.phase,cuts,cells?{cells,halfHeight:freed?cutRadius:l*.5,swell:f.swell,
-    pomegranate,
+    pomegranate,pinkNavel:v.key==='orange-cara-cara',pawpaw:v.kind==='asiminaTriloba',
     stain:v.kind==='peach'?ramp(t,.52,.93)*(v.key==='redhaven'?1:.4):0}:undefined):null
   const updateCut=clipping?.update??(()=>{})
   const center=()=>{const a=new T.Vector3(0,petals?end*(.84+.57*(1-open))*(1-ramp(shed,.6,1)):0,0);if(freed)a.lerp(freed.center,freed.focus);return head.localToWorld(a)}
-  const reach=v.kind==='corylusColurna'?w*(1.48+.12*f.opening):profile?.opening==='valves'?w*(1+.63*f.opening):w
+  const reach=v.kind==='acerRubrum'&&separate?l*1.48:v.kind==='corylusColurna'?w*(1.48+.12*f.opening):profile?.opening==='valves'?w*(1+.63*f.opening):w
   const frameSpan=Math.max(reach,profile?0:apple?13:11,w,structure==='mangrove'?l*(1+3.9*ramp(t,.09,.93)):v.kind==='cashew'?l*1.4:l,(petals?1-ramp(shed,.50,1):0)*flowerSize*(1.49+.99*open),
     cherry&&studio?stem*(.81-(dryFlower?.235*wilt:0))+.66*l:0)*.001
   const span=freed?mix(frameSpan,freed.span*.001,freed.focus):frameSpan
@@ -501,6 +604,6 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     root.removeFromParent()
   }
   const contact=freed?[...freed.active] as Part[]:tissues.filter(t=>t.layer===0||['Nut shell','Scale seed','Seed coat','Floss','Aril','Blue aril'].includes(t.mesh.name)&&!!separate).map(t=>t.mesh)
-  return {root,head,contact,cutRadius,freed,landingSkin,visible,span,center,socketDiameter:w*.001,stem:stem*.001,leafLength,stemTilt,updateCut,moveCut:clipping?.move,dispose,tissues}
+  return {root,head,contact,cutRadius,freed,landingSkin,visible,span,center,spurWeight:onShoot?1-release:0,socketDiameter:w*.001,stem:stem*.001,leafLength,stemTilt,updateCut,moveCut:clipping?.move,dispose,tissues}
 }
 export type Study=ReturnType<typeof specimen>

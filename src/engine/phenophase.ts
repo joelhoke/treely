@@ -1,6 +1,6 @@
 import {fruitTraits,studyNote} from './fruitly/collection.js'
 import {feedsAfterLanding,feedsOnTree} from './fruitly/release.js'
-import {enclosedFlowers,hasFlight} from './traits.js'
+import {fruitTime,fruitSeason,enclosedFlowers,hasFlight} from './traits.js'
 import {mix,smooth,type Specimen} from './tree.js'
 import type {Species} from './catalog.js'
 import {reproductiveState} from './reproduction.js'
@@ -35,6 +35,7 @@ export type BloomRenewal=ReturnType<ReturnType<typeof bloomTransition>['renewal'
  * canopy. Stages are illustrative, normalized phenology, never calendar dates. */
 export function fruitDevelopment(p:Species,season:number){
   const f=p.form,d=p.display
+  season=fruitTime(d,season)
   if(d?.kind==='none')return {
     size:ramp(season,.04,.143)*(1-ramp(season,.184,.301)),shed:ramp(season,.183,.277),swell:0,ripe:0,
     phase:season<.04||season>=.301?'Rest':season<.184?'Bloom':'Flower fall',
@@ -108,8 +109,9 @@ export function fruitDevelopment(p:Species,season:number){
  * before release. Restore the chosen season as the parent fades. */
 export function replayParent(s:Specimen,t:number):Specimen{
   const p=s.model.species
-  if(!hasFlight(s.origin)||!p.display||s.season>=.647&&s.season<=.705)return s
-  const next=s.season>.705?1.656:.656
+  const clock=fruitTime(p.display,s.season)
+  if(!hasFlight(s.origin)||!p.display||clock>=.647&&clock<=.705)return s
+  const next=fruitSeason(p.display,.656)+(clock>.705?1:0)
   // When starting at fruit set, let the lens reach the woody capsule
   // before it opens. An earlier start still needs the full bloom cycle.
   const open=['traveler','silkFloss','sandbox','banksia'].includes(p.form)&&s.season>=.31&&s.season<.52

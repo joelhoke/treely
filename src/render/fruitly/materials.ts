@@ -87,7 +87,7 @@ export const jewelGLSL=`
 // Keep the baked map underneath for the canopy and GLB.
 const peelGLSL=`
   varying vec3 fruitPoint;
-  uniform float radiusMM, swell, ripeness, lenticel;
+  uniform float radiusMM, swell, ripeness, lenticel, waxBloom, down;
   #ifdef FALLEN_FRUIT
     uniform vec4 bruise;
   #endif
@@ -154,7 +154,8 @@ const reliefGLSL=`
     height+=.008*bloomWax+.003*textureGrain;
     albedo=mix(albedo,vec3(.85,.49,.18),dotMask*(.035+.16*pore.b));
     roughnessFactor=.32+.065*wax+.046*ripple+.067*dotMask-.052*ripeness+.091*bloomWax;
-    sheen=1.;
+    roughnessFactor+=.24*waxBloom;
+    sheen=1.-.59*waxBloom;
     reach=radiusMM*.28;
     diffusion=.5;
   #elif defined(APPLE)
@@ -214,6 +215,45 @@ const reliefGLSL=`
     roughnessFactor+=.21*torn+.13*fine;
     sheen=.26;
     diffusion=.21;
+  #elif defined(WALNUT_COAT)
+    vec4 seamField=grainAt(P*vec3(1.34,.62,1.34)+.003*pebble.ara);
+    float fissure=1.-smoothstep(.014,.196,seamField.g+.032*fine);
+    float crease=smoothstep(.12,.56,seamField.b)*fissure;
+    float pore=1.-smoothstep(.035,.205,pebble.r+.068*fine);
+    height=.068*wax+.019*fine-.055*crease-.037*pore+.009*textureGrain;
+    albedo*=.98+.24*wax+.17*fine+.13*textureGrain-.39*crease-.28*pore;
+    roughnessFactor=.72+.17*ripple+.094*fine;
+    sheen=.08;diffusion=.065;
+  #elif defined(WALNUT_HULL)
+    vec4 pore=grainAt(P*6.3);
+    float fleck=1.-smoothstep(.036,.176,pore.r+.035*textureGrain);
+    albedo*=.98+.33*wax+.17*ripple+.22*fine+.185*textureGrain;
+    albedo=mix(albedo,vec3(.84,.69,.38),fleck*.93);
+    float rot=smoothstep(.46,.92,albedo.r/(albedo.g+.002)-.41);
+    albedo*=1.+rot*(.76*ripple-.45*textureGrain+.31*speck);
+    albedo*=1.-.68*smoothstep(.87,1.07,pore.b+.39*speck)*fleck;
+    height=.06*wax+.056*ripple-.071*fleck+.013*textureGrain+rot*(.24*ripple+.051*fine);
+    roughnessFactor=.57+.13*wax+.08*fine;
+    sheen=.27;diffusion=.11;
+  #elif defined(PAWPAW_COAT)
+    vec4 mottles=grainAt(P*vec3(2.2,1.13,2.2));
+    float stripe=grainAt(P*vec3(12.,2.5,12.)+.48*mottles.a).g;
+    float edge=smoothstep(.53,.97,mottles.a+.23*stripe);
+    albedo*=.78+.34*stripe+.31*wax;
+    albedo+=vec3(.072,.027,.005)*edge;
+    height=.023*mottles.a+.012*stripe+.002*fine;
+    roughnessFactor=.162+.072*edge+.078*fine;sheen=1.57;diffusion=.07;
+  #elif defined(HAZEL_SHELL)
+    vec4 fibers=grainAt(P*vec3(18.,1.25,18.)+.049*mottle.ara);
+    float groove=1.-smoothstep(.047,.18,fibers.g+.11*fine);
+    float fleck=smoothstep(.68,.93,pebble.a+.27*fine);
+    height=.023*fibers.a-.017*groove+.005*fine;
+    albedo*=.78+.42*fibers.a-.36*groove+.23*textureGrain+.31*wax-.52*fleck;
+    roughnessFactor=.54+.17*fine;sheen=.26;diffusion=.11;
+  #elif defined(CONE_RESIN)
+    height=.016*wax+.006*fine;
+    albedo*=.96+.19*ripple+.06*textureGrain;
+    roughnessFactor=.21+.07*fine;sheen=1.13;diffusion=.41;
   #elif defined(NUT_COAT)
     vec4 striae=grainAt(P*vec3(12.8,1.04,12.8)+.26*pebble.g);
     float line=1.-smoothstep(.044,.177,striae.g+.11*fine);
@@ -249,7 +289,9 @@ const reliefGLSL=`
     height=.011*ripple+.016*nap+.005*textureGrain+.012*filament;
     albedo*=.94+.14*ripple+.11*fine+.2*nap;
     albedo+=vec3(.13,.087,.048)*(.29+.4*nap+.51*filament);
-    sheen=.18;roughnessFactor=.86+.08*nap+.064*filament;diffusion=.39;
+    sheen=.18+.34*down;
+    roughnessFactor=.86-.39*down+.08*nap+.064*filament;
+    diffusion=.39;
   #elif defined(CELL_RIND)
     float pit=1.-smoothstep(.075,.24,dust.r+.19*speck);
     height=.054*ripple-.039*pit+.017*textureGrain;
@@ -321,7 +363,7 @@ const reliefGLSL=`
     // microslope and gloss together. These stay fixed through growth.
     vec4 blushField=grainAt(P*.72);
     float mottling=(blushField.a-.5)*.67+.32*wax+.23*ripple;
-    albedo*=max(.61,1.+.39*mottling+.12*fine+.086*textureGrain);
+    albedo*=max(.61,1.+(.39-.17*down)*mottling+.12*fine+.086*textureGrain);
     roughnessFactor=clamp(roughnessFactor+.083*mottling+.036*textureGrain,.18,.98);
     height+=.015*mottling+.003*textureGrain;
   #endif
@@ -408,7 +450,13 @@ export function dressSurface(material:T.MeshStandardMaterial,f:Frame,cells:T.Dat
   const v=f.h.v
   const finish=v.profile?.surface
   const split=part==='Split edge'||!inner&&!part&&f.releaseView?.action==='split'&&f.releaseView.scoop>0
-  const special=part==='Split edge'&&v.kind==='pomegranate'?'TORN_RIND':
+  const special=v.kind==='diospyrosVirginiana'&&(part==='Calyx lobe'||part==='Persistent style')?'SKIN_WOOD':
+    v.kind==='asiminaTriloba'&&part==='Seed coat'?'PAWPAW_COAT':
+    part==='Cone scale resin'?'CONE_RESIN':
+    v.kind==='corylusColurna'&&part==='Nut shell'?'HAZEL_SHELL':
+    v.kind==='juglansRegia'&&part==='Nut shell'?'WALNUT_COAT':
+    v.kind==='juglansRegia'&&part==='Valve'?'WALNUT_HULL':
+    part==='Split edge'&&v.kind==='pomegranate'?'TORN_RIND':
     part==='Bite'||part==='Split edge'?'BITE':part==='Calyx'&&v.kind==='pomegranate'?'SKIN_WOOD':
     (part==='Partition'||part==='Pulp chamber')&&v.kind==='pomegranate'?'MEMBRANE':
     part==='Seed wing'?'SKIN_SILK':
@@ -426,6 +474,7 @@ export function dressSurface(material:T.MeshStandardMaterial,f:Frame,cells:T.Dat
   material.onBeforeCompile=s=>{
     if(bruise)s.uniforms.bruise={value:bruise}
     Object.assign(s.uniforms,{cells:{value:cells},phase:{value:inner?f.h.phase:f.h.skinPhase},radiusMM:{value:f.width*.5},
+      waxBloom:{value:v.kind==='diospyrosVirginiana'?1:0},down:{value:v.kind==='prunusArmeniaca'&&part===''?1:0},
       swell:{value:f.swell},ripeness:{value:f.ripe},lenticel:{value:v.key==='granny'?1.17:v.kind==='pyrusPyrifolia'?1.34:russet?.82:1}})
     s.vertexShader=(split?'attribute vec3 closed;\n':'')+'varying vec3 fruitPoint;\n'+
       s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfruitPoint='+(split?'closed':'position')+'*2.;')

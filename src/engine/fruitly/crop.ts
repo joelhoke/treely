@@ -59,12 +59,36 @@ export function focusedMember(model:Model,sites:Member[]){
 export function siteIndividual({individual:p,light,index}:Member,cohort:number){
   return cohort?atSite(p.seed,p.cycle+cohort,light,index):p
 }
+// A red maple node has two independent fruit histories. A paired view
+// references the other slot, without adding a third member or point load.
+function sister(sites:Member[],here:Member){
+  const other=sites[here.number+(here.index===0?1:-1)]
+  return other?.site===here.site&&other.cluster===here.cluster&&other.index!==here.index?other:undefined
+}
+export function pairedSamara(h:History,sites?:Member[],member=0):History{
+  if(h.v.kind!=='acerRubrum')return h
+  const here=sites?.[member]
+  const other=here&&sites&&sister(sites,here)
+  if(sites&&!other)return h
+  // Studio specimens without a tree address use adjacent even/odd seeds.
+  // Reopening either half gives the same pair without another random draw.
+  const slot=here?.index??(h.p.seed&1)
+  const p=other?.individual??individual((h.p.seed^1)>>>0,h.p.cycle)
+  return {...h,samara:{slot,other:develop(h.v,h.c,p)}}
+}
 export function cropHistory(sites:Member[],v:Variety,c:Climate){
-  const runs=sites.map(({individual:p})=>develop(v,c,p))
+  const runs:History[]=sites.map(({individual:p})=>develop(v,c,p))
   const next:History[]=[]
   for(let i=1;i<cohorts(v);i++){
     const offset=cohortOffset(c,i)
     for(const site of sites)next.push(develop(v,c,siteIndividual(site,i),offset))
+  }
+  if(v.kind==='acerRubrum'){
+    const original=runs.slice()
+    for(const [i,m] of sites.entries()){
+      const other=sister(sites,m)
+      if(other)runs[i]={...original[i],samara:{slot:m.index,other:original[other.number]}}
+    }
   }
   return {runs,next,sites}
 }

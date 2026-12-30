@@ -119,6 +119,14 @@ export const tissueGLSL=`
    vec3 amber=mix(tissue,vec3(1.,.57,.14),.39);
    vec3 tint=tissue*(pigment+.033*mid)+amber*transmission;
    tint*=vec3(1.13,.98,.34)+vec3(.19,.31,.08)*(1.-smoothstep(.11,.81,r));
+   // The generic orange transmission suppresses most of the blue
+   // channel. Retain the pink component of Cara Cara juice instead.
+   #ifdef PINK_NAVEL
+     vec3 coral=mix(tissue,vec3(1.,.42,.27),.38);
+     tint=(tissue*(pigment+.06*mid)+coral*transmission)*vec3(1.58,.97,1.07);
+     slope*=1.33;
+     gloss*=1.21;
+   #endif
    return lightSection(tint,slope*juice,gloss*juice,.34);
  }
 
@@ -204,6 +212,12 @@ export const tissueGLSL=`
      relief+=.011*bundle-.006*pit;
      relief+=(pome?.018:.008)*cell+.011*vein-.014*ray+.005*fine;
      gloss=pome?.32:.65;diffusion=pome?.16:.28;
+     #ifdef PAWPAW
+       float fold=grainAt(local*3.7+cloud).a-.5;
+       c*=vec3(1.08,.84,.44)*(1.+.34*fold+.39*cloud);
+       relief+=.039*fold+.013*cell;
+       gloss=.91;
+     #endif
      if(stain>0.){
        // Pigment feathers outward along individual fibers of peach flesh.
        float pitDistance=length(p*vec3(1.,.83,1.18));

@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {fruitTraits} from '../engine/fruitly/collection.js'
+import {coneDirection,fruitTraits} from '../engine/fruitly/collection.js'
+import {needleSpray} from './fruitly/needleSpray.js'
 import {reproductiveAttachment} from '../engine/dispersal.js'
 import {hasFlight,smooth,fruitDevelopment,type BloomRenewal,type Specimen} from '../engine/index.js'
 import {fruitGeometry,dressFruit,organTextures,thinSurface,type OrganTextures} from './fruit.js'
@@ -89,7 +90,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   }
   const insertionLength=holder&&d?d.fruitLength*(form==='cherry'?.408:.45):insertion
   const dry=holder&&d
-  const upright=['lebanon','redcedar','wollemi','magnolia','tulip','spathodea','banksia'].includes(form)
+  const upright=coneDirection[p.form]==='upright'||['lebanon','redcedar','wollemi','magnolia','tulip','spathodea','banksia'].includes(form)
   const attachment=pine?joint.clone().add(new V(-.018,.085,0)):joint.clone()
   // A dispersal unit still enclosed by a fruit starts inside its wall.
   // Retain the original attachment for the older open dry fruit studies.
@@ -111,18 +112,21 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   // Build wood up to a short fruit stalk. The endpoints are shared in
   // tree coordinates, so neither resizing nor wind can open a gap.
   const leafy=!!(carrier||prop||o.kind==='acorn'||d)
-  const stemLength=form==='sausage'?1.04:form==='peach'?.009:form==='cherry'?.026:form==='pear'?.03:
+  const apricot=form==='prunusArmeniaca'
+  const coneWidth=coneDirection[p.form]&&d?d.fruitWidth:0
+  const stemLength=coneWidth&&upright?.065*coneWidth:apricot?.0032:form==='sausage'?1.04:form==='peach'?.009:form==='cherry'?.026:form==='pear'?.03:
     form==='apple'?.023:form==='cacao'?.016:form==='sycamore'&&d?d.fruitWidth*.84:Math.min(.053,Math.max(.008,size*.28))
   const fork=attachment.clone().add(new V(-.42*stemLength,(upright?-1:1)*stemLength,-.27*stemLength))
+  if(apricot)fork.set(attachment.x+stemLength,attachment.y+.42*stemLength,attachment.z)
   if(form==='sycamore')fork.set(attachment.x-.13*stemLength,attachment.y+stemLength,attachment.z)
   if(form==='sausage')fork.set(base.x,attachment.y+stemLength,base.z+.09)
   const control=fork.clone().lerp(attachment,.54)
   control.x+=stemLength*.068
   const petiole=new T.QuadraticBezierCurve3(fork,control,attachment)
   // The flare should stay narrower than the socket even on tiny drupes.
-  const thickness=form==='zelkova'?.00031:pine?.0045:form==='cherry'?.00049:form==='banksia'?.0041:
+  const thickness=coneWidth?coneWidth*(upright?.072:.039):form==='zelkova'?.00031:pine?.0045:form==='cherry'?.00049:form==='banksia'?.0041:
     Math.min(.0044,(d?.fruitWidth||size)*.042,Math.max(.00068,.019*size))
-  const stem=part(borne,new T.TubeGeometry(petiole,24,thickness,9,false),form==='banksia'?'#645141':'#77813c')
+  const stem=part(borne,new T.TubeGeometry(petiole,24,thickness,9,false),apricot?'#642c18':coneWidth||form==='banksia'?'#645141':'#77813c')
   stem.name='Fruit stalk'
   // A flared insertion and a dark collar at each end of the pedicel.
   const stemPos=stem.geometry.getAttribute('position'),stalkTint:number[]=[]
@@ -159,7 +163,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   // on the extension keep the attachment legible against distant foliage.
   const branch=s.model.axes[site.branch]
   const joints:T.Mesh[]=[]
-  const woodRadius=Math.min(Math.max(.067*size,pine?.008:.0026),.013)
+  const woodRadius=coneWidth?.092*coneWidth:apricot?.096*size:Math.min(Math.max(.067*size,pine?.008:.0026),.013)
   const direction=new V(),up=new V(0,1,0),lower=new V(),upper=new V()
   if(branch.kind==='branch'){
     for(let i=0;i<site.site;i++){
@@ -174,17 +178,37 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     arch.x-=Math.min(.042,.078*clearance)
     arch.y+=.071*clearance
     const elbow=fork.clone().add(new V(-Math.min(.25*clearance,.74*size),.093*size,-Math.min(.28*clearance,.36*size)))
-    const twig=new T.CatmullRomCurve3([base,arch,elbow,fork])
-    const shaft=new T.TubeGeometry(twig,32,woodRadius,10,false)
+    const path=[base,arch,elbow,fork]
+    if(apricot){
+      elbow.copy(fork).add(new V(.32*size,1.42*size,-.18*size))
+      arch.lerp(elbow,.36)
+      // Continue the twig behind the small spur. The bearing joint stays
+      // fixed at the fourth knot through wind, growth and reverse playback.
+      path.push(fork.clone().add(new V(.062*size,-.37*size,-.14*size)),
+        fork.clone().add(new V(-.26*size,-1.53*size,-.81*size)))
+    }
+    const twig=new T.CatmullRomCurve3(path)
+    const steps=apricot?168:32,sides=apricot?22:10
+    const shaft=new T.TubeGeometry(twig,steps,woodRadius,sides,false)
+    const pigments:number[]=[]
     const a=shaft.getAttribute('position'),uv=shaft.getAttribute('uv'),point=new V(),center=new V()
-    for(let i=0;i<=32;i++){
-      const u=i/32
+    for(let i=0;i<=steps;i++){
+      const u=i/steps
       twig.getPointAt(u,center)
-      for(let j=0;j<=10;j++){
-        const k=i*11+j
-        point.fromBufferAttribute(a,k).lerp(center,.55*u)
+      for(let j=0;j<=sides;j++){
+        const k=i*(sides+1)+j,angle=2*pi*j/sides
+        let taper=.55*u
+        if(apricot){
+          const fold=Math.sin(9*u+5*angle)+.52*Math.sin(52*u-3*angle)
+          const grain=Math.sin(86*u+3.7*Math.cos(11*u+5*angle))*.11+.05*Math.sin(7*angle+251*u)
+          const fleck=Math.max(0,Math.cos(18*angle+74*u)*Math.cos(143*u))**7
+          taper=.24*u+.04*fold+.29*grain
+          const tone=.88+.173*fold+grain*1.6+.53*fleck
+          pigments.push(tone,tone*.84+.46*fleck,tone*.94+.49*fleck)
+        }
+        point.fromBufferAttribute(a,k).lerp(center,taper)
         a.setXYZ(k,point.x,point.y,point.z)
-        uv.setXY(k,j/10,u*5)
+        uv.setXY(k,j/sides,u*5)
       }
     }
     const wood=part(borne,shaft,bark?'#ba9e7b':p.colors[0])
@@ -192,9 +216,31 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     const collar=part(borne,new T.SphereGeometry(.49*woodRadius,12,9),p.colors[0])
     collar.position.copy(fork);collar.material.map=bark
     wood.name='Fruiting spur'
-    if(leafy&&p.display?.site!=='stem'&&form!=='palm'){
+    if(apricot){
+      // A short knotted fruiting spur on last year's red-brown wood.
+      shaft.setAttribute('color',new T.Float32BufferAttribute(pigments,3))
+      shaft.computeVertexNormals()
+      wood.material.vertexColors=true
+      wood.material.roughness=.49
+      for(const [i,t] of [.501,.628,.711,.827].entries()){
+        const base=twig.getPoint(t),side=i%2?-1:1
+        const bud=part(borne,new T.SphereGeometry(woodRadius*(i===2?.62:.47),14,10),p.colors[0])
+        bud.position.copy(base).addScaledVector(new V(.67*side,.1,.39),woodRadius)
+        bud.material.map=bark
+        bud.scale.y=1.51
+        bud.rotation.z=.56*side
+        bud.name='Spur bud'
+      }
+    }
+    if(coneWidth){
+      const spray=part(borne,needleSpray(form,s.model.seed),'#ffffff')
+      spray.name='Needle spray'
+      spray.material.vertexColors=true
+      spray.position.copy(fork);spray.scale.setScalar(coneWidth)
+      supportLeaves.push(spray)
+    }else if(leafy&&p.display?.site!=='stem'&&form!=='palm'){
       for(const side of [-1,1]){
-        const base=twig.getPoint(prop?.55:side<0?.64:.86)
+        const base=twig.getPoint(apricot?(side<0?.366:.27):prop?.55:side<0?.64:.86)
         const length=Math.min(p.leafLength,size*(['nere','fever'].includes(form)?.81:1.71))
         const width=length*p.leafWidth/p.leafLength
         const skin=new T.PlaneGeometry(width,length,5,12).translate(0,length/2,0)
@@ -299,7 +345,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   let releaseSpan=Math.max(size,carrier?.fruitWidth??0)
   if(o.kind==='twin')releaseSpan=5.4*L
   if(vessel){
-    blossom?.update(.656)
+    blossom?.update(d?.ripeSeason??.656)
     const bounds=new T.Box3().setFromObject(vessel,true).expandByPoint(start)
     const extent=bounds.getSize(new V())
     releaseSpan=Math.max(releaseSpan,extent.x,extent.y,extent.z)
@@ -332,7 +378,8 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     if(blossom)blossom.group.visible=carrying
     for(const leaf of supportLeaves){
       leaf.visible=leaves&&carrying
-      const flush=phase&&['flame','kowhai','coral','yulan','judas','ipe','orchid'].includes(form)?smooth((sample.season-.18)/.13):phase&&['cherry','peach','apple','pear'].includes(form)?smooth((sample.season-.12)/.18):1
+      if(coneWidth)continue
+      const flush=phase&&['prunusArmeniaca','acerRubrum','flame','kowhai','coral','yulan','judas','ipe','orchid'].includes(form)?smooth((sample.season-.18)/.13):phase&&['cherry','peach','apple','pear'].includes(form)?smooth((sample.season-.12)/.18):1
       const growth=smooth((flush-.14)/.86)
       leaf.visible=leaf.visible&&growth>0
       leaf.scale.setScalar(growth)
@@ -399,6 +446,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
       root.position.copy(attachment)
       if(blossom&&body)root.quaternion.copy(body.quaternion)
       else root.rotation.set(0,0,upright?pi:0)
+      if(apricot&&phase)root.rotateZ(-1.13*phase.shed)
       const dropping=renewal&&renewal.progress<=.5
       // Give the open petals clearance from the stalk. Ease back onto
       // the fruit axis as they fall, including when scrubbing backwards.

@@ -8,7 +8,7 @@ import {flip,sectionLimit,sweepCut,sweepDuration,type Slice} from './slice.js'
 import style from './studio.css?inline'
 import {latestHarvest,playbackTimeline as timeline,playbackFrame,defaultSeason,comparison} from './season.js'
 import {compatibleModel,replayQuery,savedCuts,savedTree,treeViewQuery,type StudyRecord} from './record.js'
-import {legacySpecimen,treeStudy} from './attachment.js'
+import {legacySpecimen,studyPair,treeStudy} from './attachment.js'
 import {btn,icon,layout,pane} from './layout.js'
 import {View,homePose,lifecyclePose,orbitTo,type Lighting,type Pose} from './view.js'
 import {LeafSway} from './sway.js'
@@ -143,7 +143,7 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
  }
  function build(i:number){
    const env=climate(v,seasons[i])
-   runs[i]=develop(v,env,single,cohortOffset(env,later))
+   runs[i]=studyPair(develop(v,env,single,cohortOffset(env,later)),origin,host)
  }
  function options(i:number){
    const s=seasons[i]
