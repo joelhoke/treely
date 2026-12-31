@@ -7,6 +7,30 @@ const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu','--fo
 const baseURL=process.argv[2]||'http://127.0.0.1:5173'
 mkdirSync('.cache/atlas-review',{recursive:true})
 const errors=[]
+// Switching species can invalidate the prepared tree before its first frame.
+// The idle quality step may then resize without rerendering the shadow map.
+async function checkFirstFrame(page){
+  const result=await page.evaluate(async()=>{
+    const {createTreeRenderer}=await import('/src/render/index.ts')
+    const {generateTree}=await import('/src/engine/index.ts')
+    const canvas=document.createElement('canvas')
+    canvas.style.cssText='position:fixed;left:-400px;width:320px;height:180px'
+    document.body.append(canvas)
+    const renderer=createTreeRenderer(canvas,{preloadSpecies:'pinus-pinea'})
+    try{
+      await renderer.ready
+      await renderer.prepareInitial(generateTree({species:'pinus-pinea'}))
+      const s=generateTree({species:'ginkgo-biloba'}).sample({maturity:1})
+      const opts={setting:'terrarium',wind:0}
+      renderer.draw(s,opts)
+      await renderer.whenReady()
+      renderer.draw(s,{...opts,quality:1.46})
+      const gl=canvas.getContext('webgl2')
+      return {viewport:[...gl.getParameter(gl.VIEWPORT)],buffer:[0,0,canvas.width,canvas.height]}
+    }finally{renderer.dispose();canvas.remove()}
+  })
+  assert.deepEqual(result.viewport,result.buffer)
+}
 async function checkGlobeMotion(page,reduced){
   const pin=page.locator('.pin.current')
   const position=()=>pin.evaluate(el=>new Promise(resolve=>requestAnimationFrame(()=>resolve(el.getBoundingClientRect().left))))
@@ -94,6 +118,15 @@ try{
     assert.equal(await page.locator('.card').count(),totals.species)
     assert.equal(await page.getAttribute('#gridView','aria-pressed'),'true')
     assert.equal(assets.length,0)
+    await page.waitForFunction(()=>document.querySelector('.card[aria-current=true] img')?.naturalWidth)
+    assert.ok(await page.locator('.card img[src]').count()<totals.species/4,'Only nearby rows should fetch thumbnails')
+    await page.locator('.card').last().scrollIntoViewIfNeeded()
+    await page.waitForFunction(()=>Array.from(document.querySelectorAll('.card img')).at(-1).naturalWidth)
+    await page.locator('.card[aria-current=true]').scrollIntoViewIfNeeded()
+    await filter('Flowers & fruit')
+    await page.waitForFunction(()=>document.querySelector('.card:not([hidden]) img')?.currentSrc.endsWith('-bloom.webp'))
+    await filter('All species')
+    await page.waitForFunction(()=>document.querySelector('.card[aria-current=true] img')?.currentSrc.endsWith('acer-saccharum.webp'))
     if(!mobile){
       const counts=await page.evaluate(async()=>{
         const {catalog,cultivarsFor,shedsLeaves,isConifer}=await import('/src/engine/index.ts')
@@ -123,7 +156,7 @@ try{
           // Force the full image inventory only during this explicit asset check.
           await Promise.all(cards.filter(c=>!c.hidden).map(c=>{
             const img=c.querySelector('img')
-            img.loading='eager'
+            if(img.getAttribute('src')!==img.dataset.src)img.src=img.dataset.src
             return img.decode()
           }))
           counts.push([buttons[i].textContent,cards.filter(c=>!c.hidden).length])
@@ -219,6 +252,7 @@ try{
     })
     await page.waitForSelector('#figKey',{state:'hidden'})
     assert.match(await page.innerText('#fruitPhase'),/Mature fruit/)
+    if(!mobile)await checkFirstFrame(page)
     console.log(width,'globe, filters, keyboard, location selection and Inspect passed')
     await page.close()
   }

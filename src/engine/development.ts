@@ -26,6 +26,7 @@ export function leafSeason(p:Species,t:number){
   return t-delay*ramp(t,0,.155)*(1-ramp(t,.155,.31))
 }
 export function flushDelay(form:string){
+  if(form==='chilopsisLinearis')return -.06
   if(form==='acerRubrum')return .155
   if(['prunusArmeniaca','prunusDomestica','prunusMume','prunusCerasus','prunusAmygdalus','prunusSalicina'].includes(form))return .096
   form=growthForm(form)

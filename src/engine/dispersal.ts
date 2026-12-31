@@ -113,7 +113,7 @@ export function reproductiveAttachment(s:Specimen){
   const wing=['wing','twin','double','samara','cotton'].includes(o.kind)
   const carrier=carrierFor(p)
   const size=!hasFlight(o)?p.display!.fruitLength||p.display!.diameter*.24:carrier?.fruitLength??L*(o.kind==='twin'?5.4:o.kind==='samara'?4.24:wing?2.9:1)
-  const clearance=p.display?.site==='stem'?site.radius+.64*p.display.fruitWidth:
+  const clearance=p.form==='chilopsisLinearis'?.09:p.display?.site==='stem'?site.radius+.64*p.display.fruitWidth:
     Math.max(['dawn','douglas','wollemi','lebanon','alerce','redcedar'].includes(p.form)?p.height*.032:0,size*.86,site.radius*1.85,p.leafLength*(p.form==='pine'?2.41:p.form==='palm'?.5:1.64),
     p.display?Math.min(.53,p.width*.046)+.52*size:0)
   const holder=p.display&&!carrier?p.display:undefined

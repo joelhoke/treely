@@ -320,7 +320,8 @@ export function germination(p:Species,seed:number,bark?:ParentBark,timber?:T.Buf
     const water=v.water/L
     const e=v.extension/L,base=prop?0:floater?Math.max(rest.base,water+.27*rest.base):rest.base
     const arch=sin(PI*v.rise)*lean,hook=lift?arch:.34*arch
-    const drop=lift?clamp((m-.108)/.043):0
+    // Hold the coat on the shoot until the folded seed leaves emerge.
+    const drop=lift?clamp((m-.122)/.029):0
     const r=shootRadius(s)/L,rootRadius=.68*r*smooth(v.root*4)
     const split=upper?smooth((m-(floater?.052:.008))/.047)*(p.form==='avocado'?.49:pit?.31:.16):0
     if(upper&&inside){
@@ -349,7 +350,7 @@ export function germination(p:Species,seed:number,bark?:ParentBark,timber?:T.Buf
         // Peel away from the axis, accelerate under gravity, then tumble
         // about the centre. The lower rim follows the soil as it rocks.
         shellCenter.set(-.5,0,0).applyQuaternion(shell.quaternion).add(shell.position)
-        const peel=smooth(drop/.39),flight=clamp((drop-.2)/.8)
+        const peel=smooth(drop/.39)
         const roll=smooth((m-.151)/.023),rock=sin(roll*PI*2)*(1-roll)
         shellCenter.x-=.64*peel+.67*drop+.18*roll
         shellCenter.z-=drop*(.4+.27*curl)
@@ -357,7 +358,7 @@ export function germination(p:Species,seed:number,bark?:ParentBark,timber?:T.Buf
           rest.angle-1.36+1.36*drop+.23*sin(PI*drop)+.14*rock)
         pivot.set(-.5,0,0).applyQuaternion(shell.quaternion)
         const floor=support(shell.quaternion,shell.scale)+pivot.y
-        shellCenter.y=mix(shellCenter.y+.2*sin(PI*drop),floor,flight*flight)+.073*Math.abs(rock)
+        shellCenter.y=mix(shellCenter.y,floor,drop*drop)+.073*Math.abs(rock)
         shell.position.copy(shellCenter).sub(pivot)
       }
     }else if(!prop){
@@ -403,8 +404,8 @@ export function germination(p:Species,seed:number,bark?:ParentBark,timber?:T.Buf
     for(let i=0;i<n;i++){
       const leaf=leaves[i],cot=i<cotyledons,j=cot?i:i-cotyledons
       const {delay,roll}=unfurl[i]
-      const start=cot?(lift?.112:.086):cotyledons?.128:prop?.096:.083
-      const opening=smooth((m-start-delay*.52-(cot?.001:.014)*j)/(cot?.031:.046))
+      const start=cot?(lift?.099:.086):cotyledons?.128:prop?.096:.083
+      const opening=smooth((m-start-delay*.52-(cot?.001:.014)*j)/(cot?(lift?.043:.031):.046))
       const spent=smooth((m-(cot?.165:palm?.211:.202)-.008*(j%4))/.056)
       leaf.visible=foliage&&opening>0&&spent<1
       if(!leaf.visible)continue

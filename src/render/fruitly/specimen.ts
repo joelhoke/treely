@@ -1,4 +1,5 @@
 import {Fibers} from './fibers.js'
+import {willowTrumpet} from '../desertWillow.js'
 import {apricotCup,apricotPetal} from './apricot.js'
 import {fruitingSpur,hasSpur,loquatSpray} from './spur.js'
 import {valveOffset} from './bite.js'
@@ -60,7 +61,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     const m=new T.MeshStandardMaterial({color,roughness:.68,...opts})
     materials.add(m);return m
   }
-  function part(name:string,g:T.BufferGeometry,m:Surface,parent=head,x=0,y=0,z=0){
+  function part(name:string,g:T.BufferGeometry,m:Surface,parent:T.Object3D=head,x=0,y=0,z=0){
     const o=new T.Mesh(g,m);o.name=name;o.position.set(x,y,z)
     parent.add(o);geometries.add(g)
     return o
@@ -383,6 +384,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
   const pole=body&&!composite?new T.Vector3().fromBufferAttribute(body.attributes.position,0).multiply(new T.Vector3(w,l,w)):
     new T.Vector3(0,end,0)
   const bruguiera=v.kind==='bruguieraGymnorhiza'
+  const willow=v.kind==='chilopsisLinearis'
   if(bruguiera){
     const red=surface('#b1193d',{side:T.DoubleSide,roughness:.63,bumpMap:tex.body.bump,bumpScale:.11})
     red.color.lerp(new T.Color('#86422b'),Math.max(wilt,t))
@@ -441,7 +443,27 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     }
     if(bruguiera)silk.color.set('#e4a867')
     silk.color.lerp(new T.Color(h.reason==='Cold injury'?'#73452e':'#a96a39'),wilt)
-    for(let i=0;i<petals;i++){
+    if(willow){
+      // The corolla detaches as one piece. Its four stamens are borne
+      // on the inside of the tube, leaving the style on the ovary.
+      const lost=dryFlower?0:ramp(shed,.08,.97)
+      if(lost<1){
+        silk.map=null
+        silk.vertexColors=true
+        silk.color.set('#ffffff').lerp(new T.Color('#975f49'),wilt)
+        const bell=part('Trumpet',willowTrumpet(distantFlower?'distant':close?'study':'canopy',clamp(open-.52*wilt)),silk,head,0,end,0)
+        bell.rotation.x=PI+lost*.6
+        bell.scale.setScalar(2*flowerSize*(1-lost**3))
+        bell.position.y-=flowerSize*1.2*lost
+        bell.position.z+=flowerSize*.4*lost
+        if(!distantFlower)for(const side of [-1,1])for(const pair of [0,1]){
+          const x=side*(.055+.05*pair),y=.51-.11*pair,z=-.104+.04*pair
+          const path:XYZ[]=[[x,.26,z],[x,.36,z*.65],[x*.74,y,z*.8]]
+          part('Filament',curve(path,.005,.8),filament,bell)
+          part('Anther',sphere(9),pollen,bell,...path[2]).scale.set(.014,.022,.011)
+        }
+      }
+    }else for(let i=0;i<petals;i++){
       const a=tau*i/petals+h.phase+(apricot?.128:.06)*sin(i+3)
       // Even the last petal of a many-petalled flower finishes its arc.
       const delay=.62*i/Math.max(1,petals-1)
@@ -470,10 +492,10 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
       }
     }
     // A single pollen disk represents the anthers below screen resolution.
-    if(distantFlower){
+    if(distantFlower&&!willow){
       const r=flowerSize*open*(1-shed)
       part('Pollen disk',sphere(6),pollen,head,0,end-r*.095,0).scale.set(r*.48,r*.26,r*.48)
-    }else{
+    }else if(!willow){
       const n=pomegranate?63:apricot?27:profile?Math.max(5,Math.min(25,4*petals)):orange?26:21,budGeo=sphere(9)
       for(let i=0;i<n;i++){
         const a=(pomegranate||apricot?i*2.4:i*tau/n)+.1*sin(i+2)
@@ -532,7 +554,7 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
       }
       for(let i=0;i<(keep?5:1);i++){
         const a=i*tau/5+.22*sin(h.phase+i),x=sin(a),z=cos(a)
-        const length=flowerSize*.45*(1-dry*(keep?.84:.62))*(1+.12*cos(7*i+h.phase))
+        const length=flowerSize*(willow?1.07:.45)*(1-dry*(keep?.84:.62))*(1+.12*cos(7*i+h.phase))
         const spread=flowerScale*(1-.48*dry),curl=length*.45*dry
         const point=(u:number):XYZ=>[
           x*spread*u+z*curl*u*u,
@@ -589,7 +611,12 @@ export function specimen(f:Frame,tex:Surfaces,cut:Cut|readonly Cut[]|null,placem
     pomegranate,pinkNavel:v.key==='orange-cara-cara',pawpaw:v.kind==='asiminaTriloba',
     stain:v.kind==='peach'?ramp(t,.52,.93)*(v.key==='redhaven'?1:.4):0}:undefined):null
   const updateCut=clipping?.update??(()=>{})
-  const center=()=>{const a=new T.Vector3(0,petals?end*(.84+.57*(1-open))*(1-ramp(shed,.6,1)):0,0);if(freed)a.lerp(freed.center,freed.focus);return head.localToWorld(a)}
+  const center=()=>{
+    const a=new T.Vector3(0,petals?end*(.84+.57*(1-open))*(1-ramp(shed,.6,1)):0,0)
+    if(willow)a.y-=flowerSize*.70*(1-ramp(shed,0,.9))
+    if(freed)a.lerp(freed.center,freed.focus)
+    return head.localToWorld(a)
+  }
   const reach=v.kind==='acerRubrum'&&separate?l*1.48:v.kind==='corylusColurna'?w*(1.48+.12*f.opening):profile?.opening==='valves'?w*(1+.63*f.opening):w
   const frameSpan=Math.max(reach,profile?0:apple?13:11,w,structure==='mangrove'?l*(1+3.9*ramp(t,.09,.93)):v.kind==='cashew'?l*1.4:l,(petals?1-ramp(shed,.50,1):0)*flowerSize*(1.49+.99*open),
     cherry&&studio?stem*(.81-(dryFlower?.235*wilt:0))+.66*l:0)*.001

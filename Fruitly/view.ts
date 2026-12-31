@@ -57,7 +57,7 @@ export class View {
   private maps?:Surfaces
   private surfaceKey=''
   private key=''
-  private ratio=1
+  private ratio=0
   private length=1
   private readonly frameCenter=new T.Vector3()
   private readonly detailCenter=new T.Vector3()
@@ -122,7 +122,14 @@ export class View {
       }else return
       e.preventDefault()
     })
-    this.observer=new ResizeObserver(()=>{if(this.input)this.display(this.input)})
+    this.observer=new ResizeObserver(()=>{
+      // The observer also fires on registration, after the first draw.
+      const view=this.camera.view
+      if(view&&view.width===host.clientWidth&&view.height===host.clientHeight&&
+        view.fullHeight===this.framing.clientHeight&&view.offsetY===-this.framing.offsetTop&&
+        this.gpu.getPixelRatio()===Math.min(devicePixelRatio,1.8))return
+      this.refit()
+    })
     this.observer.observe(host)
     this.observer.observe(this.framing)
   }
@@ -284,11 +291,11 @@ export class View {
   }
   focusCut(cut:Cut){this.look(this.cutDirection(cut),this.pose.zoom)}
   zoom(n:number){this.setPose({...this.pose,zoom:T.MathUtils.clamp(this.pose.zoom*n,.18,4)});this.sync(this.pose)}
-  display(input:Input,pose?:Pose,direction?:Direction){
+  display(input:Input,pose?:Pose|Cut,direction?:Direction){
     const prior=this.input
     this.input=input
     if(this.disposed)return
-    if(pose)this.pose=pose
+    if(pose&&'direction' in pose)this.pose=pose
     const {frame:f,cuts}=input
     const w=this.host.clientWidth,b=this.host.clientHeight,fitHeight=this.framing.clientHeight
     if(!w||!b||!fitHeight)return
@@ -342,6 +349,8 @@ export class View {
     // An upright terminal spike carries its stalk below the seed chambers.
     const upright=coneDirection[f.h.v.kind]==='upright'||f.h.v.kind==='banksia',vertical=upright?-1:1
     study.root.rotation.z=(upright?Math.PI:0)-.12+this.breeze*Math.sin(this.clock)*.024
+    // Resolve the section's bearing on the finished specimen before fitting the camera.
+    if(pose&&'tilt' in pose)this.pose={direction:this.cutDirection(pose).normalize(),zoom:1}
     if(!study.visible)target.set(.002,0,0)
     else{
       target.copy(study.center())
@@ -371,15 +380,22 @@ export class View {
     old?.dispose()
   }
   private ruler(){
-    this.ratio=2*Math.tan(this.camera.fov*Math.PI/360)*this.length*this.pose.zoom/Math.max(1,this.framing.clientHeight)
+    const ratio=2*Math.tan(this.camera.fov*Math.PI/360)*this.length*this.pose.zoom/Math.max(1,this.framing.clientHeight)
+    if(ratio===this.ratio)return
+    this.ratio=ratio
     const units=this.ratio*65
     const scale=[.0005,.001,.002,.005,.01,.02,.05,.1,.2,.5,1,2,5,10,20].filter(x=>x<=units).pop()??.0005
     const ruler=this.host.querySelector<HTMLElement>('.scale')!
-    ruler.style.width=scale/this.ratio+'px';ruler.textContent=scale>=1?scale+' m':String(+(1000*scale).toFixed(1))+' mm'
+    ruler.style.width=scale/this.ratio+'px'
+    const label=scale>=1?scale+' m':String(+(1000*scale).toFixed(1))+' mm'
+    if(ruler.textContent!==label)ruler.textContent=label
   }
-  wind(time:number,strength:number){
+  wind(time:number,strength:number,redraw=true){
     this.clock=time;this.breeze=strength
-    if(this.input)this.display(this.input)
+    if(redraw)this.refit()
+  }
+  refit(pose?:Pose){
+    if(this.input)this.display(this.input,pose)
   }
   async glb(info:Record<string,unknown>){
     if(!this.input||!this.study)throw Error('Wait for the specimen to load')

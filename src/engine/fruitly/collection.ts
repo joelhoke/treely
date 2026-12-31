@@ -333,7 +333,7 @@ export const fruitTraits:Partial<Record<Form,Trait>>={
   avicenniaMarina:fruit('propagule','plate','grain','whole',1,93,14,'#bedb89'),
   excoecariaAgallocha:fruit('capsule','ribbed','grain','burst',3,112,20,'#ab8049',{valves:3}),
   bruguieraGymnorhiza:fruit('propagule','pear','grain','whole',1,208,28,'#acd184',{structure:'mangrove'}),
-  chilopsisLinearis:fruit('capsule','tube','wood','valves',23,101,45,'#bb8658',{valves:2}),
+  chilopsisLinearis:fruit('capsule','tube','wood','valves',23,101,45,'#bb8658',{valves:2,cue:'The ovary lengthens into a slender hanging capsule that splits to release winged seeds.'}),
   fouquieriaColumnaris:fruit('capsule','oval','fibre','valves',6,76,23,'#e2c698',{valves:3}),
   burseraMicrophylla:fruit('capsule','oval','grain','valves',1,104,29,'#93472a',{valves:3}),
   dracaenaDraco:fruit('berry','round','wax','tree',1,152,34,'#ee9c43')

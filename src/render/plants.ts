@@ -6,7 +6,7 @@ import {makeOrgan,type ShootFruit} from './organ.js'
 import {makeDisplay} from './bloom.js'
 import * as T from 'three'
 import {germination} from './germination.js'
-import { leafSeason, shedsLeaves, randomSource, clamp, smooth, mix, type BloomRenewal, type Model, type Specimen } from '../engine/index.js'
+import { leafSeason, shedsLeaves, randomSource, clamp, smooth, mix, type BloomRenewal, type Branch, type Model, type Specimen } from '../engine/index.js'
 import {axisExtension} from '../engine/development.js'
 import {barkBase,grainStrength,surfaces,trunkSurface} from './bark.js'
 import {sides,type Timber} from './junction.js'
@@ -18,7 +18,6 @@ const {PI,cos,sin}=Math
 const TAU=2*PI
 const V=T.Vector3
 const attr=(a:number[],n:number)=>new T.Float32BufferAttribute(a,n)
-const inst=(a:number[],n:number)=>new T.InstancedBufferAttribute(new Float32Array(a),n)
 export function skeleton(m:Model) {
   const pos:number[]=[],normal:number[]=[],uv:number[]=[],meta:number[]=[],indices:number[]=[]
   const starts:number[]=[],bark:number[]=[]
@@ -164,6 +163,7 @@ const spraySpan:Partial<Record<Model['species']['form'],number>>={
   acerPseudoplatanus:1.35,dacryodesEdulis:1.4,pistaciaChinensis:1.3,
   grevilleaRobusta:1.4,araucariaBidwillii:1.25,podocarpusTotara:1.5,
   eucalyptusDiversicolor:1.26,eucalyptusMarginata:1.22,
+  chilopsisLinearis:.81,
 }
 // Paired shade and new-growth pigments for atlas sprays. Their local
 // exposure is sampled on the same bent branches used for export.
@@ -176,13 +176,13 @@ const sprayTint:Record<string,[shade:string,sun:string,gain:number,absorption:nu
   juglansRegia:['#1a4d37','#c2e583',2.26,.128],
   castaneaMollissima:['#124538','#a4c98b',1.83,.181],
   pomegranate:['#244415','#c1dd53',1.8,.212],
+  chilopsisLinearis:['#244c3c','#83ba73',1.5,.132],
   'japanese-bloodgood':['#711327','#ff3548',2.54,.088]
 }
 function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=false,sky:number[]=[]) {
   const p=m.species,f=leafForm(p.form), rng=randomSource(m.seed+(flush?869:young?200:493))
   const spanScale=spraySpan[p.form]??1,leader=m.axes[0].path.at(-1)![1]
   const positions:number[]=[],normals:number[]=[],uv:number[]=[],indices:number[]=[]
-  const data:number[]=[],dx:number[]=[],dy:number[]=[],colors:number[]=[],meta:number[]=[]
   const shade=new T.Color(young?'#507362':p.colors[1]),sun=new T.Color(young?'#b8cf8d':p.colors[2]), color=new T.Color()
   const palette=young?undefined:sprayTint[m.treeVariety??p.form]
   if(palette){shade.set(palette[0]);sun.set(palette[1])}
@@ -195,6 +195,7 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
   const rosette=['marginata','corn','ponytail','joshua','plumeria','cabbage'].includes(f)
   const bold=['breadfruit','trumpet','fernTree','fiddle','rubber','umbrella','money','horoeka'].includes(f)
   const dragon=f==='dragon',scale=f==='araucaria'
+  const needleScale=['dawn','douglas','redcedar','wollemi','alerce','lebanon','kauri'].includes(f)
   // A lamina bends along its length. The petiole is its local origin.
   const rows=fan?14:p.foliage.droop>.3?10:palm||dragon||['fiddle','plumeria','rubber'].includes(f)?6:f==='ginkgo'&&!compact?4:2
   const aspect=p.leafWidth/p.leafLength
@@ -213,11 +214,11 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
   const x=new V(),y=new V(),tangent=new V()
   const rand=(a:number,b:number)=>a+(b-a)*rng()
   const nterm=m.axes.filter(b=>b.order===p.orders).length
-  const air:number[]=[],wind=prevailing(m.seed)
+  const wind=prevailing(m.seed)
   // Occupancy is measured in a small 3D grid of actual blade centres.
   // Test the preceding insertion and the tip cell to avoid piling a
   // whole whorl onto one stalk. Do not consume architectural randomness.
-  const density=new Map<number,number>(),cells:number[]=[]
+  const density=new Map<number,number>()
   const side=Math.max(p.width/32,.5*p.leafLength)
   function cell(x:number,y:number,z:number){
     return Math.floor(x/side)+256*Math.floor(z/side)+65536*Math.floor(y/side)
@@ -225,9 +226,14 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
   const neighbors: {base:T.Vector3,tip:T.Vector3}[]=[]
   const up=new V(0,1,0),blade=new V(),previousTip=new V(),previousBase=new V()
   const copies=clamp(Math.round(72500/Math.max(nterm,1)),10,45)
+  const factor=clamp((p.width/55)/Math.sqrt(p.leafWidth*p.leafLength)*Math.sqrt(2350/Math.max(nterm,2200)),1,5.7)
+  const span=factor*(f==='khejri'?2.82:f==='paloVerde'?1.93:f==='tabaquillo'?1.64:f==='sweetgum'?1.69:f==='sycamore'?1.32:f==='kapok'?1.7:f==='willow'?.76:f==='maple'?1.25:f==='ginkgo'?1.25:f==='baobab'?.84:1)
+  // Count sprays before consuming any randomness. A single canopy can
+  // contain over 100,000 instances, so write directly into the GPU buffers.
+  const sprays:{b:Branch,juvenile:boolean,inner:boolean,transition:boolean,count:number}[]=[]
+  let capacity=0
   for(const b of m.axes){
     if(b.kind==='root'||((palm||fan) && b.kind!=='frond'))continue
-    neighbors.length=0
     const n=b.path.length-1, juvenile=b.shed<2&&!palm&&!fan
     const inner=b.order<p.orders && !juvenile
     if(flush&&(juvenile||!inner||b.order===0||b.order>2||b.buds[0]>.68))continue
@@ -237,10 +243,20 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
     if(transition&&young)continue
     if(!young&&juvenile&&!transition&&(f==='pine'||f==='gum'||f==='mountainAsh'||f==='euphrates'||f==='bottle'||f==='blackwood'))continue
     if(!young&&f==='pine' && b.order===0)continue
-    const whorl=f==='macadamia'?3:dragon?64:f==='ginkgo'?4:['clove','cinnamon','pohutukawa','queens','blackMangrove','bigleaf','jellyfish','rainbow','ipe','japanese','ohia','jabuticaba','sausage','maple','mangrove','dogwood','horse','olive','pomegranate','coffee','spathodea'].includes(f)?2:1
     const stem=b.order===0
     const count=fan?1:rosette?(stem?n*4:f==='plumeria'?21:f==='corn'?31:f==='ponytail'?92:61):bold?(stem?n*3:inner?11:14):flush?(b.order===1?224:78):juvenileNeedle?(stem?n*93:juvenile?160:98):transition?33:stem?n*10:palm?158:scale?(b.order===1?180:84):dragon?64:
       juvenile?56:inner?b.order===1?68:20:copies
+    sprays.push({b,juvenile,inner,transition,count})
+    capacity+=count
+  }
+  const data=new Float32Array(4*capacity),meta=new Float32Array(4*capacity)
+  const dx=new Float32Array(3*capacity),dy=new Float32Array(3*capacity)
+  const colors=new Float32Array(3*capacity),air=new Float32Array(3*capacity),cells=new Float64Array(capacity)
+  const whorl=f==='macadamia'?3:dragon?64:f==='ginkgo'?4:['clove','cinnamon','pohutukawa','queens','blackMangrove','bigleaf','jellyfish','rainbow','ipe','japanese','ohia','jabuticaba','sausage','maple','mangrove','dogwood','horse','olive','pomegranate','coffee','spathodea'].includes(f)?2:1
+  let instances=0
+  for(const {b,juvenile,inner,transition,count} of sprays){
+    const n=b.path.length-1,stem=b.order===0
+    neighbors.length=0
     const facing=rand(0,TAU)
     const baseLight=clamp(.17+.37*b.light+rand(-.18,.28))
     for(let i=0;i<count;i++){
@@ -250,7 +266,7 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
       const along=f==='ginkgo'&&!stem?(group+.81)/Math.ceil(count/whorl):t
       const j=clamp(Math.ceil(along*n),1,n), at=clamp(along*n-j+1)
       const loc=b.path[j],pre=b.path[j-1]
-      tangent.set(loc[0]-pre[0],loc[1]-pre[1],loc[2]-pre[2]).normalize()
+      if(fan||palm||scale||needles)tangent.set(loc[0]-pre[0],loc[1]-pre[1],loc[2]-pre[2]).normalize()
       const angle=facing+group*(whorl===2?PI/2:2.39996)+i%whorl*TAU/whorl
       let len=p.leafLength, width=p.leafWidth
       const birth=b.buds[j]+b.duration*(.14+.58*at)
@@ -296,7 +312,7 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
         if(f==='horoeka'&&young){elev=rand(-1.32,-.77);len=.51;width=.034}
         if(f==='joshua')elev=-.42+1.97*(i%57)/57
         else if(rosette)elev=stem?rand(.12,1.32):-.27+1.72*i/count
-        if(['fiddle','rubber'].includes(f))elev=rand(-.25,.7)
+        if(f==='fiddle'||f==='rubber')elev=rand(-.25,.7)
         if(f==='ginkgo')elev=rand(.18,1.12)
         y.set(cos(angle)*cos(elev),sin(elev),sin(angle)*cos(elev))
         if(needles)y.addScaledVector(tangent,juvenileNeedle?.98:f==='pine'?1.05:.59).normalize()
@@ -319,7 +335,7 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
           if(f==='parana'){len=.83;width=.55}
           if(f==='bristle'||f==='yakushima'||f==='whitebark'){len=.54;width=.43}
           if(f==='bermuda'||f==='azores'){len=f==='azores'?.32:.45;width=len*.67}
-          if(['dawn','douglas','redcedar','wollemi','alerce','lebanon','kauri'].includes(f)){
+          if(needleScale){
             len=p.height*.024;width=len*(f==='wollemi'?.9:.73)
           }
           if(f==='cypress'||f==='redwood'){len=f==='redwood'?1.13:.59;width=len*.73}
@@ -336,8 +352,6 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
         }
         else if(dragon) {len*=1.32;width*=2.36}
         else {
-          const factor=clamp((p.width/55)/Math.sqrt(width*len)*Math.sqrt(2350/Math.max(nterm,2200)),1,5.7)
-          const span=factor*(f==='khejri'?2.82:f==='paloVerde'?1.93:f==='tabaquillo'?1.64:f==='sweetgum'?1.69:f==='sycamore'?1.32:f==='kapok'?1.7:f==='willow'?.76:f==='maple'?1.25:f==='ginkgo'?1.25:f==='baobab'?.84:1)
           len*=span; width*=span
           if(f==='euphrates')width*=.21+.79*smooth((birth-.19)/.39)
         }
@@ -364,7 +378,7 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
       if(flush)death=Math.min(.898,birth+.16+.121*cohort)
       const size=spanScale*rand(.69,1.24)*(juvenile&&!transition?.76:flush?.94:1)
       x.multiplyScalar(width*size);y.multiplyScalar(len*size)
-      const base=blade.set(...pre).lerp(tangent.set(...loc),at)
+      const base=blade.fromArray(pre).lerp(tangent.fromArray(loc),at)
       if(i&&!palm&&!needles&&!scale){
         const epsilon=.26*Math.min(len,width)
         const tipX=base.x+y.x,tipY=base.y+y.y,tipZ=base.z+y.z
@@ -389,9 +403,10 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
       }
       previousBase.copy(base);previousTip.copy(base).add(y)
       const pos=base.addScaledVector(y,.61),k=cell(pos.x,pos.y,pos.z)
-      cells.push(k);density.set(k,(density.get(k)??0)+1)
+      const v3=instances*3,v4=instances*4
+      cells[instances++]=k;density.set(k,(density.get(k)??0)+1)
       const mass=Math.sqrt(p.leafLength*p.leafWidth)*size
-      air.push(1,(1-.65*p.foliage.stiffness)/(1+mass),1/(1+mass))
+      air[v3+1]=(1-.65*p.foliage.stiffness)/(1+mass);air[v3+2]=1/(1+mass)
       const bright=clamp(baseLight+rand(-.29,.28)+.16*t-.078)
       color.copy(shade).lerp(sun,bright).multiplyScalar(rand(.73,1.18)*(sky[b.id]??1))
       if(palette&&!juvenile){
@@ -407,10 +422,10 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
       const early=stem?1-smooth((birth-.03)/.095):0
       const open=(young?birth-.007:flush?birth-.006:birth)+.009*rng()+(young&&!juvenileNeedle&&f==='pine'?(stem?.04:.012):0)
         -early*(juvenileNeedle?.021:.014)
-      data.push(b.offset+j,stem&&j===1&&!scale?(.76+.24*at):at,open,death)
-      dx.push(x.x,x.y,x.z);dy.push(y.x,y.y,y.z)
-      colors.push(color.r,color.g,color.b)
-      meta.push(b.id,b.order,palm||fan?2:young?1:0,rand(0,TAU))
+      data[v4]=b.offset+j;data[v4+1]=stem&&j===1&&!scale?(.76+.24*at):at
+      data[v4+2]=open;data[v4+3]=death
+      x.toArray(dx,v3);y.toArray(dy,v3);color.toArray(colors,v3)
+      meta[v4]=b.id;meta[v4+1]=b.order;meta[v4+2]=palm||fan?2:young?1:0;meta[v4+3]=rand(0,TAU)
     }
   }
   const g=new T.InstancedBufferGeometry()
@@ -418,16 +433,18 @@ function foliage(m:Model,young:boolean,juvenileNeedle=false,flush=false,compact=
   g.userData.pinnate=palm
   g.userData.curve=Math.max(...positions.filter((_,i)=>i%3===2).map(Math.abs))
   g.setAttribute('position',attr(positions,3));g.setAttribute('normal',attr(normals,3));g.setAttribute('uv',attr(uv,2));g.setIndex(indices)
+  // Horoeka skips individual leaves during the juvenile transition.
+  const inst=(a:Float32Array,n:number)=>new T.InstancedBufferAttribute(a.subarray(0,instances*n),n)
   g.setAttribute('site',inst(data,4));g.setAttribute('bladeX',inst(dx,3));g.setAttribute('bladeY',inst(dy,3))
   g.setAttribute('tint',inst(colors,3));g.setAttribute('instanceInfo',inst(meta,4))
   const upstream=Math.round(wind.x)+256*Math.round(wind.z)
-  for(let i=0;i<cells.length;i++){
+  for(let i=0;i<instances;i++){
     const k=cells[i],load=(density.get(k)??1)-1+1.6*(density.get(k-upstream)??0)+.7*(density.get(k-2*upstream)??0)
     air[3*i]=.21+.79/(1+.042*load)
   }
   g.setAttribute('air',inst(air,3))
-  g.setAttribute('detail',new T.InstancedBufferAttribute(new Float32Array(data.length),4))
-  g.instanceCount=data.length/4
+  g.setAttribute('detail',new T.InstancedBufferAttribute(new Float32Array(instances*4),4))
+  g.instanceCount=instances
   return g
 }
 const common=`
@@ -637,6 +654,7 @@ function flexible(mat:T.MeshLambertMaterial|T.MeshDepthMaterial,uniforms:Uniform
   mat.customProgramCacheKey=()=>atlas?'treely-leaf-atlas':leaf?'treely-leaf':'treely-wood'
 }
 function springTint(p:Model['species']){
+  if(p.form==='chilopsisLinearis')return new T.Color('#74a966')
   return p.habit?.spring?new T.Color(p.habit.spring):new T.Color(.33,.63,.078)
 }
 export function palette(f:string,autumn?:[string,string]){
@@ -667,11 +685,13 @@ function twigPigment(p:Model['species']):[number,number,number]{
   }
   return p.habit?.twig?woodRatio(p,p.habit.twig):youngBark(p.form)
 }
-export function plant(m:Model,compact=false){
+export function prepareWood(m:Model){
+  const wood=woodProfile(m.species)
+  return {wood,surface:trunkSurface(wood,m.seed)}
+}
+export function plant(m:Model,compact=false,{wood,surface}=prepareWood(m)){
   let disposed=false
   const group=new T.Group()
-  const wood=woodProfile(m.species)
-  const surface=trunkSurface(wood,m.seed)
   // Keep the seed attached to the reproductive study even when another
   // origin is being shown. Build the optional root study only on demand.
   const timber=skeleton(m)
@@ -688,8 +708,9 @@ export function plant(m:Model,compact=false){
   const u={substrate:{value:substrate},youngWood:{value:new V(...twigPigment(m.species))},juvenile:{value:0},barkWeight:{value:1},sight:{value:sight},bladeLimit:{value:0},elongation:{value:1},mechanics:{value:new T.Vector4(stiffness,damping,torsion,flutter)},windDirection:{value:direction},
     gloss:{value:['rubber','fiddle','umbrella','magnolia','coffee'].includes(m.species.form)?.39:.12},retained:{value:m.species.form==='brazil'?.43:0},season:{value:-1},springTint:{value:springTint(m.species)},fallA:{value:a},fallB:{value:b},litter:{value:1},centers:{value:texture},phase:{value:1},uTime:{value:0},heightTree:{value:1},breeze:{value:1},selected:{value:-1},isolate:{value:-1}}
   const pieces:T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>[]=[]
+  const leafThreshold=(index:number)=>m.species.form==='pine'&&index>1?.154:.34
   function add(g:T.BufferGeometry,{map,normal}:{map:T.Texture,normal:T.Texture|null},leaves:boolean){
-    const threshold=leaves?m.species.form==='pine'&&pieces.length>1?.154:.34:0
+    const threshold=leaves?leafThreshold(pieces.length):0
     const mat=new T.MeshLambertMaterial({map,normalMap:normal,side:leaves?T.DoubleSide:T.FrontSide,alphaTest:threshold})
     if(!leaves)mat.normalScale.setScalar(surface.strength)
     const uniforms=leaves?{...u,curveBound:{value:g.userData.curve},pinnate:{value:g.userData.pinnate}}:u
@@ -762,8 +783,12 @@ export function plant(m:Model,compact=false){
     u.litter.value=Number(litter)
     u.heightTree.value=Math.max(.01,s.height)
     u.uTime.value=time;u.breeze.value=wind;u.isolate.value=order;u.selected.value=selected
+    // The first edge-on petioles cover only a fraction of a pixel. Keep
+    // them connected to the stem until the larger leaves have opened.
+    const leafCoverage=smooth((s.maturity-.18)/.04)
     for(let j=1;j<pieces.length;j++){
       const piece=pieces[j],g=piece.geometry as T.InstancedBufferGeometry
+      piece.material.alphaTest=piece.customDepthMaterial!.alphaTest=mix(.1,leafThreshold(j),leafCoverage)
       piece.visible=leaves&&s.active>0&&(j===1||s.maturity<.93)&&(j!==extra||s.phase<.91)
       // Keep the same attachment locations when reducing geometry. Drop
       // the additional needle ribbons only when subpixel on low-power views.

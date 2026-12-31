@@ -41,6 +41,21 @@ test('specimens are deterministic, seekable and seed dependent',()=>{
     assert.notEqual(x.height,generateTree({species:p.id,seed:124}).sample({maturity:.62}).height)
   }
 })
+test('the seed-42 stone pine preserves its last permanent shoot and supporting forks',()=>{
+  // Pin a saved specimen across generator changes, including random draw
+  // order, interpolated attachment sites and the radius contributed by each fork.
+  const {axes,points}=generateTree({species:'pinus-pinea',seed:42})
+  assert.deepEqual([axes.length,points],[2943,14294])
+  const shoot=axes[2464]
+  const rounded=(v:number)=>Number(v.toFixed(9))
+  assert.deepEqual(shoot.path[1].map(rounded),[-.076904306,15.306686121,-4.604787177])
+  assert.equal(rounded(shoot.buds.at(-1)!),.979229308)
+  const forks=[]
+  for(let b=shoot;b.parent>=0;b=axes[b.parent])forks.push([b.parent,b.site,rounded(b.radius[0])])
+  assert.deepEqual(forks,[
+    [770,5,.00025938],[318,10,.002391621],[227,27,.016929621],[0,40,.073911617]
+  ])
+})
 test('topological ordering, event order, and all branch attachments across stages',()=>{
   for(const p of catalog)for(const seed of [42,57,4294967295]){
     const m=generateTree({species:p.id,seed})

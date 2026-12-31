@@ -193,7 +193,7 @@ test('one seed leaves the focal shoot, replays in both directions and joins grow
   const prior=globalThis.document
   globalThis.document={createElement:()=>createCanvas(512,512)}
   t.after(()=>{globalThis.document=prior})
-  for(const form of ['apple','cherry','cacao','brazil','banksia','sycamore','kapok','maga']){
+  for(const form of ['apple','cherry','cacao','brazil','banksia','sycamore','kapok','maga','chilopsisLinearis','excoecariaAgallocha']){
     const p=catalog.find(p=>p.form===form),model=generateTree({species:p.id,seed:42})
     const s=model.sample({maturity:1,season:.656})
     const preview=await closeup(model),route=preview.route
@@ -206,7 +206,7 @@ test('one seed leaves the focal shoot, replays in both directions and joins grow
     const film=dispersal({group,organ},s,'cinematic')
     const camera=new T.PerspectiveCamera(32,1.4,.000001,5000),eye=new T.Vector3(.13,.15,.5),aim=new T.Vector3(0,.11,0)
     const feeding=['feed','gnaw'].includes(route.action)
-    const blend=.86+.14*(timing.carrier?.36+.815*(timing.settleSeconds-.36):.185)/timing.settleSeconds
+    const exposed=.86+.14*(timing.carrier?.36+.815*(timing.settleSeconds-.36):.185)/timing.settleSeconds
     function seek(time){
       const progress=releaseProgress(route,time,timing)
       const detail=preview.release(progress)
@@ -225,21 +225,31 @@ test('one seed leaves the focal shoot, replays in both directions and joins grow
         assert.equal(skin.geometry.attributes.color.itemSize,4)
         assert.ok(skin.geometry.attributes.color.array.some((v,i)=>i%4===3&&v<.48),form+' eroding')
       }
-      if(!timing.carrier&&time===.58){
-        const tracked=film.group.children.find(o=>o.visible&&o!==organ.unit)
-        assert.ok(tracked,form)
-        camera.updateMatrixWorld()
-        const screen=tracked.position.clone().project(camera)
-        assert.ok(Math.abs(screen.x)<1&&Math.abs(screen.y)<1,form+' in frame')
+      if(route.action==='burst'&&time===.58){
+        const batch=group.getObjectByName('Burst seeds')
+        assert.ok(batch&&batch.visible)
+        assert.ok([...detail.body.freed.companions].every(o=>!o.visible))
+        for(const [i,part] of batch.children.entries()){
+          assert.equal(part.count,detail.body.freed.count-1)
+          assert.equal(part.geometry,sprout.shell.children[i].geometry)
+          assert.equal(part.material,sprout.shell.children[i].material)
+        }
       }
-      if(feeding&&time===blend){
-        const original=detail.body.freed.chosen.mesh
-        const released=film.group.children.find(o=>o.visible&&o!==organ.unit&&o!==detail.body.root&&o.isGroup)
-        assert.ok(released&&organ.unit.visible,form+' both coats')
-        assert.ok(released.position.distanceTo(organ.unit.position)<1e-8,form+' one centre')
-        const coat=released.getObjectByName(original.name)
-        assert.ok(coat.material.opacity>0&&coat.material.opacity<1,form+' blending')
+      if((!timing.carrier&&time>=.46)||time===exposed||time===1){
+        const shell=organ.unit.children[0],original=detail.body.freed.chosen.mesh
+        assert.ok(organ.unit.visible&&!original.visible,form+' one visible seed')
         assert.equal(original.material.opacity,1)
+        assert.equal(shell.children.length,sprout.shell.children.length)
+        for(const [i,part] of shell.children.entries()){
+          assert.equal(part.geometry,sprout.shell.children[i].geometry,form+' same coat')
+          assert.equal(part.material,sprout.shell.children[i].material,form+' same finish')
+        }
+        assert.ok(!film.group.children.some(o=>o.visible&&o!==organ.unit&&o!==detail.body.root&&o!==organ.fruit),form+' no extra seed')
+      }
+      if(!timing.carrier&&time===.58){
+        camera.updateMatrixWorld()
+        const screen=organ.unit.position.clone().project(camera)
+        assert.ok(Math.abs(screen.x)<1&&Math.abs(screen.y)<1,form+' in frame')
       }
       if(time===1){
         assert.ok(organ.unit.visible)
@@ -257,8 +267,7 @@ test('one seed leaves the focal shoot, replays in both directions and joins grow
       const time=timing.progress(timing.contactSeconds+seconds)
       const view=seek(time)
       const {body}=preview.release(releaseProgress(route,time,timing))
-      const part=timing.carrier?body.head.getObjectByName('Skin'):
-        film.group.children.find(o=>o.visible&&o!==organ.unit&&o!==organ.fruit)
+      const part=timing.carrier?body.head.getObjectByName('Skin'):organ.unit
       camera.updateMatrixWorld()
       return {view,bottom:new T.Box3().setFromObject(part,true).min.y,
         y:part.getWorldPosition(new T.Vector3()).project(camera).y,
@@ -281,12 +290,12 @@ test('one seed leaves the focal shoot, replays in both directions and joins grow
       assert.ok(second.bottom>0&&second.bottom<hop.bottom)
       assert.ok(Math.abs(landingAt(.2).bottom)<1e-6)
     }
-    const coats=feeding&&seek(blend)
+    const exposedView=seek(exposed)
     const decaying=seek(.97)
     assert.deepEqual(seek(.97),decaying,form+' paused')
     seek(1)
     assert.deepEqual(landingAt(0),hit,form+' touchdown on rewind')
-    if(feeding)assert.deepEqual(seek(blend),coats,form+' coat transition on rewind')
+    assert.deepEqual(seek(exposed),exposedView,form+' exposed seed on rewind')
     assert.deepEqual(seek(.97),decaying,form+' rewind')
     assert.deepEqual(seek(.58),flight,form)
     assert.deepEqual(seek(middle),first,form)

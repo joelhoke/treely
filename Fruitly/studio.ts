@@ -30,7 +30,6 @@ const download=(blob:Blob,name:string)=>{
 }
 export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,focus?:number,replay=true,initialCut?:Cut,transfer?:URLSearchParams){
  const root=container.attachShadow({mode:'open'})
- root.innerHTML='<style>'+treelyStyle.replaceAll(':root',':host')+'\n'+style+'</style>'+layout(!!host)
  const el=<T extends HTMLElement=HTMLElement>(id:string)=>root.getElementById(id) as T
  const input=(id:string)=>el<HTMLInputElement>(id)
  const on=(id:string,action:()=>void)=>el(id).onclick=action
@@ -57,6 +56,9 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
  const requestedStage=entry?position:undefined
  if(!entry)await prepareWeather(v)
  if(host&&!container.isConnected)return ()=>{}
+ // Mount once data is ready so the empty toolbar and measurements never
+ // paint at their placeholder widths during an archive request.
+ root.innerHTML='<style>'+treelyStyle.replaceAll(':root',':host')+'\n'+style+'</style>'+layout(!!host)
  let origin=entry?.tree??legacy?.tree??address
  if(legacy)later=legacy.cohort
  // Attached records store the first cohort's cycle. Standalone records store the individual's.
@@ -163,7 +165,7 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    text('index',String(collection.indexOf(v)+1).padStart(2,'0')+' / '+collection.length)
    text('name',v.name);text('latin',taxonomy[v.kind])
    text('seedValue',String(runs[0].p.seed))
-   root.querySelectorAll<HTMLElement>('[data-variety]').forEach(card=>card.setAttribute('aria-current',String(card.dataset.variety===v.key)))
+   library?.markCurrent()
    input('seed').value=String(runs[0].p.seed)
    input('place').innerHTML=locations(v.kind).map(p=>'<option value="'+p+'">'+weatherAt(p).name+'</option>').join('')
    input('place').value=s.place
@@ -212,35 +214,47 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    else {s.weatherSeed=null;s.year=Number(key)}
    rebuild(direction)
  }
+ function addComparison(){
+   const a=seasons[0]
+   seasons.push(comparison(a,availableYears(v,a.place)))
+   el('views').insertAdjacentHTML('beforeend',pane(1));create(1)
+ }
  function compare(){
    stop();cancelSwipe()
    if(position>=track.end&&track.end<6)position=6
    if(views.length===2){
      views.pop()!.dispose();el('pane1').remove();seasons.length=1;runs.length=1
    }else{
-     const a=seasons[0],ys=availableYears(v,a.place)
-     seasons.push(comparison(a,ys))
-     el('views').insertAdjacentHTML('beforeend',pane(1));create(1);build(1)
+     addComparison();build(1)
+     views[1].setPose(views[0].orientation)
    }
-   controls();render();views[1]?.setPose(views[0].orientation)
+   controls();render()
  }
  function describe(f:Frame){
    const w=f.weather
    return icon('temp',15)+((w.lo+w.hi)*.5).toFixed(1)+' °C <b></b>'+icon('rain',15)+w.rain.toFixed(1)+' mm <b></b>'+icon('daylight',16)+w.light.toFixed(1)+' MJ/m²'
  }
- function render(direction?:Direction,camera?:Pose){
+ function sampleFrames(){
    const a=runs[0],day=position===track.end&&runs.length===1&&a.reason?a.end:dayForStage(a,position)
    frames=runs.map((h,i)=>playbackFrame(h,!i?day:match?dayForStage(h,position):syncDate(day,a.c.s.year,h.c.s.year),position))
    cutTarget(frames.some(inspection))
+ }
+ function render(direction?:Direction,camera?:Pose){
+   sampleFrames()
+   display(direction,camera)
+ }
+ function display(direction?:Direction,camera?:Pose|Cut){
    if(!el('slice').hidden&&!frames.some(canSection))sectionUI(false)
-   const f=frames[0]
+   const f=frames[0],a=f.h,day=f.day
    const cuts=planes()
-   const pose=camera??(framing&&orbitTo(framing.from,lifecyclePose(frames,framing.section),framing.progress))
+   let pose=camera??(framing&&orbitTo(framing.from,lifecyclePose(frames,framing.section),framing.progress))
    for(const [i,view] of views.entries()){
      const cur=frames[i]
      const note=cur.releaseView?.note??''
      text('releaseNote'+i,note);el('releaseNote'+i).hidden=!note
      view.display({frame:cur,cuts:canSection(cur)&&inspection(cur)===onSeed?cuts:[]},pose,reduced.matches?undefined:direction)
+     // Older shared sections without a saved pose face the first cut in both panes.
+     if(pose&&'tilt' in pose)pose=view.orientation
      view.arm(armed)
      if(views.length>1)text('caption'+i,format(cur)+' · '+cur.stage)
    }
@@ -306,6 +320,8 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
      camera=orbitTo(returning.from,returning.to,returning.progress)
      if(returning.progress===1)cancelReturn()
    }
+   // Fold the breeze into this frame's pose before submitting any draw.
+   if(wind)for(const view of views)view.wind(clock,1,false)
    if(playing){
      if(framing)framing.progress=Math.min(1,framing.progress+dt/.75)
      position=track.positionAt(Math.min(track.steps,track.stepAt(position)+dt*speed/3))
@@ -313,16 +329,19 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
      render(undefined,camera)
    }else if(camera){
      for(const view of views){
-       view.setPose(camera)
-       if(sway.active&&!wind)view.draw()
+       if(wind)view.refit(camera)
+       else{
+         view.setPose(camera)
+         if(sway.active)view.draw()
+       }
      }
      showFacing()
    }else for(const view of views){
-     if(!moving&&!view.turning)continue
+     if(!wind&&!moving&&!view.turning)continue
      view.advanceTurn(dt,reduced.matches)
-     if(!wind)view.draw()
+     if(wind)view.refit()
+     else view.draw()
    }
-   if(wind)views.forEach(x=>x.wind(clock,1))
    if(playing||wind||sway.active||returning||views.some(view=>view.turning))request=requestAnimationFrame(frame)
  }
  function wake(){if(!request){last=0;request=requestAnimationFrame(frame)}}
@@ -796,31 +815,45 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
  const search=input('librarySearch')
  let libraryKind='all'
  const filters=root.querySelectorAll<HTMLButtonElement>('[data-library]')
- const groups=new Map<string,HTMLElement>()
- const counts=new Map<string,number>()
- for(const x of collection)counts.set(x.kind,(counts.get(x.kind)??0)+1)
- const cards=collection.map(x=>{
-   const card=document.createElement('button')
-   card.className='card';card.dataset.variety=x.key
-   const url=plates['./plates/'+x.key+'.webp']
-   const name=labels[x.kind]
-   card.innerHTML='<div class="thumb">'+(url?'<img loading="lazy" src="'+url+'" alt="">':'')+'</div><span>'+x.name+
-     (x.studyKind==='cultivar'?'<small>'+name+'</small>':counts.get(x.kind)!>1?'<small>Species</small>':'')+'</span>'
-   card.title=taxonomy[x.kind]
-   card.onclick=()=>{hide();void choose(x)}
-   let group=groups.get(x.kind)
-   if(!group){
-     group=document.createElement('div')
-     group.className='speciesGroup'
-     group.setAttribute('role','group');group.setAttribute('aria-label',name)
-     groups.set(x.kind,group);el('cards').append(group)
+ let library:ReturnType<typeof buildLibrary>|undefined
+ function buildLibrary(){
+   const groups=new Map<string,HTMLElement>()
+   const counts=new Map<string,number>()
+   for(const x of collection)counts.set(x.kind,(counts.get(x.kind)??0)+1)
+   const cards=collection.map(x=>{
+     const card=document.createElement('button')
+     card.className='card';card.dataset.variety=x.key
+     const url=plates['./plates/'+x.key+'.webp']
+     const name=labels[x.kind]
+     card.innerHTML='<div class="thumb">'+(url?'<img loading="lazy" src="'+url+'" alt="">':'')+'</div><span>'+x.name+
+       (x.studyKind==='cultivar'?'<small>'+name+'</small>':counts.get(x.kind)!>1?'<small>Species</small>':'')+'</span>'
+     card.title=taxonomy[x.kind]
+     card.onclick=()=>{hide();void choose(x)}
+     let group=groups.get(x.kind)
+     if(!group){
+       group=document.createElement('div')
+       group.className='speciesGroup'
+       group.setAttribute('role','group');group.setAttribute('aria-label',name)
+       groups.set(x.kind,group);el('cards').append(group)
+     }
+     group.append(card)
+     const type=x.profile?.cone?'cone':'fruit'
+     const terms=normalize([name,taxonomy[x.kind],x.name,x.key,type,...parents.get(x.kind)!.aliases].join(' '))
+     return {card,kind:x.kind,type,studyKind:x.studyKind,terms,name:normalize(x.name)}
+   })
+   let selectedCard:HTMLButtonElement|undefined
+   function markCurrent(){
+     const card=cards[collection.indexOf(v)].card
+     if(card===selectedCard)return
+     selectedCard?.setAttribute('aria-current','false')
+     card.setAttribute('aria-current','true')
+     selectedCard=card
    }
-   group.append(card)
-   const type=x.profile?.cone?'cone':'fruit'
-   const terms=normalize([name,taxonomy[x.kind],x.name,x.key,type,...parents.get(x.kind)!.aliases].join(' '))
-   return {card,kind:x.kind,type,studyKind:x.studyKind,terms,name:normalize(x.name)}
- })
+   markCurrent()
+   return {cards,groups,markCurrent}
+ }
  function filterLibrary(){
+   const {cards,groups}=library??=buildLibrary()
    el('panel').scrollTop=0
    const query=normalize(search.value),words=query.split(' '),species=new Set<string>()
    let count=0,cultivars=0
@@ -838,9 +871,9 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
  for(const button of filters)button.onclick=()=>{libraryKind=button.dataset.library!;filterLibrary()}
  search.oninput=filterLibrary
  search.onkeydown=e=>{
-   if(e.key!=='Enter')return
+   if(e.key!=='Enter'||!library)return
    e.preventDefault()
-   const shown=cards.filter(x=>!x.card.hidden)
+   const shown=library.cards.filter(x=>!x.card.hidden)
    const first=shown.find(x=>x.card.classList.contains('exact'))??shown[0]
    first?.card.click()
  }
@@ -949,10 +982,10 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    if(entry&&entry.h.c.s.place===seasons[0].place)seasons[0]={...entry.h.c.s}
    else browseSeason(!origin&&focus===undefined&&!params.has('individual')&&!params.has('member'),focus)
  }
- rebuild()
+ // Resolve saved seasons and sections before constructing any 3D study.
+ // An interim single-season timeline can also truncate a shared playhead.
  if(params.has('other')){
-   compare()
-   // A shorter single-season timeline may have clamped the shared playhead.
+   addComparison()
    position=clamp(numeric('growth',6),0,lastPosition(v))
    const b=seasons[1]
    const year=numeric('other',0)
@@ -961,26 +994,27 @@ export async function mount(container:HTMLElement,host?:Model,leave?:()=>void,fo
    }else if(availableYears(v,b.place).includes(year)){
      b.year=year;b.weatherSeed=null
    }
-   rebuild()
  }
+ seasons.forEach((_,i)=>build(i))
+ controls();sampleFrames()
+ const [x,y,z,zoom]=(params.get('pose')??'').split(',').map(Number)
+ const pose=[x,y,z,zoom].every(Number.isFinite)&&Math.hypot(x,y,z)>.001&&zoom>=.179999&&zoom<=4.000001
+   ?{direction:new Vector3(x,y,z).normalize(),zoom}:undefined
  if(!replay&&initialCut&&frames[0].attached){
    // Treely supplies the stalk and shoot. In the studio the same section
    // must follow Fruitly’s curved pedicel to keep the leaf attached.
    if(!initialCut.tilt&&!initialCut.depth){
+     display(undefined,pose)
      lengthwisePreset={...initialCut,tilt:views[0].stemTilt(initialCut.rotation)}
-     setCut(lengthwisePreset)
-   }else setCut(initialCut)
- }else if(params.has('cut')||params.has('seedCut')){
-   const planes=savedCuts(params,v,onSeed?'seedCut':'cut')
+     cut=lengthwisePreset
+   }else cut=initialCut
+ }else{
+   previousCuts=savedCuts(params,v,onSeed?'seedCut':'cut')
    parkedCuts=savedCuts(params,v,onSeed?'cut':'seedCut')
-   const current=planes.pop()
-   previousCuts=planes
-   if(current)setCut(current)
+   cut=previousCuts.pop()??null
  }
- const [x,y,z,zoom]=(params.get('pose')??'').split(',').map(Number)
- if([x,y,z,zoom].every(Number.isFinite)&&Math.hypot(x,y,z)>.001&&zoom>=.179999&&zoom<=4.000001)
-   views[0].look(new Vector3(x,y,z),zoom)
- else if(cut)views[0].focusCut(cut) // Preserve the opening view of older shared studies.
+ if(cut){depthRange(cut);sectionUI(true)}
+ display(undefined,pose??cut??undefined)
  const lost=requestedStage!==undefined&&runs[0].reason&&position<requestedStage
  if(focus!==undefined||lost||position!==6&&params.has('growth')){
    showTimeline(true)

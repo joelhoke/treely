@@ -12,7 +12,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import {woodPoint} from './attachment.js'
 import {profiles} from './barkField.js'
 import {bladeBudget} from './wind.js'
-import { plant, bakeWood, type Plant } from './plants.js'
+import { plant, prepareWood, bakeWood, type Plant } from './plants.js'
 import {terrarium,casePose} from './terrarium.js'
 import { environment,meadowGeometry,lights,type Lighting } from './world.js'
 import {getSpecies,hasFlight,smooth, mix, reproductiveState, replayParent, seasonName, type BloomRenewal, type Specimen, type DispersalPacing } from '../engine/index.js'
@@ -103,6 +103,22 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
   const openingBounds=new T.Box3(),openingFocus=new T.Vector2()
   const sphere=new T.Sphere(),axis=new T.Vector3()
   let shape:Plant|undefined,last:Specimen|undefined,options:DrawOptions={},manual=false
+  let prepared:{model:Specimen['model'],plant:Plant}|undefined
+  // Keep geometry construction and the first shader compilation in separate
+  // tasks. A species change before the first draw invalidates this plant.
+  async function prepareInitial(model:Specimen['model']){
+    if(disposed||last||prepared?.model===model)return
+    const materials=prepareWood(model)
+    // Let the browser issue the image requests before filling the buffers.
+    await new Promise<void>(resolve=>setTimeout(resolve,0))
+    if(disposed||last){
+      materials.surface.dispose()
+      materials.surface.map.dispose()
+      return
+    }
+    prepared?.plant.dispose()
+    prepared={model,plant:plant(model,compact,materials)}
+  }
   let pickMesh:T.Mesh|undefined,shadowDetail=false
   const shadowSight=new T.Vector4()
   const pivot=new T.Vector3()
@@ -198,6 +214,10 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
     if(canvas.width===Math.floor(width*ratio)&&canvas.height===Math.floor(height*ratio)&&camera.aspect===width/height&&gpu.getPixelRatio()===ratio)return
     gpu.setPixelRatio(ratio)
     gpu.setSize(width,height,false)
+    // Three rounds the viewport on resize, but floors the backing buffer
+    // and the viewport restored after a shadow pass. Match that pass even
+    // when cached shadows let us skip it at a fractional pixel ratio.
+    if(Math.round(width*ratio)!==canvas.width||Math.round(height*ratio)!==canvas.height)gpu.setRenderTarget(null)
     camera.aspect=width/height
     camera.updateProjectionMatrix()
   }
@@ -248,7 +268,12 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
         if(turn&&!swapped)startTurn(shape)
         else{scene.remove(shape.group);shape.dispose()}
       }
-      shape=plant(s.model,compact)
+      if(prepared&&prepared.model!==s.model){
+        prepared.plant.dispose()
+        prepared=undefined
+      }
+      shape=prepared?.plant??plant(s.model,compact)
+      prepared=undefined
       scene.add(shape.group)
       manual=false
     }
@@ -667,7 +692,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
       return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG encoding failed')),'image/png'))
     } finally {resize(before.x,before.y,old);if(tree)draw(tree,saved)}
   }
-  return {draw,ready,whenReady,reset,orbit,camera,pick,focus,focusBark,focusDisplay,png,compareSeasons,
+  return {draw,ready,prepareInitial,whenReady,reset,orbit,camera,pick,focus,focusBark,focusDisplay,png,compareSeasons,
     async glb({instanced=false}={}){
       const {glb}=await import('./export.js')
       // A species turn can finish while the exporter chunk is loading.
@@ -676,7 +701,7 @@ export function createTreeRenderer(canvas:HTMLCanvasElement,{interactive=false, 
       return glb(shape,last,options,instanced)
     },
     dispose(){
-      disposed=true;finishTurn();film?.dispose();shape?.dispose();world?.dispose();blades?.dispose();lens.dispose();hitMaterial.dispose();pickMesh?.geometry.dispose();orbit?.dispose();gpu.dispose()
+      disposed=true;finishTurn();film?.dispose();prepared?.plant.dispose();shape?.dispose();world?.dispose();blades?.dispose();lens.dispose();hitMaterial.dispose();pickMesh?.geometry.dispose();orbit?.dispose();gpu.dispose()
     }}
 }
 export type TreeRenderer=ReturnType<typeof createTreeRenderer>

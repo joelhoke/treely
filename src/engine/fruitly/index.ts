@@ -1,10 +1,9 @@
 import {clamp, mix, randomSource, smooth} from '../tree.js'
-import {records} from './records.js'
 import {feedsOnTree} from './release.js'
 import {coneDirection} from './collection.js'
 import {expanded,parentProfiles,type Profile} from './profiles.js'
 import type {Form} from '../registry.js'
-import {seasonOpening,synthetic,weatherAt,yearsNeeded} from './regional.js'
+import {records,seasonOpening,synthetic,weatherAt,yearsNeeded} from './regional.js'
 export {availableYears,weatherAt,prepareWeather,weatherVersion,stationVersion,cohorts} from './regional.js'
 export {taxonomy,labels,speciesId} from './profiles.js'
 export {records}
@@ -247,7 +246,10 @@ export function sample(h:History,day:number){
   const open=ramp(d,h.bud,h.bloom),shed=ramp(d,h.fall-2,h.fall+2)
   const base=profile?Math.min(v.width*.16,profile.flowerSize*.33)*(1+open*.26+shed*.27):(orange?3.6:cherry?2.3:3.1)+open*1.15+shed*1.1
   const width=base+(h.diameter*scale-base)*swell
-  const mass=(.00045*width**3)*h.aspect*(profile?profile.depth*profile.density:1)
+  // A desert willow's slender capsule elongates after fruit set. A bud
+  // with the proportions of a ripe capsule looks like a long green stalk.
+  const aspect=v.kind==='chilopsisLinearis'&&swell<.45?mix(3.8,h.aspect,ramp(swell,0,.45)):h.aspect
+  const mass=(.00045*width**3)*aspect*(profile?profile.depth*profile.density:1)
   // Keep the dates and the eight integer positions used in saved studies.
   // Woody valves hold a fully open pose. The sycamore stop catches the
   // head midway through dispersal, which continues to the release day.
@@ -268,7 +270,7 @@ export function sample(h:History,day:number){
     Math.max(h.set,h.end-Math.max(4,(h.end-h.set)*.38))
   const wilt=h.dropped?ramp(d,decline,h.end):0
   return {h,day,stage,index,opening,released,before,fallen,attached,progress,swell,ripe,open,shed,wilt,width,
-    height:width*h.aspect,mass:attached?mass*(released?.6:1):0,light,scar,blush:clamp(h.blush*(.62+.021*light)),weather:c.daily[clamp(Math.floor(day),0,c.daily.length-1)]}
+    height:width*aspect,mass:attached?mass*(released?.6:1):0,light,scar,blush:clamp(h.blush*(.62+.021*light)),weather:c.daily[clamp(Math.floor(day),0,c.daily.length-1)]}
 }
 export type Frame=ReturnType<typeof sample>&{releaseView?:import('./release.js').ReleaseState}
 // In millimetres. Keep the first deterministic draw in the same place
@@ -276,6 +278,7 @@ export type Frame=ReturnType<typeof sample>&{releaseView?:import('./release.js')
 export function pedicelLength(f:Frame,draw:number){
   const v=f.h.v
   const length=coneDirection[v.kind]==='upright'?f.width*.081:
+    v.kind==='chilopsisLinearis'?8:
     v.kind==='prunusArmeniaca'?3.2:v.kind==='diospyrosVirginiana'?4.6:
     v.kind==='sycamore'?f.width*.84:v.kind==='prunusCerasus'?29:v.profile?Math.min(63,v.width*.24,Math.max(f.width*.55,v.profile.flowerSize)):
     v.kind==='cherry'?39:v.kind==='orange'?10:18

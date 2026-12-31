@@ -151,7 +151,7 @@ function fromTree(p:Tree):Variety{
   const profile:Profile={...t,site,cone,petals,releaseSeeds,opening,remnant,depth,latitude:p.location.latitude,biome:p.origin.biome,
     density:cone?.42:t.anatomy==='wing'?.21:dryCarrier?.53:t.anatomy==='coconut'?.69:1,
     cluster,
-    flowerSize:Math.min((d?.diameter??width*.001)*500,Math.max(3,width*.7),54),
+    flowerSize:kind==='chilopsisLinearis'&&d?d.diameter*500:Math.min((d?.diameter??width*.001)*500,Math.max(3,width*.7),54),
     seedLength:p.origin.mm,seedWidth:entry?.anatomy==='berry'?p.origin.mm*p.origin.width:undefined,
     wings:p.origin.kind==='wing'?1:p.origin.kind==='double'?2:0,sources:p.refs.slice(0,3)}
   const base:Variety={studyKind:'species',kind,key:kind,name:p.name,skin,ground:skin,flesh:t.flesh,flower:d?.color??'#ffebbc',width,

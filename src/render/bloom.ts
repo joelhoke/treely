@@ -5,6 +5,7 @@ import {smooth,type Display,type Model,type Specimen} from '../engine/index.js'
 import {woodPoint} from './attachment.js'
 import {fruitSites} from '../engine/dispersal.js'
 import {fruitGeometry,organTextures,type OrganTextures} from './fruit.js'
+import {willowTrumpet} from './desertWillow.js'
 
 const V=T.Vector3,up=new V(0,1,0),{sin,cos,PI}=Math
 
@@ -20,6 +21,7 @@ export interface FruitLayer {
 // the throat and cup the perianth. One shared mesh per flower type.
 export const petalGrid={steps:12,across:8}
 export function corolla(d:Display,form:string,detail:'study'|'canopy'|'distant'='canopy'){
+  if(form==='chilopsisLinearis')return willowTrumpet(detail)
   const points:number[]=[],colors:number[]=[],tex:number[]=[],indices:number[]=[]
   const bruguiera=form==='bruguieraGymnorhiza'
   const tint=new T.Color(bruguiera?'#ffdfa2':d.color),center=new T.Color(form==='dove'?'#741932':form==='dogwood'?'#9cbe38':'#ffb51f')
@@ -137,10 +139,11 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
   const group=new T.Group(),{sites,fruitCount}=fruitSites(model,d),f=p.form
   const panicle=d.bloom==='hanging'||d.bloom==='candle'
   const cone=d.bloom==='cone'
+  const willow=f==='chilopsisLinearis'
   const upright=coneDirection[f]==='upright'||['wollemi','lebanon','redcedar','yulan','banksia'].includes(f)||f==='spathodea'||f==='magnolia'||f==='tulip'
   const cluster=cone?0:f==='dove'?1:panicle?11:d.bloom==='spray'?6:d.bloom==='cup'||f==='dogwood'?1:d.bloom==='single'?3:4
   const stem=d.site==='stem'
-  const flowerSize=Math.max(d.diameter,p.width*(f==='acerRubrum'?.016:f==='ipe'?.041:f==='ohia'?.027:f==='plumeria'?.051:panicle?.062:stem?.012:f==='cherry'||f==='peach'?.03:d.bloom==='single'?.023:.037))
+  const flowerSize=Math.max(d.diameter,p.width*(willow?.012:f==='acerRubrum'?.016:f==='ipe'?.041:f==='ohia'?.027:f==='plumeria'?.051:panicle?.062:stem?.012:f==='cherry'||f==='peach'?.03:d.bloom==='single'?.023:.037))
   // Each fruit uses the same dimensions in metres as Inspect and dispersal.
   // Only the flower clusters scale with crown width.
   const {fruitLength:length,fruitWidth:width}=d
@@ -162,6 +165,9 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
   const flowerIds=new Uint16Array(sites.length*cluster)
   let layer:FruitLayer|undefined
   function refine(next:FruitLayer|undefined,camera:T.PerspectiveCamera,height:number,compact:boolean,budget:number){
+    // The flowers along one Chilopsis raceme are at different stages.
+    // Keep their individual poses instead of repeating the tracked blossom.
+    if(willow&&next?.flowering)next=undefined
     const blooming=next?.flowering
     const batch=blooming?flowers:fruit
     if(!group.visible||!batch.count)next=undefined
@@ -173,7 +179,7 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
     // Both native batches can overlap during petal fall. The shared model
     // already contains the flower's ovary and handles that transition.
     fruit.visible=!layer&&fruit.count>0
-    flowers.visible=!layer&&flowers.count>0
+    flowers.visible=(!layer||willow)&&flowers.count>0
     layer?.update(batch,blooming?flowerIds:fruitIds,camera,height,compact,budget)
   }
   const full=flowers.geometry,assets=shared??organTextures(f)
@@ -218,6 +224,32 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
     v.subVectors(b,a)
     const length=v.length()
     if(length>1e-6)put(wood,mid.lerpVectors(a,b,.5),v.normalize(),radius,length+radius*1.28,woodColor)
+  }
+  // A 5–10 cm terminal raceme on new wood. Individual flowers have
+  // pedicels under 1 cm and open successively from the base to the tip.
+  function raceme(i:number,az:number,rand:number,season:number,adult:number){
+    const start=.067+.027*rand
+    const extent=adult*smooth((season-start)/.04)*(1-smooth((season-.247)/.053))
+    if(extent<.001)return
+    axis.copy(radial).multiplyScalar(.47+rand*.61)
+    axis.y=.88-.35*rand;axis.normalize()
+    top.copy(root).addScaledVector(axis,(.056+.038*rand)*extent)
+    stalkTo(root,top,.0012*extent)
+    for(let j=0;j<cluster;j++){
+      const age=season-start-.018*j
+      const growth=adult*smooth(age/.026)*(1-smooth((age-.081)/.049))
+      if(growth<.001)continue
+      const open=smooth((age-.013)/.033)
+      const a=az+j*2.4
+      dir.set(cos(a),.27+.17*j-.46*open,sin(a)).normalize()
+      tip.lerpVectors(root,top,j/(cluster-1))
+      const span=(.006+.003*rand)*growth
+      put(stalk,mid.copy(tip).addScaledVector(dir,span*.5),dir,.00074*growth,span,stemColor)
+      tip.addScaledVector(dir,span)
+      const size=flowerSize*(.83+.17*rand)*growth
+      flowerIds[flowers.count]=i*cluster+j
+      put(flowers,tip,dir,size*(.19+.81*open),size*(.57+.43*open),tint.setScalar(.93+.16*rand))
+    }
   }
   // Each floral cluster opens around a moving attachment. Bake the unit
   // poses once per site. Wind, growth and petal fall only translate and
@@ -302,9 +334,9 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
       if(i===tracked)continue
       const {offset:k,az,rand,order:branchOrder}=sites[i]
       if(!c[k+3]||(order>=0&&branchOrder!==order))continue
-      const g=smooth((bloom-rand*.15)/.84),growth=i<fruitCount?smooth((set-rand*.083)/.91):0
+      const g=willow?bloom:smooth((bloom-rand*.15)/.84),growth=i<fruitCount?smooth((set-rand*.083)/.91):0
       const bearing=i<fruitCount
-      if(!g&&!bearing)continue
+      if(!bearing&&!g)continue
       node(root,k)
       radial.set(cos(az),0,sin(az))
       // Fruiting wood persists at the same node through petal fall and
@@ -325,14 +357,17 @@ export function makeDisplay(model:Model,tracked:number,bark:T.Texture|null,share
       spur.y+=reach*(.23+.25*rand)
       if(!keepWood)timber(root,spur,radius)
       root.copy(spur)
-      if(g)clusterAt(i,az,rand,flowerSize*(.82+.38*rand)*g,time,wind)
+      if(g){
+        if(willow)raceme(i,az,rand,s.season,adult)
+        else clusterAt(i,az,rand,flowerSize*(.82+.38*rand)*g,time,wind)
+      }
       if(growth){
         const size=(.77+rand*.42)*growth
         const l=length*size,w=width*size
         const sign=upright?1:-1
         top.copy(root).addScaledVector(radial,stem?w*(f==='jabuticaba'?.05:.32):w*.16)
         if(f==='sausage')top.y-=.68+1.42*rand
-        top.y+=sign*l*(stem?.14:f==='cherry'||f==='sycamore'?.8:.46)
+        top.y+=sign*(willow?.008*growth:l*(stem?.14:f==='cherry'||f==='sycamore'?.8:.46))
         dir.copy(radial).multiplyScalar(stem?.11+.39*rand:.24*rand);dir.y=sign;dir.normalize()
         tip.copy(top).addScaledVector(dir,l*.48)
         stalkTo(root,tip,Math.min(radius*.89,Math.max(.00045,w*.035)))

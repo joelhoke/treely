@@ -102,6 +102,40 @@ test('all seed starts stay connected through emergence and rewind to the origina
   assert.equal(starts,2*(catalog.length-2)+1)
 }))
 
+test('a lifted coat stays on the shoot until the seed leaves unfold, then falls to the bed',()=>withCanvas(()=>{
+  for(const id of ['excoecaria-agallocha','chilopsis-linearis','pinus-pinea','anacardium-occidentale'])for(const seed of [42,179]){
+    const model=generateTree({species:id,seed}),sprout=germination(model.species,seed)
+    try{
+      const {group,shell}=sprout
+      const shoot=group.getObjectByName('Emerging shoot') as T.Mesh
+      const kernel=shell.getObjectByName('Seed interior')!
+      const leaves=group.children.filter(c=>c.name==='Cotyledon')
+      const at=(maturity:number)=>{
+        sprout.update(model.sample({maturity}),true)
+        group.updateMatrixWorld(true)
+        return new T.Vector3(-.5,0,0).applyMatrix4(shell.matrix)
+      }
+      at(.12)
+      assert.ok(touchesSeed(shoot,group.worldToLocal(kernel.getWorldPosition(new T.Vector3()))),id+' early release')
+      const start=at(.125)
+      // A visible flag alone can describe a blade still hidden inside the shoot.
+      const exposed=leaves.filter(leaf=>{
+        const tip=new T.Vector3(0,1,.16).applyMatrix4(leaf.matrix)
+        return leaf.visible&&Math.hypot(tip.x,tip.z)>.15
+      })
+      assert.ok(exposed.length>=2,id+' bare shoot')
+      let y=start.y
+      for(const t of [.128,.132,.135,.14,.145,.151]){
+        const center=at(t)
+        assert.ok(center.y<y,id+' suspended coat at '+t)
+        y=center.y
+      }
+      assert.ok(y<1,id+' landing')
+      assert.deepEqual(at(.125),start)
+    }finally{sprout.dispose()}
+  }
+}))
+
 test('the camera holds through impact, debris settles and reverse seeks reproduce the same pose',()=>withCanvas(()=>{
   const kinds=new Set<string>()
   for(const seed of [42,179])for(const p of catalog.filter(p=>detailed.includes(p.form))){

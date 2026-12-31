@@ -19,7 +19,8 @@ import { growthNote } from './narrative.js'
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const app=$('app'),panel=$('panel'),canvas=$<HTMLCanvasElement>('tree'),range=$<HTMLInputElement>('growth')
 const timeline=$('timeline')
-const mobile=()=>matchMedia('(max-width: 760px), (max-height: 560px)').matches
+const compactScreen=matchMedia('(max-width: 760px), (max-height: 560px)')
+const mobile=()=>compactScreen.matches
 const reduce=matchMedia('(prefers-reduced-motion: reduce)')
 const dispersalPacing='cinematic'
 const args=new URLSearchParams(location.search)
@@ -67,9 +68,12 @@ let azimuth=lights[lighting].angle,selected=-1,open=''
 let r:TreeRenderer,model:Model,s:Specimen
 let breeze=!reduce.matches,contacts=1
 let disposeDetail:ReturnType<typeof shootStudy>|undefined,detailPhase:boolean|undefined
-let last=0, anim=0, exportBusy=false, toast=0, lastAction=0,dirty=true
+let last=0, anim=0, exportBusy=false, toast=0, lastAction=0,dirty=true,idleFrame=false
 let panelShift=0,panelLift=0,frameBudget=0,frames=0,quality=1, lastStats=-1
 const show=(id:string,content:string)=>{if($(id).innerHTML!==content)$(id).innerHTML=content}
+function setText(el:Element,text:string){
+  if(el.textContent!==text)el.textContent=text
+}
 const notice=(msg:string,ms=3200)=>{
   $('notice').hidden=false;$('notice').textContent=msg
   clearTimeout(toast);if(ms)toast=window.setTimeout(()=>$('notice').hidden=true,ms)
@@ -252,8 +256,8 @@ function updateTimeline(force=false){
   range.style.setProperty('--value',String(fraction*100)+'%')
   if(study)updateStudy()
   range.setAttribute('aria-valuetext',label+' '+pct)
-  $('stage').textContent=label
-  $('percentage').textContent=pct
+  setText($('stage'),label)
+  setText($('percentage'),pct)
   if(open==='season'&&maturity<.152)close()
   const auto=s.seasonName==='Evergreen'
   $('season').hidden=flight!==undefined||auto||maturity<.152
@@ -261,7 +265,7 @@ function updateTimeline(force=false){
   $('season').dataset.cycling=String(cycling)
   const stageLabel=s.reproduction?.label==='Juvenile'&&['Fruit set','Ripe fruit','Bloom','Rest'].includes(s.seasonName)?'Seasons':s.seasonName
   $('season').setAttribute('aria-label',stageLabel==='Seasons'?stageLabel:'Seasons · '+stageLabel)
-  $('seasonName').textContent=stageLabel
+  setText($('seasonName'),stageLabel)
   if(open==='season')refreshSeasons()
   const route=fruitModels?.preview.route
   const shell=!!release&&(carried()?flight!<.81:route?.when==='ground'?releaseProgress(route,flight!,replay!)<.67:
@@ -281,13 +285,20 @@ function updateTimeline(force=false){
     [[lengthLabel,...size((shell||route?.unit==='Winged fruit')&&housing?housing:s.seedling.length)],...(replay?[['Release height',...size(replay.releaseHeight)]]:[])]:
     [maturity<.038||s.height===0?[lengthLabel,...size(s.seedling.length)]:['Height',...size(s.height)]]
   if(!release&&s.spread>=.012)fields.push(['Crown',...size(s.spread)],['DBH',s.dbh?fmt(s.dbh*100,1):'—',s.dbh?'cm':''])
-  $('mobileSize').textContent=fields[0].slice(1).join(' ')
+  setText($('mobileSize'),fields[0].slice(1).join(' '))
   // Keep each measurement's contrast while its value changes during growth.
   const stats=$('stats')
   while(stats.childElementCount>fields.length)stats.lastElementChild!.remove()
   fields.forEach(([key,value,unit],i)=>{
-    const field=stats.children[i]??stats.appendChild(document.createElement('div'))
-    field.innerHTML=`<small>${key}</small><strong>${value} <span>${unit}</span></strong>`
+    let field=stats.children[i]
+    if(!field){
+      field=stats.appendChild(document.createElement('div'))
+      field.innerHTML='<small></small><strong> <span></span></strong>'
+    }
+    setText(field.firstElementChild!,key)
+    const reading=field.lastElementChild!
+    if(reading.firstChild!.nodeValue!==value+' ')reading.firstChild!.nodeValue=value+' '
+    setText(reading.lastElementChild!,unit)
   })
   if(open==='inspect'){updateInspector();refreshDetail()}
 }
@@ -409,8 +420,11 @@ function clearInspection(restore=false){
   detailPhase=undefined
 }
 let globe:ReturnType<typeof botanicalGlobe>|undefined
+let thumbnails:IntersectionObserver|undefined
+let atlasEntries:ReturnType<typeof atlasEntry>[]|undefined
 function close(keepLayers=false){
   if(open==='atlas'){
+    thumbnails?.disconnect();thumbnails=undefined
     globe?.dispose();globe=undefined;last=0;dirty=true
   }
   if(!keepLayers&&open==='export')dirty=true
@@ -453,15 +467,30 @@ function atlas(bloom=false){
       <span id="resultCount" class="mono" role="status"></span>
     </div>`
   menu('atlas','Species atlas',`<div id="cards">${catalog.map((p,i)=>`<button class="card" aria-current="${i===index}" title="${p.scientific}">
-      <span class="thumb"><img loading="lazy" decoding="async" alt="" src="./atlas/${p.id}.webp"></span><span>${p.name}<small></small></span></button>`).join('')}
+      <span class="thumb"><img decoding="async" alt="" data-src="./atlas/${p.id}.webp"></span><span>${p.name}<small></small></span></button>`).join('')}
       <p hidden id="empty" role="status">No trees match this search.</p></div><div id="globe" hidden></div>`,controls)
   const q=$<HTMLInputElement>('search')
   const buttons=[...panel.querySelectorAll<HTMLButtonElement>('.atlas-filters button')]
-  let filter=bloom?1:0
+  let filter=0
   const cards=[...panel.querySelectorAll<HTMLButtonElement>('.card')]
   cards.forEach((card,i)=>card.onclick=()=>choose(i,{phase:filter===1?seasonStops[0]:fullLeaf,variety:card.dataset.cultivar}))
+  // Native lazy loading reached several screens beyond this scrolling panel.
+  // Fetch the visible rows and a little ahead of scrolling, even after a filter.
+  const nearby=new Set<HTMLImageElement>()
+  const images=cards.map(card=>card.querySelector('img')!)
+  const load=(img:HTMLImageElement)=>{
+    if(img.getAttribute('src')!==img.dataset.src)img.src=img.dataset.src!
+  }
+  thumbnails=new IntersectionObserver(changes=>{
+    for(const change of changes){
+      const img=change.target as HTMLImageElement
+      if(change.isIntersecting&&img.isConnected){nearby.add(img);load(img)}
+      else nearby.delete(img)
+    }
+  },{root:panel,rootMargin:'200px 0px'})
+  for(const img of images)thumbnails.observe(img)
   const captions=cards.map(card=>card.querySelector('small')!)
-  const entries=catalog.map(atlasEntry)
+  const entries=atlasEntries??=catalog.map(atlasEntry)
   const map=$('globe'),grid=$('cards')
   let shown:number[]=[]
   function search(){
@@ -472,15 +501,19 @@ function atlas(bloom=false){
     let count=0
     cards.forEach((card,i)=>{
       const match=collection.match(catalog[i])?entries[i](words):undefined
-      card.hidden=!match
+      const hidden=!match
+      if(card.hidden!==hidden)card.hidden=hidden
       if(!match)return
       if(match.exact)exact.push(i)
       else shown.push(i)
       card.classList.toggle('exact',match.exact)
       count+=match.count
-      if(match.key)card.dataset.cultivar=match.key
-      else delete card.dataset.cultivar
-      captions[i].textContent=match.name??(match.count?match.count+(match.count===1?' variety':' varieties'):'')
+      if(match.key!==card.dataset.cultivar){
+        if(match.key)card.dataset.cultivar=match.key
+        else delete card.dataset.cultivar
+      }
+      const caption=match.name??(match.count?match.count+(match.count===1?' variety':' varieties'):'')
+      setText(captions[i],caption)
     })
     shown.unshift(...exact)
     $('empty').hidden=shown.length!==0
@@ -490,16 +523,18 @@ function atlas(bloom=false){
     panel.scrollTop=0
   }
   function applyFilter(next:number){
+    const changeBloom=(filter===1)!==(next===1)
     filter=next
     buttons.forEach((button,i)=>{
       button.setAttribute('aria-pressed',String(i===filter))
       button.tabIndex=i===filter?0:-1
     })
-    cards.forEach((card,i)=>{
-      const p=catalog[i]
-      if(p.display&&p.display.bloom!=='cone')card.querySelector('img')!.src='./atlas/'+p.id+(filter===1?'-bloom':'')+'.webp'
-    })
     search()
+    if(changeBloom)images.forEach((img,i)=>{
+      if(!filters[1].match(catalog[i]))return
+      img.dataset.src='./atlas/'+catalog[i].id+(filter===1?'-bloom':'')+'.webp'
+      if(nearby.has(img)&&!cards[i].hidden)load(img)
+    })
   }
   buttons.forEach((button,i)=>{
     button.onclick=()=>applyFilter(i)
@@ -531,7 +566,7 @@ function atlas(bloom=false){
   }
   bind('gridView',()=>view(false));bind('globeView',()=>view(true))
   q.oninput=search
-  applyFilter(filter)
+  applyFilter(bloom?1:0)
   q.onkeydown=e=>{if(e.key==='Enter')cards[shown[0]]?.click()}
   if(!mobile())q.focus({preventScroll:true})
   revealCurrentCard(panel)
@@ -1099,7 +1134,7 @@ async function download(ext:string){
   finally{exportBusy=false;dirty=true}
 }
 function attach(){
-  document.querySelectorAll<HTMLElement>('[data-icon]').forEach(d=>d.outerHTML=icon(d.dataset.icon!))
+  document.querySelectorAll<SVGElement>('[data-icon]').forEach(d=>d.outerHTML=icon(d.dataset.icon!))
   for(const [id,fn] of Object.entries({atlas,season:seasonMenu,seed:seedMenu,lighting:lightMenu,export:outputs,inspect:inspector,sources})){
     bind(id,()=>{const already=id===open;close(id==='export'&&open==='inspect');if(!already)fn()})
   }
@@ -1289,7 +1324,9 @@ function frame(ms:number){
     panelLift=ease(panelLift,lift)
     dirty=true
   }
-  if(!dirty&&!moving&&!playing&&ms-lastAction>1250)return
+  // A long frame can skip the entire interval between the quality increase
+  // and suspension. Always draw at least one full-resolution resting frame.
+  if(idleFrame&&!dirty&&!moving&&!playing&&ms-lastAction>1250)return
   if(s.maturity!==maturity||s.season!==(season??fullLeaf)){
     const v=season??fullLeaf
     s=s.maturity===maturity?{...s,season:v,reproduction:reproductiveState(model.species.display,maturity,v),seasonName:seasonName(model.species,v)}:model.sample({maturity,season,lifecycle})
@@ -1316,11 +1353,13 @@ function frame(ms:number){
   const fruitRelease=drawRelease()
   const deposited=carried(),placed=deposited&&flight!>=.81
   const shown=placed?model.sample({maturity:0,season,lifecycle}):s
+  idleFrame=!active&&ms-lastAction>=880
+  const ratio=idleFrame?Math.min(compact?1.67:1.96,Math.max(1.46,window.devicePixelRatio)):active?quality:Math.max(1.2,quality)
   r.draw(shown,{setting,terrariumMode,lighting,azimuth,panelShift,panelLift,dispersal:deposited?undefined:flight,autoFrame:deposited||!pinned||tracking,
     reproductiveFocus:deposited&&!placed||tracking&&study!=='bark',barkFocus:tracking&&study==='bark',focusTravel,
     renewal,fruitRelease,fruitDetail:deposited?fruitRelease?.body:fruitDetail,fruitLayer:fruitDetail&&!placed?fruitModels?.layer:undefined,fruitSweep:!!fruitDetail&&fruitModels?.preview.animating,speciesTurn:turn,
     time:windTime,wind,contactQuality:contacts,selected,
-    litter:open!=='inspect',quality:active?quality:ms-lastAction<880?Math.max(1.2,quality):Math.min(compact?1.67:1.96,Math.max(1.46,window.devicePixelRatio))})
+    litter:open!=='inspect',quality:ratio})
   if(focusTravel?.progress===1)focusTravel=undefined
   fruitModels?.afterDraw()
   if(turn?.progress===1)turn=undefined
@@ -1332,7 +1371,7 @@ function frame(ms:number){
     const scale=10**Math.floor(Math.log10(maxLength))
     const length=scale*(maxLength>=5*scale?5:maxLength>=2*scale?2:1)
     $('metric').style.width=length/pixelSize+'px'
-    $('metric').textContent=length<.01?+((length*1000).toPrecision(3))+' mm':length<1?+((length*100).toPrecision(3))+' cm':length+' m'
+    setText($('metric'),length<.01?+((length*1000).toPrecision(3))+' mm':length<1?+((length*100).toPrecision(3))+' cm':length+' m')
   }
 }
 
@@ -1340,11 +1379,15 @@ try {
   r=createTreeRenderer(canvas,{interactive:true,compact:mobile(),dispersalPacing,preloadSpecies:catalog[index].id})
   attach();choose(index,{keepStage:true});refreshLight()
   r.ready.then(async()=>{
+    const studio=args.get('fruitly')==='1'
+    // Start the bark download and build geometry before the first WebGL frame.
+    const initial=studio&&hasCrop()?undefined:r.prepareInitial(model)
     // A direct close-up skips the camera approach. Load its exterior before
     // the first draw so the user never sees the fallback in that close-up.
-    if((args.get('view')==='fruit'||args.get('view')==='bloom'||args.has('flight'))&&args.get('fruitly')!=='1')await prepareFruit()
+    const closeUp=args.get('view')==='fruit'||args.get('view')==='bloom'||args.has('flight')
+    await Promise.all([initial,closeUp&&!studio?prepareFruit():undefined])
     anim=requestAnimationFrame(frame)
-    if(args.get('fruitly')==='1'&&hasCrop()){void openCrop(true);return}
+    if(studio&&hasCrop()){void openCrop(true);return}
     const view=args.get('view')
     if(args.has('flight')&&maturity===1&&(reduce.matches||!mayRelease()))beginFlight()
     else if(args.has('flight')&&maturity===1&&!reduce.matches){

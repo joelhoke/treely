@@ -68,7 +68,7 @@ function exterior(f:Frame,maps:Surfaces,level:number,capacity:number){
   const exteriorRoot=model?.head??shell!
   exteriorRoot.traverseVisible(part=>{
     if(!(part instanceof Mesh))return
-    if(farBloom&&!head&&part.name!=='Skin'&&part.name!=='Pollen disk'&&part.name!=='Calyx point'&&part.name!=='Calyx tube'&&!part.name.startsWith('Petal '))return
+    if(farBloom&&!head&&part.name!=='Skin'&&part.name!=='Pollen disk'&&part.name!=='Calyx point'&&part.name!=='Calyx tube'&&part.name!=='Trumpet'&&!part.name.startsWith('Petal '))return
     // Flatten repeated structures, including cone scales, into the same
     // instanced draw across all visible specimens of this resolution.
     const count=part instanceof InstancedMesh?part.count:1

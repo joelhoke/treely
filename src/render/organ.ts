@@ -10,6 +10,7 @@ import {flowerStudy} from './flower.js'
 import {pericarp} from './pericarp.js'
 import {supportSurface} from './impact.js'
 import {travelerSeat} from './traveler.js'
+import type {Study} from './fruitly/specimen.js'
 import type {germination} from './germination.js'
 const V=T.Vector3,pi=Math.PI
 
@@ -17,6 +18,7 @@ const V=T.Vector3,pi=Math.PI
 export interface ShootFruit {
   root:T.Group
   head:T.Group
+  freed?:Study['freed']
   span:number
   socketDiameter:number
   center:()=>T.Vector3
@@ -41,7 +43,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
   const centroid=new V(-.5,0,0)
   const end=centroid.clone().applyQuaternion(rest).add(shell.position).multiplyScalar(L)
   shell.position.set(.5*L,0,0);shell.quaternion.identity();shell.scale.setScalar(L)
-  if(hasFlight(o))unit.add(shell)
+  if(hasFlight(o)||o.deposited)unit.add(shell)
   // These fruits leave with their wall intact. Grow the actual released
   // surface from the flower, using the dry-fruit mesh only for its pose.
   const intact=o.kind==='twin'||o.kind==='float'
@@ -357,8 +359,41 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     if(fruit&&fruit.parent!==group)group.add(fruit)
     coating?.update(0)
   }
+  // Fruitly supplies a seat in millimetres. Keep the germination shell
+  // in metres and replace only the selected coat, including its wings.
+  const seat=new V(),sizeAtSeat=new V()
+  const xAxis=new V(1,0,0),yAxis=new V(0,1,0),zAxis=new V(0,0,1)
+  const socket=new T.Quaternion(),local=new T.Quaternion()
+  const mapleWing=form==='acerRubrum'?unit.getObjectByName('Seed wing'):undefined
+  let hidden:Set<T.Object3D>|undefined
+  function clearSeat(){
+    if(hidden)for(const part of hidden)if(part.name!=='Aril')part.visible=true
+    hidden=undefined
+  }
+  function seatSeed(freed:NonNullable<Study['freed']>,head:T.Group,free?:number,pose=from){
+    // The juicy pomegranate aril stays with the collapsing fruit.
+    hidden=freed.active
+    for(const part of hidden)if(part.name!=='Aril')part.visible=false
+    unit.visible=true
+    const chosen=freed.chosen.mesh
+    chosen.getWorldPosition(seat)
+    if(free===undefined&&!mapleWing)return
+    const {x,y,z}=chosen.scale,span=Math.max(x,y,z)
+    chosen.getWorldQuaternion(socket)
+    socket.multiply(local.setFromUnitVectors(xAxis,span===x?xAxis:span===y?yAxis:zAxis))
+    if(mapleWing)mapleWing.userData.individual=chosen.userData.individual
+    if(free===undefined)return
+    const parent=unit.parent!
+    parent.worldToLocal(unit.position.copy(seat))
+    socket.premultiply(parent.getWorldQuaternion(local).invert())
+    // Fit the closed chamber, reaching full size by release.
+    const fit=Math.min(1,span*head.getWorldScale(sizeAtSeat).x/L)
+    unit.scale.setScalar(fit+(1-fit)*free)
+    unit.quaternion.copy(socket).slerp(pose,free)
+  }
   let study:ShootFruit|undefined
   function update(sample:Specimen,show:boolean,time:number,wind:number,order:number,leaves=true,renewal?:BloomRenewal,detail?:ShootFruit){
+    clearSeat()
     if(study!==detail){
       study?.root.removeFromParent()
       study=detail
@@ -467,6 +502,9 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
         root.position.x+=travel*.073
       }
       study.updateCut()
+      // A bird carries the seed offscreen. Use its eventual cache or
+      // fork model even before the cut to the new location.
+      if(o.deposited&&study.freed)seatSeed(study.freed,study.head,study.freed.focus,rest)
       // Spray diameter describes the entire spray, not this one berry.
       const room=d?Math.min(d.diameter*.36,d.fruitLength*.52):0
       span=Math.max(study.span,room)*scale
@@ -474,6 +512,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     }
   }
   function dispose(){
+    clearSeat()
     blossom?.dispose();coating?.dispose();coat?.material.dispose()
     for(const mesh of items){if(mesh instanceof T.InstancedMesh)mesh.dispose();mesh.geometry.dispose();(mesh.material as T.Material).dispose()}
     if(!shared)assets.dispose()
@@ -489,7 +528,7 @@ export function makeOrgan(sprout:ReturnType<typeof germination>,foliage:LeafSurf
     carriers.visible=false
     return {attachment,holder}
   }
-  return {group,unit,fruit,body:fruit??holder,borne,ripeWings,replaceBody,detach:()=>{
+  return {group,unit,fruit,body:fruit??holder,borne,ripeWings,seatSeed,clearSeat,seat,socket,replaceBody,detach:()=>{
     if(intact)ripen(1)
     blossom?.detach(true)
   },seed,subject,start,rest,from,end,site,aim,releaseSpan,releaseOffset,get span(){return span},coating,update,restore,dispose}

@@ -25,6 +25,11 @@ button:active{background:var(--pressed)}
 button[aria-expanded=true]{background:#f8f8f0;color:#19221f}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 button svg,svg{flex-shrink:0;vertical-align:middle}
+/* Reserve the final control and caption geometry while the model loads. */
+svg[data-icon]{width:18px;height:18px}
+#names h1:empty::before,#latin:empty::before{content:"\00a0"}
+#region:empty{visibility:hidden}
+#index:empty::before{content:"00 / 000";visibility:hidden}
 input[type=range],select{cursor:pointer}
 button b{font-weight:inherit}
 [hidden]{display:none!important}

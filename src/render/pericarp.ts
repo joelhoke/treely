@@ -276,7 +276,7 @@ export function pericarp(fruit:Body,p:Species,seed:number){
     let i=0
     const offset=new T.Vector3(),roll=new T.Vector3()
     for(const part of head.children){
-      if(!part.visible||part===rind||part===pulp||active.has(part))continue
+      if(!part.visible||part===rind||part===pulp||active.has(part)&&part.name!=='Aril')continue
       const seed=seeds.has(part)
       const t=seed?ramp(e,.17+.1*sin(i*9),.68):ramp(e,.03,.46)
       const size=1-(seed?ramp(e,.65,.92):t)

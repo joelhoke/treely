@@ -3,6 +3,50 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {catalog,generateTree} from '../src/engine/index.js'
 import {casePose,caseSize,terrarium} from '../src/render/terrarium.js'
+import {environment} from '../src/render/world.js'
+import type {ReplayScene} from '../src/render/dispersal.js'
+
+test('both tidal environments follow the waterline through landing, ebb, return and rewind',()=>{
+  const grass=new T.BufferGeometry()
+  const bed=terrarium(new T.Scene(),true),habitat=environment(new T.Scene(),true,grass)
+  try{
+    for(const {id} of catalog.filter(p=>p.origin.biome==='tidal')){
+      const model=generateTree({species:id}),seed=model.sample({maturity:0})
+      function check(maturity:number,blend?:number){
+        const s=model.sample({maturity})
+        const replay:ReplayScene|undefined=blend===undefined?undefined:{
+          seed,environment:blend,impact:0,floating:0,parentOpacity:0,shadowHeight:1,blur:0,
+          focus:new T.Vector2(),worldOffset:new T.Vector3(),fruitShadow:new T.Vector4(0,0,1,0)
+        }
+        const depth=T.MathUtils.lerp(s.seedling.water,seed.seedling.water,blend??0)
+        let coverage=0
+        for(const world of [bed,habitat]){
+          world.set('daylight',42,s,Math.max(.01,s.height),0,replay)
+          let surface:T.Mesh<T.PlaneGeometry,T.ShaderMaterial>|undefined
+          world.terrain.traverseVisible(o=>{
+            if(o.name==='Tidal surface')surface=o as typeof surface
+          })
+          assert.equal(!!surface,depth>0,id+' at '+maturity+' blend '+blend)
+          if(!surface)continue
+          assert.ok(Math.abs(surface.getWorldPosition(new T.Vector3()).y-depth)<1e-9)
+          const alpha=surface.material.uniforms.coverage.value
+          assert.ok(alpha>0&&alpha<=1)
+          if(world===bed)coverage=alpha
+          else assert.equal(alpha,coverage)
+        }
+        // A dry habitat must skip the extra WebGL reflection pass.
+        if(!depth)habitat.reflect({} as T.WebGLRenderer,new T.PerspectiveCamera())
+        return coverage
+      }
+      for(const blend of [0,.01,.5,1])check(1,blend)
+      const start=check(0),ebb=check(.065)
+      check(.073);check(.15);check(.37);check(1)
+      if(seed.origin.kind==='float')assert.ok(ebb>0&&ebb<start,id+' ebb')
+      assert.equal(check(.065),ebb)
+      assert.equal(check(0),start)
+    }
+  }finally{bed.dispose();habitat.dispose();grass.dispose()}
+})
 
 test('each fixed terrarium contains the mature crown and fits every automatic camera pose',()=>{
   const camera=new T.PerspectiveCamera(32,1,.001,10000)

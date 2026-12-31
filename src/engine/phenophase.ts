@@ -64,6 +64,9 @@ export function fruitDevelopment(p:Species,season:number){
   if(phase==='Pit hardening')note='Growth slows while the inner wall hardens. The flesh expands again before ripening.'
   if(f==='silkFloss')note=season<.25?'Five pink petals surround a pale staminal column.':'The capsule separates into valves around a mass of white floss and dark seeds.'
   if(f==='dove')note='Two white bracts hang beside the purple flower head. The fertile flower can form a single drupe.'
+  if(f==='chilopsisLinearis'&&season<.255)note=season<.18?
+    'Trumpets open in sequence from the base of each cluster toward the tip of a new shoot.':
+    'The five lobes form a single flower tube. It falls away from the developing ovary.'
   if(f==='sandbox')note='The flat capsule dries into a ring of chambers. Each chamber holds a single seed.'
   if(f==='banksia')note=season<.255?'Hundreds of curved styles give the cream flower spike its brushlike outline.':
     'Woody follicles form in the old spike. Each pair of valves can open to release two winged seeds.'

@@ -2,6 +2,14 @@ import * as T from 'three'
 import type {Specimen} from '../engine/index.js'
 import type {ReplayScene} from './dispersal.js'
 
+// Both environments use the same sediment plane at Y=0. Fade through
+// the last 6 mm of the ebb and omit the surface entirely at low tide.
+// A zero-depth sheet would compete with the mud for the same pixels.
+export function tidalWater(s:Specimen,transition?:ReplayScene){
+  const depth=transition?T.MathUtils.lerp(s.seedling.water,transition.seed.seedling.water,transition.environment):s.seedling.water
+  return {depth,coverage:T.MathUtils.smoothstep(depth,0,.006)}
+}
+
 // Y=0 is submerged sediment. A second surface at the water line lets the
 // living propagule and each descending root pass through it in world space.
 export function tide(noise:string,tex:T.DataTexture){
@@ -10,7 +18,7 @@ export function tide(noise:string,tex:T.DataTexture){
   const flip=new T.Matrix4().makeScale(1,-1,1),surface=flip.clone()
   const clip=new T.Plane(new T.Vector3(0,1,0))
   const u={reflection:{value:mirror.texture},uNoise:{value:tex},clock:{value:0},foot:{value:new T.Vector2()},scale:{value:0},
-    lightDir:{value:new T.Vector3()},gold:{value:0},impact:{value:0},floating:{value:0}}
+    lightDir:{value:new T.Vector3()},gold:{value:0},impact:{value:0},floating:{value:0},coverage:{value:0}}
   const mat=new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,side:T.DoubleSide,
     vertexShader:`
       varying vec4 projected;
@@ -23,7 +31,7 @@ export function tide(noise:string,tex:T.DataTexture){
       varying vec3 point;
       uniform sampler2D reflection;
       uniform vec3 lightDir;
-      uniform float clock,scale,gold,impact,floating;
+      uniform float clock,scale,gold,impact,floating,coverage;
       uniform vec2 foot;
       float ripple(vec2 p){
         float z=hash2(p*vec2(2.1,4.8)+vec2(clock*.34,-clock*.47));
@@ -55,11 +63,12 @@ export function tide(noise:string,tex:T.DataTexture){
           silhouette.a*(.46+.4*grazing)*(1.-smoothstep(7.,19.,d)));
         result*=mix(.68,1.,smoothstep(0.,.19*scale,length(p)));
         float opacity=mix(.42,.915,clamp(.67*grazing+.11*d,0.,1.));
-        gl_FragColor=vec4(result,opacity*(1.-smoothstep(19.,42.,length(p))));
+        gl_FragColor=vec4(result,coverage*opacity*(1.-smoothstep(19.,42.,length(p))));
         #include <colorspace_fragment>
       }`
   })
   const sea=new T.Mesh(new T.PlaneGeometry(112,112).rotateX(-Math.PI/2),mat)
+  sea.name='Tidal surface'
   sea.renderOrder=3
   const rippleMat=new T.MeshBasicMaterial({transparent:true,color:0xc5e1d6,opacity:.17,depthWrite:false,side:T.DoubleSide})
   const rings=new T.InstancedMesh(new T.RingGeometry(.967,1,64).rotateX(-Math.PI/2),rippleMat,160)
@@ -68,9 +77,13 @@ export function tide(noise:string,tex:T.DataTexture){
   group.add(sea,rings)
   function update(s:Specimen,time:number,direction:T.Vector3,golden:boolean,
     transition?:ReplayScene){
+    const {depth:y,coverage}=tidalWater(s,transition)
+    group.visible=coverage>0
+    if(!group.visible)return
+    u.coverage.value=coverage
+    rippleMat.opacity=.17*coverage
     const seed=transition?.seed.seedling??s.seedling
     const blend=transition?.environment??0
-    const y=T.MathUtils.lerp(s.seedling.water,seed.water,blend)
     sea.position.y=y
     u.scale.value=T.MathUtils.lerp(s.height,seed.extension,blend)
     u.clock.value=time;u.lightDir.value.copy(direction)

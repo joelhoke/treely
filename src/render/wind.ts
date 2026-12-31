@@ -160,19 +160,20 @@ export function neighborhood(meshes:{geometry:BufferGeometry,visible:boolean}[],
       detail.needsUpdate=true
     }
     count+=site.count
-    return {mesh,start,site,meta,air,x,y,detail,mark}
+    return {mesh,start,site,meta,air,x,y,detail,mark,wasVisible:false}
   })
   type Layer=typeof layers[number]
   const springs=new Springs(),{blades}=springs
   const sources=new Map<number,Layer>()
   const a=new V(),b=new V(),along=new V(),across=new V(),lastFocus=new V(Infinity,0,0)
   let lastTime=NaN,lastPhase=0,lastSeason=0,next=0,lastLimit=0,lastOrder=-1
+  let settled:Specimen|undefined
   function reset(){
     for(const [index,layer] of sources){
       const i=index-layer.start
       layer.detail.setXYZW(i,0,0,0,0);layer.mark(i)
     }
-    sources.clear();springs.clear();next=0
+    sources.clear();springs.clear();next=0;settled=undefined
   }
   function update(s:Specimen,focus:Vector3,time:number,wind:number,order:number,limit=bladeBudget(compact)){
     const p=s.model.species,c=s.centers
@@ -189,17 +190,26 @@ export function neighborhood(meshes:{geometry:BufferGeometry,visible:boolean}[],
       return p.form==='brazil'&&(seed*317.65)%1<.43||season>.022+.087*((seed*13.372)%1)&&season<.659+.183*seed
     }
     const distanceThreshold=Math.max(.3*p.leafLength,.004*s.height)
+    // Ranking uses resting attachments. Once the whole selection is active,
+    // its retention bias can only improve its rank against unselected blades.
+    // Keep advancing the springs even when the next search would be identical.
+    if(time>=next&&settled===s&&order===lastOrder&&limit===lastLimit&&focus.equals(lastFocus)&&
+      layers.every(layer=>layer.wasVisible===layer.mesh.visible))next=time+.19
     if(time>=next||seek||order!==lastOrder||lastLimit!==limit||focus.distanceToSquared(lastFocus)>distanceThreshold**2){
       lastFocus.copy(focus);next=time+.19;lastLimit=limit;lastOrder=order
       const best:{layer:Layer,index:number,distance:number}[]=[]
       for(const layer of layers){
-        if(!layer.mesh.visible)continue
+        layer.wasVisible=layer.mesh.visible
+        if(!layer.wasVisible)continue
         const {site,y,start}=layer
         for(let i=0;i<site.count;i++){
           if(!live(layer,i))continue
           const k=site.getX(i)*4,index=start+i
           a.fromArray(c,k-4).lerp(b.fromArray(c,k),site.getY(i)).addScaledVector(along.fromBufferAttribute(y,i),.56)
-          const distance=a.distanceToSquared(focus)*(blades.has(index)?.82:1)
+          const raw=a.distanceToSquared(focus)
+          // Reject distant blades before probing the active set.
+          if(best.length===limit&&raw*.82>=best[limit-1].distance)continue
+          const distance=blades.has(index)?raw*.82:raw
           if(best.length===limit&&distance>=best[limit-1].distance)continue
           let j=best.length
           while(j&&best[j-1].distance>distance)j--
@@ -208,6 +218,7 @@ export function neighborhood(meshes:{geometry:BufferGeometry,visible:boolean}[],
         }
       }
       for(const leaf of blades.values())leaf.wanted=false
+      settled=s
       for(const {layer,index} of best){
         let leaf=blades.get(index)
         if(!leaf&&blades.size<limit){
@@ -220,6 +231,7 @@ export function neighborhood(meshes:{geometry:BufferGeometry,visible:boolean}[],
           blades.set(index,leaf);sources.set(index,layer)
         }
         if(leaf)leaf.wanted=true
+        else settled=undefined
       }
     }
     for(const [index,leaf] of blades){
@@ -241,6 +253,7 @@ export function neighborhood(meshes:{geometry:BufferGeometry,visible:boolean}[],
       leaf.curvature=fitBlade(across,along,height,layer.mesh.geometry.userData.curve,juvenileGuard(s.maturity))
       leaf.orient(a,along,across)
       if(!layer.mesh.visible||!live(layer,i))leaf.wanted=false
+      if(!leaf.wanted)settled=undefined
     }
     springs.advance(time,wind,direction)
     for(const [index,leaf] of blades){

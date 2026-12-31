@@ -1,12 +1,16 @@
 import {studies} from './profiles.js'
 import {regionIndex} from './regionIndex.js'
-import {records} from './records.js'
+import {records as archive} from './records.js'
+import {stationYears} from './stationYears.js'
 import type {Variety,Weather} from './index.js'
 import type {Profile} from './profiles.js'
 import {clamp} from '../tree.js'
 
 export const weatherVersion='power-ag-2024.1'
 export const stationVersion='ghcn-power-2024.1'
+// Keep synchronous station access for headless callers. In the web builds
+// only orchard studies need the four stations' daily observations.
+export const records:typeof archive=import.meta.env?.PROD?{}:archive
 const regions:typeof records={}
 for(const p of studies){
   const row=regionIndex[p.form]
@@ -16,7 +20,10 @@ for(const p of studies){
 }
 export const weatherAt=(place:string)=>regions[place]??records[place]
 export async function prepareWeather(v:Variety){
-  if(!v.profile)return
+  if(!v.profile){
+    if(!Object.keys(records).length)Object.assign(records,(await import('./records.js')).records)
+    return
+  }
   const region=regions[v.kind]
   if(!Object.keys(region.years).length)region.years=(await regionIndex[v.kind].load()).default
 }
@@ -54,7 +61,8 @@ export function windows(years:number[],n:number){
   const all=new Set(years)
   return years.filter(y=>Array.from({length:n},(_,i)=>all.has(y+i)).every(Boolean)).sort((a,b)=>b-a)
 }
-export const availableYears=(v:Variety,place:string)=>windows(regionIndex[place]?.years??Object.keys(records[place].years).map(Number),yearsNeeded(v))
+// Saved study validation runs before prepareWeather, including across regions.
+export const availableYears=(v:Variety,place:string)=>windows(regionIndex[place]?.years??stationYears[place],yearsNeeded(v))
 
 // Last resort for a pin with no complete year. Prefer resampling consecutive
 // spells at the pin whenever possible. The phase follows local summer.

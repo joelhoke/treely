@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import {generateTree,toCSV,catalog} from '../../src/engine/index.ts'
 import {availableYears,climate,dateAt,dayForStage,develop,example,individual,locations,records,sample,stageAt,syncDate,legacyVarieties as varieties} from '../../src/engine/fruitly/index.ts'
 import {cropHistory,loadedTree,memberHistory,orchardSites,sampleCrop} from '../../src/engine/fruitly/crop.ts'
+import {stationYears} from '../../src/engine/fruitly/stationYears.ts'
 const season=(v,weatherSeed=null,year=2020,place=locations(v.kind)[0])=>climate(v,{year,place,weatherSeed})
 const tree=v=>generateTree({species:catalog.find(s=>s.form===v.kind).id,seed:42})
 test('Complete days, leap years, station units and immutable archive lengths',()=>{
+ assert.deepEqual(stationYears,Object.fromEntries(Object.entries(records).map(([place,s])=>[place,Object.keys(s.years).map(Number)])))
  let total=0
  for(const [p,s] of Object.entries(records)){
    const v=varieties[0]

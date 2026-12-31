@@ -60,7 +60,7 @@ const {PI,sin,cos,hypot,max,min,abs,pow}=Math
 const turn=PI*(3-Math.sqrt(5))
 const plus=(p:Point,d:number,a:number,y:number):Point=>[p[0]+d*cos(a),p[1]+y,p[2]+d*sin(a)]
 const delta=(p:Point,q:Point):Point=>[p[0]-q[0],p[1]-q[1],p[2]-q[2]]
-const absLength=(a:Point,b:Point)=>hypot(...delta(a,b))
+const absLength=(a:Point,b:Point)=>hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
 function sample(model:Model,maturity:number,season?:number,lifecycle?:Lifecycle):Specimen {
   if(!Number.isFinite(maturity)||maturity<0||maturity>1) throw RangeError('Maturity must be between 0 and 1')
   const centers=new Float32Array(model.points*4)
@@ -77,17 +77,19 @@ function sample(model:Model,maturity:number,season?:number,lifecycle?:Lifecycle)
   const firstRadius=origin.route==='palm'?.017:origin.route==='propagule'?.005:
     clamp(origin.mm*.00009,.00048,.0014)
   const leader=(firstRadius+Math.min(.15,t)*(origin.route==='palm'?.21:.021))
-  for(const axis of model.axes){
+  const swell=model.species.form==='bottle'?.26+.74*smooth((t-.17)/.73):1
+  // Before the first bud opens the seedling is the entire specimen.
+  if(t>0)for(const axis of model.axes){
     const {buds,path,duration,radius,shed,offset,parent,kind}=axis
-    const root=kind==='root', stem=parent===-1
     if(t<=buds[0])continue
     if(t>=shed){
       if(t-shed<.165)debris.push(fall(model,axis,t))
       continue
     }
+    const root=kind==='root', stem=parent===-1
     const idx=stem?0:4*(model.axes[parent].offset+axis.site)
     let x=centers[idx],y=centers[idx+1],z=centers[idx+2]
-    const thickness=(stem?stout:stout*pow(clamp((t-buds[0])/(1-buds[0])),.43))
+    const thickness=stem||t===1?stout:stout*pow(clamp((t-buds[0])/(1-buds[0])),.43)
     const lengthScale=elongate*(kind==='frond'?pow(t,.41):root&&axis.site===1?stout:1)
     active++
     for(let j=0;j<path.length;j++){
@@ -112,13 +114,14 @@ function sample(model:Model,maturity:number,season?:number,lifecycle?:Lifecycle)
 
       }
       centers[k]=x; centers[k+1]=y;centers[k+2]=z
-      const swell=stem&&model.species.form==='bottle'?.26+.74*smooth((t-.17)/.73):1
-      const girth=radius[j]*thickness*g*swell
-      const immature=leader*smooth((t-buds[j])/.021)*(.61+.39*g)
-      centers[k+3]=stem?max(immature,girth*(.13+.87*smooth((t-buds[j])/.39))):girth
-      if(stem&&j>0&&centers[k-3]<=1.3&&y>1.3){
-        dbh=2*mix(centers[k-1],centers[k+3],(1.3-centers[k-3])/(y-centers[k-3]))
-      }
+      const girth=radius[j]*thickness*g
+      if(stem){
+        const immature=leader*smooth((t-buds[j])/.021)*(.61+.39*g)
+        centers[k+3]=max(immature,girth*swell*(.13+.87*smooth((t-buds[j])/.39)))
+        if(j>0&&centers[k-3]<=1.3&&y>1.3){
+          dbh=2*mix(centers[k-1],centers[k+3],(1.3-centers[k-3])/(y-centers[k-3]))
+        }
+      }else centers[k+3]=girth
       if(!root && g>0) {
         left=min(x,left);right=max(x,right);front=max(z,front);back=min(z,back);height=max(y,height)
       }
@@ -147,13 +150,20 @@ export function generateTree({species,seed=42,treeVariety}:{species:string,seed?
     const k=key(v)
     return 1/(1+.32*(occupied.get(k)||0)+.18*(occupied.get(k+16384)||0)+.07*(occupied.get(k+32768)||0))
   }
-  const reserve=(v:Point)=>occupied.set(key(v),(occupied.get(key(v))||0)+1)
+  const reserve=(v:Point)=>{
+    const k=key(v)
+    occupied.set(k,(occupied.get(k)||0)+1)
+  }
 
   function axis(parent:Branch|null,site:number,kind:Branch['kind'],path:Point[],r:number,born:number,span:number,
     light=1,shed=2,tip=.14) {
     const count=path.length-1, duration=min(.098,max(.021,span*.46))
-    const buds=path.map((_,j)=>born+max(0,j-1)/max(1,count-1)*max(0,span-duration))
-    const radius=path.map((_,i)=>r*pow(1-(1-tip)*i/count,.84))
+    const buds=new Array<number>(path.length),radius=new Array<number>(path.length)
+    const intervals=max(1,count-1),extension=max(0,span-duration)
+    for(let i=0;i<=count;i++){
+      buds[i]=born+max(0,i-1)/intervals*extension
+      radius[i]=r*pow(1-(1-tip)*i/count,.84)
+    }
     const b:Branch={id:axes.length,parent:parent?.id??-1,site,kind,order:parent?parent.order+1:0,path,radius,buds,offset:points,duration,shed,light}
     points+=path.length;axes.push(b)
     return b
@@ -199,13 +209,15 @@ export function generateTree({species,seed=42,treeVariety}:{species:string,seed?
   const nodeTime=(b:Branch,i:number)=>b.buds[i]+b.duration*.68
   function pathBetween(a:Point,b:Point,n:number,arc:number,noise:number):Point[] {
     const az=rand(0,PI*2), phase=rand(-PI,PI), len=absLength(a,b), amp=noise*len
-    return Array.from({length:n+1},(_,i):Point=>{
-      if(i===0)return a
-      if(i===n)return b
+    const path=new Array<Point>(n+1),dx=cos(az),dz=sin(az)
+    path[0]=a
+    for(let i=1;i<n;i++){
       const t=i/n, ripple=sin(PI*t)
       const off=ripple*amp*(sin(phase+t*5)+rand(-.45,.45))
-      return [mix(a[0],b[0],t)+cos(az)*off,mix(a[1],b[1],t)+ripple*(arc+amp*rand(-.5,.5)),mix(a[2],b[2],t)+sin(az)*off]
-    })
+      path[i]=[mix(a[0],b[0],t)+dx*off,mix(a[1],b[1],t)+ripple*(arc+amp*rand(-.5,.5)),mix(a[2],b[2],t)+dz*off]
+    }
+    path[n]=b
+    return path
   }
   // Roots are their own axes. Prop roots can descend from the crown.
   function support(parent:Branch,site:number,a:number,reach:number,size:number,arch:number,birth:number) {
@@ -457,11 +469,11 @@ export function generateTree({species,seed=42,treeVariety}:{species:string,seed?
             d*=f==='willow'?.35:.57
             dy=f==='bottlebrush'?-H*rand(.038,.136):f==='weeping'?-H*rand(.023,.083):-H*rand(.08,f==='willow'?.33:.147)
           }
-          const test=(angle:number)=>plus(start,d,angle,max(-start[1]+H*.025,dy))
-          let end=test(a), light=exposure(end)
+          const rise=max(-start[1]+H*.025,dy)
+          let end=plus(start,d,a,rise), light=exposure(end)
           if(!twin&&light<.7){
-            const alt=test(a+sign*.72)
-            if(exposure(alt)>light){end=alt;light=exposure(end)}
+            const alt=plus(start,d,a+sign*.72,rise),other=exposure(alt)
+            if(other>light){end=alt;light=other}
           }
           if(!opposed && !forked && !twin && light<.6 && rng()>light+.15)continue
           if(light<.54 && !tier && !pendant)end[1]+=d*.136
@@ -526,19 +538,20 @@ export function generateTree({species,seed=42,treeVariety}:{species:string,seed?
   // Estimate conducting area at each fork from the surviving distal shoots.
   // Blend the pipe rule with the species taper and retain the measured DBH plane.
   if(!palm&&!forked){
-    const loads=axes.map(b=>new Float64Array(b.radius.length))
+    // Offsets still address the original nodes, so one buffer covers every fork.
+    const loads=new Float64Array(points)
     for(let k=axes.length-1;k>0;k--){
       const b=axes[k]
       if(b.kind==='root'||b.shed<=1)continue
-      const tip=b.radius.length-1, areas=loads[k]
+      const tip=b.radius.length-1
       let area=b.radius[tip]**2
       for(let j=tip;j>=0;j--){
-        area+=areas[j]
+        area+=loads[b.offset+j]
         const ratio=Math.sqrt(area)
         b.radius[j]=Math.min(b.radius[j]*1.46,Math.max(.85*b.radius[j],.48*b.radius[j]+.52*ratio))
         area=Math.max(area,b.radius[j]**2)
       }
-      loads[b.parent][b.site]+=b.radius[0]**2
+      loads[axes[b.parent].offset+b.site]+=b.radius[0]**2
     }
   }
   // Interpolate large scaffolds through the original attachment nodes. Keep the

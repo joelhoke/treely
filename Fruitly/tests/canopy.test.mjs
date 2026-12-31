@@ -173,6 +173,52 @@ test('The live canopy uses one stable flower site per pedicel even when wind mov
   assert.ok(flowers.visible)
 })
 
+test('Desert willow trumpets open up a short raceme and the capsule elongates only after set',async t=>{
+  const {model,camera,fruit}=await setup(t,'chilopsisLinearis')
+  const display=makeDisplay(model,0,null)
+  t.after(()=>display.dispose())
+  const [flowers,pods,stalk]=display.batches
+  const bloom=fruit.update(1,undefined,0,camera,800,true)
+  const bell=bloom.head.getObjectByName('Trumpet')
+  assert.ok(bell)
+  assert.equal(bell.getObjectsByProperty('name','Anther').length,4)
+  const diameter=model.species.display.diameter*1000
+  assert.ok(bell.scale.x>=.85*diameter&&bell.scale.x<=1.03*diameter,'petals use flower diameter, independent of capsule width')
+  assert.ok(fruit.preview.frame.height<10,'small ovary inside the flower')
+  const pose=new Matrix4(),size=(mesh,i)=>{
+    mesh.getMatrixAt(i,pose)
+    return new Vector3().setFromMatrixScale(pose)
+  }
+  const show=season=>{
+    display.update(model.sample({season,maturity:1}),true,0,0,-1)
+    display.refine(fruit.layer,camera,800,false,1)
+  }
+  show(.155)
+  assert.ok(flowers.visible&&flowers.count>4)
+  assert.equal(stalk.count,flowers.count*5/4)
+  const axis=size(stalk,0).y
+  assert.ok(axis>.05&&axis<.1)
+  const first=size(flowers,0).x,last=size(flowers,3).x
+  assert.ok(last>0&&last<first&&first<.09)
+  for(let i=0;i<4;i++){
+    assert.ok(size(stalk,i+1).y<.01)
+    const tip=new Vector3(0,.5,0).applyMatrix4(pose)
+    flowers.getMatrixAt(i,pose)
+    assert.ok(tip.distanceTo(new Vector3().setFromMatrixPosition(pose))<1e-6)
+  }
+  const original=flowers.instanceMatrix.array.slice(0,64)
+  const set=fruit.update(3,undefined,0,camera,800,true)
+  assert.ok(!set.head.getObjectByName('Trumpet'))
+  fruit.update(6,undefined,0,camera,800,true)
+  show(.656)
+  assert.ok(fruit.preview.frame.height>100)
+  assert.ok(!flowers.visible&&pods.count>0)
+  assert.ok(size(stalk,0).y<.5*size(pods,0).y+.01,'no long extension above the capsule')
+  fruit.update(1,undefined,0,camera,800,true)
+  show(.155)
+  assert.deepEqual(flowers.instanceMatrix.array.slice(0,64),original)
+})
+
 test('A new bud grows on a slender stalk and rewinds to the same attachment after fruit set',async t=>{
   const {model,camera,fruit}=await setup(t,'apple')
   const ripe=model.sample({maturity:1,season:.656})
@@ -317,11 +363,13 @@ test('Only the selected red maple half follows the flight, leaving a later sibli
     const pose=fruit.preview.release(attached?0:1)
     film.move(phase,camera,new Vector3(),new Vector3(0,.01,.08),new Vector3(),false,fruit.layer.skin,pose)
     const wings=pose.body.head.children.filter(o=>o.name==='Wing'&&o.visible)
-    assert.equal(wings.length,attached?2:1)
-    if(!attached)assert.equal(wings[0].userData.individual,pose.frame.h.samara.other.p.seed)
-    const flying=[]
-    film.group.traverseVisible(o=>{if(o.name==='Wing')flying.push(o.userData.individual)})
-    assert.deepEqual(flying,attached?[]:[pose.frame.h.p.seed])
+    assert.equal(wings.length,1)
+    assert.equal(wings[0].userData.individual,pose.frame.h.samara.other.p.seed)
+    const selected=organ.unit.getObjectByName('Seed wing')
+    assert.equal(selected.geometry,sprout.shell.getObjectByName('Seed wing').geometry)
+    assert.equal(selected.userData.individual,pose.frame.h.p.seed)
+    assert.ok(organ.unit.visible&&selected.visible)
+    assert.equal(organ.unit.parent,attached?organ.group:film.group)
   }
 })
 

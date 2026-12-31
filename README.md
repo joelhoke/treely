@@ -120,6 +120,7 @@ requestAnimationFrame(frame)
 | `pointAt(s,b,j)`, `measure(s,b)`, `measurements(s)` | Point, single-axis record and all active records |
 | `createTreeRenderer(canvas, options)` | `interactive` enables orbit controls. `compact` reduces grass density, shadow resolution and ginkgo mesh subdivisions. `dispersalPacing` sets the default replay clock mode. `preloadSpecies` accepts a catalog ID and limits the first foliage load to its sheet, if needed. Omitting it preloads all four conifer sheets |
 | `renderer.ready`, `await renderer.whenReady()` | The first promise covers the selected preload. After drawing, the method waits for the current tree’s foliage, bark and habitat. PNG and GLB exports await it automatically. Bark and foliage have procedural fallbacks |
+| `await renderer.prepareInitial(model)` | Optional. After `renderer.ready`, build the first tree’s geometry and start loading bark. Schedule `draw` in the next animation frame to separate construction from shader compilation. Drawing another model discards the prepared tree. |
 | `renderer.draw(s, options)` | `setting`, `lighting`, `azimuth` in degrees, `time` in seconds, `wind` factor, `contactQuality` as a fraction of the device budget, `foliage`, `reproductive` (defaults to the foliage setting), `order`, `selected`, `autoFrame`, `quality` as pixel ratio, `litter`, `panelShift`, `panelLift`, `reproductiveFocus`, `barkFocus`, `focusTravel`, `speciesTurn`, `renewal`, `dispersal`, `dispersalPacing` and `transparent` |
 | `renderer.pick(x,y)` | Branch ID or null. Normalized device coordinates run from −1 to 1 with positive Y up |
 | `renderer.focus(id)`, `renderer.focusBark()`, `renderer.focusDisplay("fruit")`, `renderer.focusDisplay("bloom")`, `reset()` | Center an active branch, examine the trunk, frame visible fruit or flowers, or restore automatic framing |
@@ -141,6 +142,8 @@ const restored = replay.sample(recipe)
 ```
 
 ## Verification and Blender
+
+The [performance audit](reviews/performance.md) covers cold loads in both apps, tree generation, wind and Fruitly playback. After `npm run build`, run `node scripts/performance.mjs 5` to repeat the cold-load checks with Chrome and Playwright.
 
 The [motion and lighting audit](reviews/motion.md) pairs recordings of the blackwood zoom, apple impact, seedling handoff, juvenile leaf clearance and globe regrouping with frame measurements. See [how to rerun the temporal checks](reviews/README.md#motion-and-lighting).
 

@@ -1,4 +1,4 @@
-// Run with node --import tsx scripts/library-review.mjs <output> [smoke|study|embedded|bench|journey|cultivars|navigation|indexes|inspection|camera|sheet|plates|angles|textures|texture-bench|opening|heads|release|flight|all].
+// Run with node --import tsx scripts/library-review.mjs <output> [smoke|study|embedded|bench|journey|cultivars|navigation|indexes|inspection|camera|submissions|sheet|plates|angles|textures|texture-bench|opening|heads|release|flight|all].
 // Images come from the app's live WebGL buffer, including the same seasonal skin.
 import {createRequire} from 'node:module'
 import {existsSync,mkdirSync,writeFileSync,readFileSync} from 'node:fs'
@@ -138,7 +138,7 @@ async function record(){
 async function fullStudy(){
   await canvas.waitFor()
   assert.equal(await root.locator('#trees,#member,[data-mode],#prev,#next').count(),0)
-  assert.equal(await root.locator('[data-variety]').count(),varieties.length)
+  assert.equal((await get('index').textContent()).split(' / ')[1],String(varieties.length))
   assert.ok(await get('seed').isEditable())
 }
 async function nativeStudy(){
@@ -513,6 +513,50 @@ async function camera(){
   assert.equal(await fit.getAttribute('aria-busy'),null)
   assert.deepEqual((await record())[0].camera,home.camera)
   console.log('Recenter travelled through both views, yielded to zoom and respected reduced motion')
+}
+async function submissions(){
+  // A full scene pass clears its canvas. Count those passes per pane
+  // instead of setting timing thresholds that depend on the test GPU.
+  await page.addInitScript(()=>{
+    const proto=WebGL2RenderingContext.prototype,clear=proto.clear
+    proto.clear=function(...args){
+      this.canvas.passes=(this.canvas.passes??0)+1
+      return clear.apply(this,args)
+    }
+  })
+  await page.goto(studio+'?variety=gala&individual=42&year=2020&other=2013&align=stage&growth=6&cut=90,0,0')
+  await get('pane1').locator('canvas').waitFor()
+  const passes=await root.evaluate(async el=>{
+    await document.fonts.ready
+    await new Promise(requestAnimationFrame)
+    return Array.from(el.querySelectorAll('.pane canvas'),c=>c.passes)
+  })
+  assert.deepEqual(passes,[1,1],'each saved section should render once on load')
+  assert.equal(await root.locator('[data-variety]').count(),0)
+  await click('atlas')
+  assert.equal(await root.locator('[data-variety]').count(),varieties.length)
+  assert.equal(await root.locator('[data-variety][aria-current="true"]').getAttribute('data-variety'),'gala')
+  await get('librarySearch').fill('Valencia')
+  await get('librarySearch').press('Enter')
+  await get('name').filter({hasText:'Valencia'}).waitFor()
+  await click('atlas')
+  assert.equal(await root.locator('[data-variety]').count(),varieties.length)
+  assert.equal(await root.locator('[data-variety][aria-current="true"]').getAttribute('data-variety'),'valencia')
+  await click('dismiss')
+  await click('lighting');await click('wind');await click('lifecycle')
+  const frames=await canvas.evaluate(async c=>{
+    const counts=[]
+    await new Promise(requestAnimationFrame)
+    for(let i=0;i<8;i++){
+      const last=c.passes
+      await new Promise(requestAnimationFrame)
+      counts.push(c.passes-last)
+    }
+    return counts
+  })
+  assert.deepEqual(frames,Array(8).fill(1),'a moving specimen should render once per frame with the breeze on')
+  await click('play');await click('lighting');await click('wind')
+  console.log('Saved comparison, lazy library and breeze playback render counts passed')
 }
 async function opening(){
   for(const width of [1440,390]){
@@ -1018,6 +1062,7 @@ try{
   if(mode==='journey'||mode==='all')await journey()
   if(mode==='inspection'||mode==='all')await inspection()
   if(mode==='camera'||mode==='all')await camera()
+  if(mode==='submissions'||mode==='all')await submissions()
   if(mode==='sheet'){await sheet();await sheet(true)}
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

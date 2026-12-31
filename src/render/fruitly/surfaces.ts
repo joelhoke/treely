@@ -23,8 +23,8 @@ function rgb(hex:string){
 function field(r:()=>number,n:number,m:number){
   const a=Float32Array.from({length:n*(m+1)},()=>r()-.5)
   return (u:number,v:number)=>{
-    const x=(u+1)*n,y=v*m,i=Math.floor(x),j=Math.floor(y)*n
-    const p=i%n,q=(i+1)%n,f=x-i,g=y%m%1
+    const x=(u+1)*n,y=v*m,i=Math.floor(x),row=Math.floor(y),j=row*n
+    const p=i%n,q=p+1===n?0:p+1,f=x-i,g=y-row
     return mix(mix(a[j+p],a[j+q],f),mix(a[j+n+p],a[j+n+q],f),g)
   }
 }
@@ -67,33 +67,40 @@ export function skin(h:History){
     blush[c]=mix(blush[c],[246,71,29][c],.85)
   }
   const coarse=field(r,18,10),medium=field(r,44,26),stripe=field(r,138+Math.floor(r()*60),7),fine=field(r,350,135)
-  for(let j=0,k=0;j<b;j++)for(let i=0;i<w;i++,k+=4){
-    const u=i/w,y=j/b,t=u+.002*Math.sin(y*14+u*6.28)+.005*coarse(u,y)
-    const a=coarse(u,y),m=medium(u,y),s=stripe(t,y),l=fine(u,y),grain=r()-.5
-    const sunny=.5+.5*Math.cos(t*tau+aspect)
-    let blushLevel=.28+sunny*.6+.34*a+.15*m+.085*l
-    if(v.key==='gala')blushLevel=clamp(.66+(.24+sunny*.12)*Math.sin(tau*t*5+.4*y+band)+.20*sunny+.89*s+.37*a+.15*m+.14*l-.33*Math.cos(y*tau))
-    if(v.key==='pearl'||v.key==='rainier')blushLevel=clamp((sunny-.43)*1.4+.52*a+.2*m-.5*(y-.2))
-    if(v.key==='granny')blushLevel=.55+.4*a+.2*m+.1*s
-    if(v.key==='russet')blushLevel=.5+.8*a+.3*l+.6*grain+.44*m
-    if(orange)blushLevel=(v.key==='moro'||v.key==='orange-tarocco'?.27:.55)+.28*a+sunny*.28+.1*m
-    blushLevel+=tint*(v.key==='granny'?.55:1)
-    if(redStone)blushLevel=.136+sunny*.93+.58*a+.21*m+.17*s-.19*y
-    const cloud=patches(t,y)
-    if(plain)blushLevel=.68-.39*sunny+.69*cloud+.47*a+.19*m+.12*l+.13*(y-.5)+tint
-    if(pomegranate)blushLevel=.674+.388*sunny+.58*cloud+.49*a+.26*m+.22*l+.14*grain+.23*(y-.5)+tint
-    if(apricot)blushLevel=.045+.57*sunny**2-.22*y+.17*cloud+.099*a+.09*m+tint
-    if(v.kind==='eriobotryaJaponica')blushLevel=.2+.32*sunny+.43*cloud+.16*a+.22*m+.12*l
-    if(persimmon)blushLevel=1.74*y-.36+.25*sunny+.33*cloud+.19*a+.12*m+tint
-    const pore=(v.profile?.surface==='fibre'||v.profile?.surface==='wood'?s*37:0)+grain*(orange?24:speckled?17:7)+m*8+s*6+a*18+l*13
-    const cleft=apricot?apricotSeam(tau*u,Math.cos(y*Math.PI),h.phase):0
-    const shade=(1-.37*Math.pow(Math.abs(y-.5)*2,7))*(1+.085*cloud+.048*a+.035*m)*(1-.21*cleft**3)
-    for(let c=0;c<3;c++){
-      const color=(mix(ground[c],blush[c],clamp(blushLevel)) + pore)*shade
-      pixels.data[k+c]=persimmon?mix(color,[54,20,11][c],clamp((y+.038*a-.86)*13)):color
-      relief.data[k+c]=122+grain*(orange?120:45)+m*13+l*(v.key==='russet'?88:42)
+  const fibrous=v.profile?.surface==='fibre'||v.profile?.surface==='wood'
+  const colors=pixels.data,depth=relief.data
+  for(let j=0,k=0;j<b;j++){
+    const y=j/b,falloff=1-.37*Math.pow(Math.abs(y-.5)*2,7)
+    const latitude=apricot?Math.cos(y*Math.PI):0,bandShade=v.key==='gala'?.33*Math.cos(y*tau):0
+    for(let i=0;i<w;i++,k+=4){
+      const u=i/w,a=coarse(u,y),t=u+.002*Math.sin(y*14+u*6.28)+.005*a
+      const m=medium(u,y),s=stripe(t,y),l=fine(u,y),grain=r()-.5
+      const sunny=.5+.5*Math.cos(t*tau+aspect)
+      let blushLevel=.28+sunny*.6+.34*a+.15*m+.085*l
+      if(v.key==='gala')blushLevel=clamp(.66+(.24+sunny*.12)*Math.sin(tau*t*5+.4*y+band)+.20*sunny+.89*s+.37*a+.15*m+.14*l-bandShade)
+      if(v.key==='pearl'||v.key==='rainier')blushLevel=clamp((sunny-.43)*1.4+.52*a+.2*m-.5*(y-.2))
+      if(v.key==='granny')blushLevel=.55+.4*a+.2*m+.1*s
+      if(v.key==='russet')blushLevel=.5+.8*a+.3*l+.6*grain+.44*m
+      if(orange)blushLevel=(v.key==='moro'||v.key==='orange-tarocco'?.27:.55)+.28*a+sunny*.28+.1*m
+      blushLevel+=tint*(v.key==='granny'?.55:1)
+      if(redStone)blushLevel=.136+sunny*.93+.58*a+.21*m+.17*s-.19*y
+      const cloud=patches(t,y)
+      if(plain)blushLevel=.68-.39*sunny+.69*cloud+.47*a+.19*m+.12*l+.13*(y-.5)+tint
+      if(pomegranate)blushLevel=.674+.388*sunny+.58*cloud+.49*a+.26*m+.22*l+.14*grain+.23*(y-.5)+tint
+      if(apricot)blushLevel=.045+.57*sunny**2-.22*y+.17*cloud+.099*a+.09*m+tint
+      if(v.kind==='eriobotryaJaponica')blushLevel=.2+.32*sunny+.43*cloud+.16*a+.22*m+.12*l
+      if(persimmon)blushLevel=1.74*y-.36+.25*sunny+.33*cloud+.19*a+.12*m+tint
+      const pore=(fibrous?s*37:0)+grain*(orange?24:speckled?17:7)+m*8+s*6+a*18+l*13
+      const cleft=apricot?apricotSeam(tau*u,latitude,h.phase):0
+      const shade=falloff*(1+.085*cloud+.048*a+.035*m)*(1-.21*cleft**3)
+      const strength=clamp(blushLevel)
+      for(let c=0;c<3;c++){
+        const color=(mix(ground[c],blush[c],strength)+pore)*shade
+        colors[k+c]=persimmon?mix(color,[54,20,11][c],clamp((y+.038*a-.86)*13)):color
+      }
+      depth[k]=depth[k+1]=depth[k+2]=122+grain*(orange?120:45)+m*13+l*(v.key==='russet'?88:42)
+      colors[k+3]=depth[k+3]=255
     }
-    pixels.data[k+3]=relief.data[k+3]=255
   }
   ripe.putImageData(pixels,0,0);height.putImageData(relief,0,0)
   green.fillStyle=orange?'#5c8332':apple?'#92b945':'#98b33e';green.fillRect(0,0,w,b)

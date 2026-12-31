@@ -16,7 +16,7 @@ const ramp=(v:number,a:number,b:number)=>smooth((v-a)/(b-a))
  * from the flower. The fruit stays attached at the base as its weight bends
  * the stalk, with remnants of the calyx at the far end of a pome. */
 export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,insertion:number,assets:OrganTextures){
-  const f=p.form,cone=d.bloom==='cone'
+  const f=p.form,cone=d.bloom==='cone',willow=f==='chilopsisLinearis'
   const cluster=f!=='bottlebrush'&&(d.bloom==='spray'||d.bloom==='candle'||d.bloom==='hanging')
   const diameter=cluster?Math.min(.052,d.diameter*.24):d.diameter
   const upright=coneDirection[f]==='upright'||['lebanon','redcedar','wollemi','banksia'].includes(f)||f==='magnolia'||f==='tulip'||f==='spathodea'
@@ -75,7 +75,7 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
     const flower=ramp(season,.04,.143)
     const hang=cone?1:ramp(season,.235,.459)
     axis.set(.08*(1-hang),mix(.22,upright?1:-1,hang),1-hang).normalize()
-    const initial=d.kind==='none'?0:Math.min(.17,.137*diameter/d.fruitWidth)
+    const initial=d.kind==='none'?0:willow?.026:Math.min(.17,.137*diameter/d.fruitWidth)
     const factor=cone?size:mix(initial,1,swell)*size
     const l=d.fruitLength*factor,w=d.fruitWidth*factor
     body.position.copy(anchor).addScaledVector(axis,insertion*factor)
@@ -89,7 +89,14 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
     if(enclosedFlowers(f))head.position.addScaledVector(out.set(0,0,1).applyQuaternion(head.quaternion),.426*diameter*flower)
     head.scale.setScalar(diameter*flower)
     head.visible=!cone&&shed<1&&flower>0
-    if(head.visible&&(lastPose!==season||f==='dove')){
+    if(willow){
+      // The five fused lobes leave together as a tube.
+      const drop=ramp(season,.183,.277)
+      head.position.y-=diameter*drop*drop
+      head.scale.multiplyScalar(1-drop**3)
+      head.scale.x*=.25+.75*flower
+      head.scale.z=head.scale.x
+    }else if(head.visible&&(lastPose!==season||f==='dove')){
       lastPose=season
       // The first rows of the corolla are independent petal surfaces.
       // Break each one away at its own time, in world gravity.
@@ -127,7 +134,7 @@ export function flowerStudy(p:Species,d:Display,anchor:T.Vector3,body:Body,inser
     }else if(crowned)calyx.scale.setScalar(.66+.34*swell)
     else if(distal)calyx.scale.set(width/w,width/l,width/w)
     else{
-      calyx.position.copy(head.position).addScaledVector(axis,-.097*diameter*(1-shed))
+      calyx.position.copy(willow?anchor:head.position).addScaledVector(axis,-.097*diameter*(1-shed))
       calyx.quaternion.copy(head.quaternion)
       calyx.scale.setScalar(width)
     }

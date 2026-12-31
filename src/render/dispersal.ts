@@ -15,6 +15,51 @@ function travel(from:number,to:number,t:number){
   return Math.abs(zoom)<1e-5?t:Math.expm1(t*zoom)/Math.expm1(zoom)
 }
 
+// A bursting capsule shows several seeds side by side. Instance the
+// same closed shell at the other seats and keep their individual paths.
+// The batch belongs to the parent, outside Fruitly’s disposable study.
+function burstSeeds(parent:T.Group,shell:T.Object3D,count:number){
+  const batch=new T.Group(),pose=new T.Object3D(),matrix=new T.Matrix4()
+  batch.name='Burst seeds'
+  batch.matrixAutoUpdate=false
+  const parts=shell.children.map(part=>{
+    const {geometry,material}=part as T.Mesh
+    const mesh=new T.InstancedMesh(geometry,material,count)
+    mesh.frustumCulled=false
+    mesh.castShadow=mesh.receiveShadow=true
+    batch.add(mesh)
+    part.updateMatrix()
+    return mesh
+  })
+  shell.updateMatrix()
+  let seats:Set<T.Object3D>|undefined
+  function clear(){
+    batch.removeFromParent()
+    if(seats)for(const o of seats)o.visible=true
+    seats=undefined
+  }
+  function update(head:T.Group,freed:NonNullable<Study['freed']>,free:number){
+    parent.add(batch)
+    batch.matrix.copy(parent.matrixWorld).invert().multiply(head.matrixWorld)
+    seats=freed.companions
+    let i=0
+    for(const o of seats){
+      o.visible=false
+      pose.position.copy(o.position)
+      pose.quaternion.copy(o.quaternion)
+      pose.rotateZ(pi/2).rotateX(i*2.4)
+      const fit=Math.min(1,Math.max(o.scale.x,o.scale.y,o.scale.z)/1000/shell.scale.x)
+      pose.scale.setScalar(1000*mix(fit,1,free))
+      pose.updateMatrix()
+      pose.matrix.multiply(shell.matrix)
+      for(let j=0;j<parts.length;j++)parts[j].setMatrixAt(i,matrix.multiplyMatrices(pose.matrix,shell.children[j].matrix))
+      i++
+    }
+    for(const mesh of parts){mesh.count=i;mesh.instanceMatrix.needsUpdate=true}
+  }
+  return {update,clear,dispose(){clear();for(const mesh of parts)mesh.dispose()}}
+}
+
 /** Detach the plant's own fruit or seed. Reversing the clock returns
  * that same object to the supporting wood. Coordinates are metres. */
 export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:DispersalPacing='physical'){
@@ -62,15 +107,15 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
   // The parent and its seed are different coordinate systems. Sample the
   // same socket on every seek, including a seek directly into mid-flight.
   let overlay:T.Group|undefined
-  const tracked=new T.Group(),seat=new V(),driftFromSeat=new V()
-  const seedSupports=new WeakMap<Study,ReturnType<typeof supportSurface>>()
-  const fading:T.Material[]=[]
-  function clearTrack(){
-    for(const m of fading)m.dispose()
-    fading.length=0
-    tracked.clear();tracked.visible=false
+  const {seat,socket,seatSeed,clearSeat}=plant.organ
+  const driftFromSeat=new V(),local=new T.Quaternion(),identity=new T.Quaternion()
+  let siblings:ReturnType<typeof burstSeeds>|undefined
+  function clearRelease(){
+    siblings?.clear()
+    overlay?.removeFromParent();overlay=undefined
+    clearSeat()
   }
-  function releasePose(detail:ReleaseDetail,attached:boolean,v:number,exposure:number,sinceContact:number,groundHeight:number){
+  function releasePose(detail:ReleaseDetail,attached:boolean,v:number,exposure:number){
     const {body,frame,route}=detail,{root,head,freed}=body
     const ground=route.when==='ground'
     const {holder,attachment}=plant.organ.replaceBody()
@@ -98,74 +143,34 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
       if(holder)root.quaternion.copy(holder.quaternion)
       else root.rotation.set(0,0,p.form==='pine'?pi:0)
     }
-    unit.visible=false
-    if(!freed||ground&&exposure<.54||!ground&&attached)return
-    // Carry the exact meshes used in the close-up. The ground pose at
-    // the end of the shot belongs to the germination model.
-    if(!tracked.parent)group.add(tracked)
-    for(const o of freed.active){
-      o.visible=false
-      const copy=o.clone()
-      copy.visible=true
-      copy.position.sub(freed.center)
-      tracked.add(copy)
+    if(!freed){unit.visible=false;return}
+    if(route.action==='burst'&&freed.companions.size&&plant.group.visible){
+      head.updateWorldMatrix(true,false)
+      siblings??=burstSeeds(plant.organ.group,unit.children[0],freed.companions.size)
+      siblings.update(head,freed,frame.releaseView!.free)
     }
-    head.localToWorld(seat.copy(freed.center))
-    head.getWorldScale(tracked.scale)
-    head.getWorldQuaternion(tracked.quaternion)
-    const feeding=route.action==='feed'||route.action==='gnaw'
-    const local=ground?undefined:from.clone().invert().multiply(tracked.quaternion)
-    if(!local){
-      const settle=smooth((exposure-.54)/.36)
-      tracked.position.copy(seat).lerp(end,settle)
-      tracked.position.y=Math.max(end.y,tracked.position.y)
-    }else{
-      driftFromSeat.copy(seat).sub(start).sub(worldOffset).multiplyScalar(1-smooth(v))
-      tracked.position.copy(unit.position).add(driftFromSeat)
-      if(feeding)tracked.scale.multiply(unit.scale)
-      tracked.quaternion.multiplyQuaternions(unit.quaternion,local)
-    }
-    const handoff=ground?smooth(feeding?(exposure-.72)/.19:(exposure-.82)/.16):smooth(sinceContact/.37)
-    tracked.scale.lerp(new V().setScalar(seed.seedling.length/freed.span),handoff)
-    if(handoff)tracked.position.lerp(unit.position,handoff)
-    const opacity=1-smooth((handoff-.24)/.76)
-    if(local&&feeding&&standard&&opacity>0){
-      // Land the visible coat, which can be wider than the germination
-      // model. Transfer support to the latter as the first coat fades.
-      let support=seedSupports.get(body)
-      if(!support){support=supportSurface(tracked);seedSupports.set(body,support)}
-      if(v<1){
-        const hit=standard.hit.clone().multiply(local)
-        tracked.position.y+=(support(hit,tracked.scale)-standard.height)*smooth(v)
-      }else tracked.position.y+=(support(tracked.quaternion,tracked.scale)-groundHeight)*opacity
-    }
-    tracked.visible=handoff<1
-    unit.visible=!tracked.visible
-    // The two coats can differ in width, orientation and gloss. Bring
-    // the growing seed up inside the released one at the same centre,
-    // while the remains still frame it. Keep both source materials intact.
-    if(feeding&&handoff>0&&handoff<1){
-      unit.visible=true
-      unit.position.copy(tracked.position)
-      unit.scale.multiplyScalar(Math.sqrt(handoff))
-      for(const copy of tracked.children){
-        if(!(copy instanceof T.Mesh))continue
-        const source=copy.material,m=source.clone()
-        m.onBeforeCompile=source.onBeforeCompile
-        m.customProgramCacheKey=source.customProgramCacheKey
-        m.transparent=true;m.depthWrite=false
-        m.opacity=opacity
-        copy.material=m
-        copy.castShadow=handoff<.5
-        fading.push(m)
+    if(attached||ground){
+      // An intact fruit carries its seed through impact and the roll.
+      const free=ground?smooth((exposure-.54)/.36):frame.releaseView!.free
+      seatSeed(freed,head,free,ground?rest:from)
+      if(ground&&free>0){
+        unit.position.lerp(end,free)
+        unit.position.y=Math.max(end.y,unit.position.y)
       }
+      return
     }
+    seatSeed(freed,head)
+    if(p.form==='acerRubrum'){
+      // A maple half leaves with the tilt it had alongside its sibling.
+      local.copy(from).invert().multiply(socket).slerp(identity,smooth(v/.42))
+      unit.quaternion.multiply(local)
+    }
+    driftFromSeat.copy(seat).sub(start).sub(worldOffset).multiplyScalar(1-smooth(v))
+    unit.position.add(driftFromSeat)
   }
   function move(t:number,camera:T.PerspectiveCamera,target:T.Vector3,landingEye:T.Vector3,landingAim:T.Vector3,close=false,skin?:T.Texture,detail?:ReleaseDetail){
-    overlay?.removeFromParent();overlay=undefined
-    clearTrack()
+    clearRelease()
     driftFromSeat.set(0,0,0)
-    if(detail?.body.freed)for(const o of detail.body.freed.active)o.visible=true
     const {flight:v,elapsed,settle:w,sinceContact,exposure,remaining:q,parentOpacity}=releaseMotion(t,timing)
     const u=smooth(t/(!carrier?.328:releaseAt*(1-.14/timing.approachSeconds)))
     const away=smooth((u-.15)/.72)
@@ -239,7 +244,7 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
         if(plant.organ.body)plant.organ.body.visible=consumed<1
       }
     }
-    if(detail)releasePose(detail,attached,v,exposure,sinceContact,ground)
+    if(detail)releasePose(detail,attached,v,exposure)
     // Hold the whole vessel in frame through the handoff to the free seed.
     const ratio=Math.max(1,1/camera.aspect)
     const ripe=p.display?smooth((t-.29)/.14):1
@@ -281,19 +286,18 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
       // housing until the dolly completes loses small seeds below frame.
       if(attached){
         const lead=detail.body.freed
-        if(lead)housing.lerp(detail.body.head.localToWorld(lead.center.clone()),.54*detail.frame.releaseView!.free)
+        if(lead)housing.lerp(seat,.54*detail.frame.releaseView!.free)
         look.lerp(housing,smooth((t-.28)/.045))
-      }else if(tracked.visible&&v<1){
+      }else if(unit.visible&&v<1){
         const displacement=delta.copy(dropped).sub(start).sub(worldOffset)
-        housing.add(displacement).lerp(tracked.position,.54+.46*track)
+        housing.add(displacement).lerp(unit.position,.54+.46*track)
         housing.y-=height*.045*Math.sin(pi*v)
         // Keep the seed's offset from its socket, but return to the
         // landing camera before contact. Following lift cancels every hop.
         look.add(driftFromSeat).lerp(housing,1-smooth((v-.45)/.35))
       }
     }
-    if(tracked.visible)center.copy(tracked.position)
-    if(carrier&&detail)look.lerp(tracked.visible?tracked.position:unit.position,smooth((exposure-.62)/.23))
+    if(carrier&&detail)look.lerp(unit.position,smooth((exposure-.62)/.23))
     target.lerp(look,dolly)
     const settle=carrier?smooth((exposure-(detail?.route.when==='ground'?.67:.56))/(detail?.route.when==='ground'?.33:.44)):smooth((sinceContact-.29)/(timing.settleSeconds-.29))
     const landingDistance=arrival.subVectors(landingEye,landingAim).length()
@@ -307,7 +311,7 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
     // protruding fruit skin can sit well in front of the tracking pivot.
     camera.getWorldDirection(direction)
     const depth=delta.subVectors(center,camera.position).dot(direction)
-    const radius=tracked.visible&&detail?.body.freed?Math.max(subject.radius,detail.body.freed.span*tracked.scale.length()*.43):subject.radius
+    const radius=subject.radius
     focus.set(depth-radius,depth+radius)
     if(attached||track<1){
       const at=delta.subVectors(look,camera.position).dot(direction)
@@ -335,7 +339,8 @@ export function dispersal(plant:Pick<Plant,'group'|'organ'>,s:Specimen,pacing:Di
     return {shadowHeight,blur:close?.82+.18*u:u,impact,floating,parentOpacity,focus,environment,worldOffset,fruitShadow}
   }
   function dispose(){
-    overlay?.removeFromParent();clearTrack()
+    clearRelease()
+    siblings?.dispose()
     plant.group.position.set(0,0,0);plant.group.visible=true
     if(fruit){
       fruit.material.map=originalSkin??null

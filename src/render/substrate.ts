@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {randomSource,smooth,type Model,type Specimen} from '../engine/index.js'
 import {cutGround} from './rootWindow.js'
+import {tidalWater} from './tide.js'
 import type {ReplayScene} from './dispersal.js'
 
 // All coordinates here are fractions of the bed width. The tree, its
@@ -221,9 +222,9 @@ export function plantingBed(model:Model,compact:boolean,grain:T.DataTexture,dept
 // A shallow mangrove pool picks up the studio light. The water line and
 // rings are in metres, with the same contact clock as the outdoor tide.
 function pool(grain:T.DataTexture){
-  const clock={value:0},foot={value:0},impact={value:0},floating={value:0}
+  const clock={value:0},foot={value:0},impact={value:0},floating={value:0},coverage={value:0}
   const mat=new T.ShaderMaterial({
-    uniforms:{grains:{value:grain},clock,foot,impact,floating},transparent:true,depthWrite:false,
+    uniforms:{grains:{value:grain},clock,foot,impact,floating,coverage},transparent:true,depthWrite:false,
     vertexShader:`
       varying vec3 point;
       void main(){
@@ -233,7 +234,7 @@ function pool(grain:T.DataTexture){
     fragmentShader:`
       varying vec3 point;
       uniform sampler2D grains;
-      uniform float clock,foot,impact,floating;
+      uniform float clock,foot,impact,floating,coverage;
       void main(){
         vec2 p=point.xz,delta=p-vec2(foot,0.);
         float r=length(delta),wave=r-.24*(1.-impact);
@@ -250,16 +251,20 @@ function pool(grain:T.DataTexture){
         vec3 water=mix(vec3(.007,.056,.055),vec3(.075,.14,.159),grazing);
         water+=vec3(.38,.46,.5)*softbox*(.09+.4*grazing);
         water*=1.-.43*floating*exp(-r*22.);
-        gl_FragColor=vec4(water,.48+.45*grazing);
+        gl_FragColor=vec4(water,coverage*(.48+.45*grazing));
         #include <colorspace_fragment>
       }`
   })
   const mesh=new T.Mesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),mat)
+  mesh.name='Tidal surface'
   mesh.renderOrder=2
   return {mesh,update(s:Specimen,time:number,width:number,transition?:ReplayScene){
+    const level=tidalWater(s,transition)
+    mesh.visible=level.coverage>0
+    if(!mesh.visible)return
+    coverage.value=level.coverage
+    mesh.position.y=level.depth/width
     const seed=transition?.seed.seedling??s.seedling
-    mesh.visible=s.model.species.form!=='barringtonia'||s.seedling.water>0||!!transition
-    mesh.position.y=T.MathUtils.lerp(s.seedling.water,seed.water,transition?.environment??0)/width
     clock.value=time;foot.value=seed.drift-.5*seed.length*Math.cos(seed.pitch)
     impact.value=transition?.impact??0;floating.value=transition?.floating??(seed.visible?1:0)
   }}

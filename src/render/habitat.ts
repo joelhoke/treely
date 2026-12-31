@@ -22,12 +22,17 @@ const down=new T.Vector3(0,1,0)
 // is measured. Background specimens use the generated mature WebP plates.
 export function grove(p:Species){
   const pending:Promise<void>[]=[]
+  const plates=import('./habitatImages.js')
+  let disposed=false
   const load=(id:string)=>{
-    const source=new URL(`./bakes/habitat/${id}.webp`,import.meta.url)
     const tx=new T.Texture()
-    const image=new Image()
-    image.src=source.href
-    pending.push(image.decode().then(()=>{tx.image=image;tx.needsUpdate=true},()=>{
+    pending.push(plates.then(async({habitatImage})=>{
+      if(disposed)return
+      const image=new Image()
+      image.src=habitatImage(id).href
+      await image.decode()
+      if(!disposed){tx.image=image;tx.needsUpdate=true}
+    }).catch(()=>{
       console.warn('Missing habitat image for '+id)
     }))
     tx.colorSpace=T.SRGBColorSpace
@@ -89,7 +94,7 @@ export function grove(p:Species){
   return {group,ready:Promise.all(pending),update(phase:number){
     winter.value=seasonal?1-smooth((phase-.015)/.199)+smooth((phase-.658)/.197):0
     amber.value=seasonal?smooth((phase-.51)/.22)*(1-winter.value):0
-  },dispose(){group.children.forEach(tree=>(tree as T.InstancedMesh).dispose());tx.dispose();if(bare!==tx)bare.dispose();plane.dispose();materials.forEach(m=>m.dispose())}}
+  },dispose(){disposed=true;group.children.forEach(tree=>(tree as T.InstancedMesh).dispose());tx.dispose();if(bare!==tx)bare.dispose();plane.dispose();materials.forEach(m=>m.dispose())}}
 }
 // A layer of fixed-size mineral grains and curled litter for the ground close-up.
 export function forestFloor(p:Species){

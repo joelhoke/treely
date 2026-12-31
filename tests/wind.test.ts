@@ -97,6 +97,14 @@ test('juvenile foliage competes for one adjustable contact budget and resets at 
   const m=generateTree({species:'pseudopanax-crassifolius'})
   const tree=plant(m,true)
   try{
+    // The two horoeka cohorts omit different portions of the stem.
+    // There must be no unused capacity exposed as zero-filled instances.
+    for(const piece of tree.pieces.slice(1)){
+      const g=piece.geometry as InstancedBufferGeometry,site=g.getAttribute('site')
+      for(const name of ['site','bladeX','bladeY','instanceInfo','tint','air','detail'])
+        assert.equal(g.getAttribute(name).count,g.instanceCount,name)
+      for(let i=0;i<site.count;i++)assert.ok(site.getX(i)>0)
+    }
     const adult=tree.pieces[1].geometry.getAttribute('site').count
     const first=m.sample({maturity:.3}),last=m.sample({maturity:1})
     const center=new V(0,first.height,0)
@@ -110,5 +118,17 @@ test('juvenile foliage competes for one adjustable contact budget and resets at 
     tree.motion.update(last,center,1.4,1,-1)
     assert.ok([...tree.motion.blades.keys()].every(i=>i<adult))
     assert.ok(tree.pieces[2].geometry.getAttribute('detail').array.every(x=>x===0))
+    const canopy=tree.pieces[1],site=canopy.geometry.getAttribute('site')
+    const reads=t.mock.method(site,'getZ')
+    tree.motion.update(last,center,1.6,1,-1)
+    assert.ok(reads.mock.callCount()<adult,'a steady breeze should only revisit active blades')
+    reads.mock.restore()
+    assert.ok([...tree.motion.blades.values()].some(b=>b.weight>0))
+    canopy.visible=false
+    for(let i=0;i<2;i++)tree.motion.update(last,center,1.8+i*.2,1,-1)
+    assert.equal(tree.motion.blades.size,0)
+    canopy.visible=true
+    tree.motion.update(last,center,2.2,1,-1)
+    assert.equal(tree.motion.blades.size,bladeBudget(true))
   }finally{tree.dispose()}
 })
